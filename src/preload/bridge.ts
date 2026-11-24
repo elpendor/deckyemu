@@ -25,9 +25,34 @@ export interface JsxRuntime {
 /** Steam's context menu components, as the game menu's module imports them. */
 export type MenuModule = Record<string, unknown>;
 
+/** The running game, as Steam's in-game menu has it. */
+export interface OverlayApp {
+  appid: number;
+  display_name?: string;
+  BIsShortcut?: () => boolean;
+}
+
+/** One row of Steam's in-game menu, as its own builder returns them. */
+export interface OverlayItem {
+  strKey: string;
+  strLabel: string;
+  bDisabled: boolean;
+  bActive?: boolean;
+  fnAction: () => void;
+}
+
+/**
+ * Bumped whenever this preload changes what it patches or offers. Steam runs
+ * the preload only when it starts, so a bundle newer than the preload it finds
+ * compares this to know a Steam restart is needed. See src/preloadCheck.ts.
+ */
+export const PRELOAD_REVISION = 2;
+
 export interface Bridge {
   status: {
     version: string;
+    /** PRELOAD_REVISION of the preload Steam is running; absent before 2. */
+    revision?: number;
     /** The preload arrived after Steam's chunks had started loading. */
     late: boolean;
     /** Per patch: "waiting", "patched <module>", or "refused: <why>". */
@@ -53,6 +78,12 @@ export interface Bridge {
   qamTabs(jsx: JsxRuntime, Focusable: unknown, React: unknown, ReactDOM: unknown): unknown[];
   routes(jsx: JsxRuntime, Route: unknown): unknown[];
   gameMenu(apps: { appid: number }[], jsx: JsxRuntime, menus: MenuModule, children: unknown[]): unknown[];
+  /** Our rows for Steam's in-game menu, built from the running app. */
+  overlay: Store<(app: OverlayApp, open: () => void, list: OverlayItem[], active: boolean) => OverlayItem[]>;
+  overlayMenu(app: unknown, list: unknown[], open: () => void, active: boolean): unknown[];
+  /** What our page beside the in-game menu shows. */
+  overlayPages: Store<(app: OverlayApp) => unknown>;
+  overlayPage(app: unknown): unknown;
   /** Set by the service, before it evaluates the bundle. */
   service?: { version: string };
   /** Set by the bundle: undoes what it registered, before a newer one loads. */

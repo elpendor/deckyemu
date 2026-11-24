@@ -46,6 +46,7 @@ import { CloudStatusPanel } from "./CloudStatusPanel";
 import { TransferStatusPanel } from "./TransferStatusPanel";
 import { ManagePage, openManagePage } from "./ManagePage";
 import { notePageMounted } from "./pageMounts";
+import { PreloadRestartRow } from "./preloadCheck";
 import { useRestartingInto } from "./useRestartingInto";
 import { patchGameContextMenu } from "./steam/contextMenu";
 import { watchLaunches } from "./launchGate";
@@ -434,6 +435,7 @@ function Content() {
             panel telling you something; what follows is the first thing you
             press on purpose, and mixing a notice in after it reads as an
             afterthought. */}
+        <PreloadRestartRow />
         {updateRow}
 
         {/* Above the add flow, because the add flow is the tallest thing in the

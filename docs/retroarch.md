@@ -118,6 +118,47 @@ combos are safest.
 Like the notification setting, this goes into the `--appendconfig` file, so
 changing it rewrites the launchers of games you've already added.
 
+## The DeckyEmu page in a game's Steam menu
+
+Press the Steam button during a RetroArch game and the menu down the left has a
+**DeckyEmu** row above Exit game. It opens a page beside the menu, the way
+Notes does, with the things RetroArch can do mid-game that a Deck otherwise has
+no button for:
+
+- **Fast forward** turns on and off with A. X changes its speed, from the next
+  launch of that game, because RetroArch only reads the speed when it starts.
+- **Reset game** asks for a second press, since anything unsaved is lost.
+- **RetroArch menu** opens RetroArch's own menu, for when the menu shortcut is
+  one your game needs.
+- **Save slots 0 to 3**, each with the screenshot RetroArch took. A loads a
+  slot, or saves into an empty one; X saves over one, after a second press.
+  Saving keeps the menu open so you see the slot change. Loading takes you back
+  to the game, and **Undo load** appears afterwards to go back to the moment
+  before it. That moment is kept in slot 9.
+
+It is there only for RetroArch games DeckyEmu added, and only in the standalone
+install: a Decky plugin loads too late to add anything to that menu. After the
+update that brings it, the panel asks you to restart Steam once, since Steam
+only picks up that part of DeckyEmu when it starts.
+
+The slots follow wherever your RetroArch keeps save states, including a moved
+folder or states kept beside the game. In RetroAchievements hardcore mode they
+are replaced by a note, because hardcore turns save states off.
+
+> **Note:** the page talks to RetroArch through a pipe each game's launcher
+> creates, which only that RetroArch reads. RetroArch's network command port,
+> which does the same job, listens on your whole network with no password, so
+> DeckyEmu leaves it off.
+
+## Fast forward speed
+
+RetroArch's own fast forward is unlimited, which on a Deck runs most games ten
+times over or more, too fast to play through. **Fast forward speed** in the
+RetroArch tab sets it for games launched from here: 2×, 3×, 4×, 6× or
+unlimited, 3× unless you change it. Like the other launch settings it goes into
+the per-launch config, so your own `retroarch.cfg` keeps its value. A speed
+chosen for one game on its in-game page wins over this one.
+
 ## PlayStation games get a DualShock
 
 The PS1 cores (Beetle PSX, Beetle PSX HW, PCSX ReARMed and SwanStation) plug

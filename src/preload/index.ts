@@ -9,7 +9,8 @@
  *
  *  - the Quick Access menu gets a tab, at the end of Steam's own tab list;
  *  - the Game Mode router gets a `/deckyemu` route, at the start of its list;
- *  - the game context menu gets our items, ahead of Properties.
+ *  - the game context menu gets our items, ahead of Properties;
+ *  - the in-game menu gets a DeckyEmu row, and the pane beside it our page.
  *
  * Each insertion is a permanent placeholder that renders whatever the main
  * bundle registers on `window.__deckyemu` later, because Steam builds these
@@ -21,7 +22,7 @@
  * compile. The worst a Steam update can do is take our tab away.
  */
 
-import { TAB_KEY, type Bridge, type Store } from "./bridge";
+import { PRELOAD_REVISION, TAB_KEY, type Bridge, type OverlayApp, type OverlayItem, type Store } from "./bridge";
 
 declare const __DECKYEMU_VERSION__: string;
 
@@ -74,7 +75,7 @@ export function closingBracket(src: string, open: number): number {
   return -1;
 }
 
-const PATCHES: Patch[] = [
+export const PATCHES: Patch[] = [
   {
     name: "quick access tab",
     anchors: ['"QuickAccessMenuBrowserView"', "#QuickAccess_Tab_Help_Title"],
@@ -117,6 +118,68 @@ const PATCHES: Patch[] = [
       const at = list.index + "{children:[".length;
       if (src.indexOf(list[0], list.index + 1) >= 0) return { refused: "route list is not unique" };
       return src.slice(0, at) + `...(${CALL}?.routes(${list[1]},${list[2]})||[]),` + src.slice(at);
+    },
+  },
+  {
+    // One "DeckyEmu" row in the in-game menu, opening our page in the pane
+    // beside it the way Notes opens. Steam's own navigate helper is called
+    // alongside its others, so the row behaves like theirs.
+    name: "overlay menu",
+    anchors: ['"#AppOverlay_Resume"', '"#AppOverlay_ExitGame"', 'strKey:"exit"', "GamepadUI.AppOverlay.Notes("],
+    apply(src) {
+      const head = /function [\w$]+\(([\w$]+),([\w$]+)\)\{const [\w$]+=\1\?\.IsVRGamepadUIOverlayWindow\(\),([\w$]+)=\2\?\.appid\?\?0/.exec(src);
+      if (!head) return { refused: "no menu builder" };
+      const nav = /=([\w$]+)\(([\w$]+),([\w$]+)\.BV\.GamepadUI\.AppOverlay\.Notes\(([\w$]+)\)\)/.exec(src.slice(head.index, head.index + 3000));
+      if (!nav || nav[2] !== head[1] || nav[4] !== head[3]) return { refused: "no navigate helper" };
+      const resume = src.indexOf('strKey:"resume"', head.index);
+      const at = src.lastIndexOf("return[", resume);
+      if (resume < 0 || at < head.index) return { refused: "no menu list" };
+      const open = at + "return".length;
+      const close = closingBracket(src, open);
+      const tail = ".filter(Boolean)";
+      if (close < 0 || src.slice(close + 1, close + 1 + tail.length) !== tail) return { refused: "the list does not close" };
+      const list = src.slice(open, close + 1 + tail.length);
+      if (!list.includes('strKey:"exit"')) return { refused: "Exit is not in the list" };
+      // Where the menu is now, which Steam already read for its own rows'
+      // highlight: the statement just before the list.
+      const here = /([\w$]+)=\(0,[\w$]+\.[\w$]+\)\([\w$]+\)\?\.pathname;$/.exec(src.slice(at - 120, at));
+      if (!here) return { refused: "no current path" };
+      const hook =
+        `const __dkePath=${nav[3]}.BV.GamepadUI.AppOverlay.Root(${head[3]})+"/deckyemu",` +
+        `__dkeOpen=${nav[1]}(${head[1]},__dkePath);`;
+      return (
+        src.slice(0, at) + hook + "return" +
+        `(${CALL}?.overlayMenu(${head[2]},${list},__dkeOpen,!!${here[1]}?.startsWith(__dkePath))??${list})` +
+        src.slice(close + 1 + tail.length)
+      );
+    },
+  },
+  {
+    // Our page in the pane beside the in-game menu, built from the same pieces
+    // as Steam's Notes page so it takes focus and scrolls the same.
+    name: "overlay page",
+    anchors: ["GamepadUI.AppOverlay.Notes(", ".AppColumnContent", "fnCanTakeFocus:"],
+    apply(src) {
+      const notes = /function ([\w$]+)\(([\w$]+)\)\{const\{app:([\w$]+)\}=\2,([\w$]+)=([\w$]+)\.useRef\(void 0\),([\w$]+)=\(0,([\w$]+)\.([\w$]+)\)\(([\w$]+)\.BV\.GamepadUI\.AppOverlay\.Notes\(\3\.appid\)\),([\w$]+)=\5\.useCallback\(\(\)=>\6,\[\6\]\);([\w$]+)\(\6,\4\);[\s\S]{0,400}?return \6\?\(0,([\w$]+)\.jsx\)\(([\w$]+\.[\w$]+),\{className:\(0,([\w$]+)\.([\w$]+)\)\(\6&&([\w$]+)\(\)\.ActiveContent,\16\(\)\.AppColumnContent\),navRef:\4,fnCanTakeFocus:\10,/.exec(src);
+      if (!notes) return { refused: "no Notes page to copy" };
+      const [, name, , , , React, , hookMod, hook, routes, , focus, jsx, Panel, cnMod, cn, styles] = notes;
+      const use = `(0,${jsx}.jsx)(${name},{app:`;
+      const first = src.indexOf(use);
+      if (first < 0 || src.indexOf(use, first + 1) >= 0) return { refused: "Notes is not listed once" };
+      const appVar = /^\(0,[\w$]+\.jsx\)\([\w$]+,\{app:([\w$]+)\}\)/.exec(src.slice(first));
+      if (!appVar) return { refused: "no app beside Notes" };
+      const page =
+        `function __dkeOverlayPage(D){const{app:H}=D,R=${React}.useRef(void 0),` +
+        `M=(0,${hookMod}.${hook})(${routes}.BV.GamepadUI.AppOverlay.Root(H.appid)+"/deckyemu"),` +
+        `C=${React}.useCallback(()=>M,[M]);${focus}(M,R);` +
+        `return M?(0,${jsx}.jsx)(${Panel},{className:(0,${cnMod}.${cn})(M&&${styles}().ActiveContent,${styles}().AppColumnContent),` +
+        `navRef:R,fnCanTakeFocus:C,children:${CALL}?.overlayPage(H)??null}):null}`;
+      const end = first + appVar[0].length;
+      const listed = `,(0,${jsx}.jsx)(__dkeOverlayPage,{app:${appVar[1]}})`;
+      // Two insertions; the later one first, so the earlier offset holds.
+      const edits = [[end, listed], [notes.index, page]] as [number, string][];
+      edits.sort((a, b) => b[0] - a[0]);
+      return edits.reduce((out, [at, text]) => out.slice(0, at) + text + out.slice(at), src);
     },
   },
   {
@@ -170,6 +233,7 @@ function store<T>(): Store<T> {
 
   const status: Bridge["status"] = {
     version: __DECKYEMU_VERSION__,
+    revision: PRELOAD_REVISION,
     late: !!w.webpackChunksteamui,
     patches: Object.fromEntries(PATCHES.map((p) => [p.name, "waiting"])),
     rendered: false,
@@ -179,6 +243,8 @@ function store<T>(): Store<T> {
   const qam = store<NonNullable<ReturnType<Bridge["qam"]["get"]>>>();
   const pages = store<NonNullable<ReturnType<Bridge["pages"]["get"]>>>();
   const menu = store<NonNullable<ReturnType<Bridge["menu"]["get"]>>>();
+  const overlay = store<NonNullable<ReturnType<Bridge["overlay"]["get"]>>>();
+  const overlayPages = store<NonNullable<ReturnType<Bridge["overlayPages"]["get"]>>>();
 
   // Built once, from the React that renders them: hooks have to come from
   // Steam's own copy or they throw.
@@ -261,6 +327,31 @@ function store<T>(): Store<T> {
       bridge.steam.Route = Route;
       routeJsx = jsx;
       return [jsx.jsx(Route, { path: "/deckyemu", children: jsx.jsx(PageHost, {}) }, "deckyemu")];
+    },
+    overlay,
+    overlayMenu(app, list, open, active) {
+      const build = overlay.get();
+      if (!build || !Array.isArray(list)) return list;
+      try {
+        const ours = build(app as OverlayApp, open, list as OverlayItem[], Boolean(active)) ?? [];
+        if (!ours.length) return list;
+        const exit = (list as Partial<OverlayItem>[]).findIndex((item) => item?.strKey === "exit");
+        return exit < 0 ? [...list, ...ours] : [...list.slice(0, exit), ...ours, ...list.slice(exit)];
+      } catch (error) {
+        console.error("[deckyemu] the in-game menu builder failed", error);
+        return list;
+      }
+    },
+    overlayPages,
+    overlayPage(app) {
+      const page = overlayPages.get();
+      if (!page) return null;
+      try {
+        return page(app as OverlayApp);
+      } catch (error) {
+        console.error("[deckyemu] the in-game page failed", error);
+        return null;
+      }
     },
     gameMenu(apps, jsx, Menus, children) {
       const build = menu.get();

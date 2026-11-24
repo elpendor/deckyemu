@@ -298,7 +298,13 @@ def default_rom_dir():
 
 
 def launch_argv(install, core_path, rom_path, appendconfig=""):
-    """Argv that starts `rom_path` in `core_path` for this install shape."""
+    """Argv that starts `rom_path` in `core_path` for this install shape.
+
+    `appendconfig` is one config file or a list, appended in order, so a later
+    one wins where both set a key.
+    """
+    configs = [appendconfig] if isinstance(appendconfig, str) else list(appendconfig)
+    configs = [path for path in configs if path]
     kind = install["kind"]
     if kind == "flatpak":
         # `--die-with-parent`: `flatpak run` hands the application to the
@@ -311,16 +317,16 @@ def launch_argv(install, core_path, rom_path, appendconfig=""):
         # default. Granting just the ROM's directory keeps the sandbox useful.
         for directory in _dirs_to_share(core_path, rom_path):
             argv.append("--filesystem=%s" % directory)
-        if appendconfig:
-            # Read-only: RetroArch only needs to read this, and it lives in the
-            # plugin's own runtime directory.
-            argv.append("--filesystem=%s:ro" % posixpath.dirname(appendconfig))
+        # Read-only: RetroArch only needs to read these, and they live in the
+        # plugin's own runtime directory.
+        for directory in dict.fromkeys(posixpath.dirname(path) for path in configs):
+            argv.append("--filesystem=%s:ro" % directory)
         argv.append(FLATPAK_ID)
     else:
         argv = [install["exe"]]
 
-    if appendconfig:
-        argv.append("--appendconfig=%s" % appendconfig)
+    if configs:
+        argv.append("--appendconfig=%s" % "|".join(configs))
     # **The only lever that makes RetroArch say why a game did not start.**
     #
     # Measured on a Deck against a ROM renamed out from under a game: launched

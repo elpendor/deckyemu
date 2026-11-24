@@ -116,6 +116,17 @@ _ALL_QUIET = _STARTUP_QUIET + (("video_font_enable", "false"),)
 # default, and the Guide button never reaches it on a Deck (Steam takes it).
 # Values are RetroArch's `input_combo_type` enum (input/input_defines.h); "off"
 # writes nothing, leaving the user's own setting.
+#: Fast forward speed, as the setting stores it -> RetroArch's
+#: `fastforward_ratio`. RetroArch reads it only at launch, and its own default,
+#: 0, is unlimited: ten times and more on a Deck, too fast to play through.
+FASTFORWARD_SPEEDS = {
+    "2": "2.000000",
+    "3": "3.000000",
+    "4": "4.000000",
+    "6": "6.000000",
+    "unlimited": "0.000000",
+}
+
 MENU_COMBOS = {
     "off": "",
     "down_y_l_r": "1",
@@ -208,6 +219,14 @@ def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
 
     # Global like the menu combo, so it rides in the same per-OSD-mode files.
     settings.extend(cheevos.config_lines(cheevos_settings or {}))
+
+    speed = FASTFORWARD_SPEEDS.get((cheevos_settings or {}).get("fastforward_speed", "3"))
+    if speed:
+        settings.append(("fastforward_ratio", speed))
+
+    # The in-game page's commands arrive on stdin, from a pipe only the
+    # launcher made; see ingame.py.
+    settings.append(("stdin_cmd_enable", "true"))
 
     # Nothing to add: no --appendconfig at all.
     if not settings:

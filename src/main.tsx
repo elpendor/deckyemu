@@ -17,6 +17,7 @@ import { resolveAll, steamLookups } from "./steamui";
 import { start } from "./index";
 import { ensureRescueTile } from "./rescueTile";
 import { reopenPage } from "./host/reopenPage";
+import { registerOverlay } from "./host/overlay";
 
 declare const __DECKYEMU_VERSION__: string;
 
@@ -41,7 +42,10 @@ if (!bridge?.qam) {
     void ensureRescueTile();
     // A settings page left open by the bundle this one replaced.
     void reopenPage();
+    // The row in Steam's in-game menu, and its page.
+    const unregisterOverlay = registerOverlay(bridge);
     bridge.unload = () => {
+      unregisterOverlay();
       started.stop();
       bridge.unload = undefined;
     };

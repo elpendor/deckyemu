@@ -25,6 +25,7 @@ import plugin_devreset
 import plugin_discs
 import plugin_emulators
 import plugin_firmware
+import plugin_ingame
 import plugin_fullbackup
 import plugin_library
 import plugin_packages
@@ -247,6 +248,7 @@ class Plugin(
     plugin_emulators.Emulators,
     plugin_firmware.Firmware,
     plugin_fullbackup.FullBackup,
+    plugin_ingame.InGame,
     plugin_library.Library,
     plugin_packages.PackagedGames,
     plugin_probe.Probe,
@@ -823,6 +825,7 @@ class Plugin(
                 "hide_osd",
                 "emulator_fullscreen",
                 "menu_combo",
+                "fastforward_speed",
                 "cheevos_enable",
                 "cheevos_hardcore",
                 "cheevos_username",

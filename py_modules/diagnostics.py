@@ -53,6 +53,7 @@ REPORTED_SETTINGS = (
     "art_source",
     "hide_osd",
     "menu_combo",
+    "fastforward_speed",
     "add_to_collection",
     "collection_per_platform",
     "collection_template",

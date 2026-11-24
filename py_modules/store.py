@@ -66,6 +66,10 @@ DEFAULT_SETTINGS = {
     # Defaulted on because RetroArch sets no combo of its own and the Deck never
     # sees the Guide button it would otherwise use. RetroArch cores only.
     "menu_combo": "start_select",
+    # How fast RetroArch's fast forward runs. A key of
+    # ra_overrides.FASTFORWARD_SPEEDS. 3x rather than RetroArch's unlimited,
+    # which on a Deck is too fast to play through. RetroArch cores only.
+    "fastforward_speed": "3",
     # Group added games into a Steam collection so they are findable in Big
     # Picture rather than lost among every other non-Steam shortcut.
     "add_to_collection": True,

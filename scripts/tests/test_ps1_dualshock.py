@@ -98,7 +98,7 @@ check("a remap folder set in retroarch.cfg is the one written to",
       os.path.join(custom, "my-remaps", "PCSX-ReARMed", "PCSX-ReARMed.rmp"))
 
 
-section("a launcher writes it and passes RetroArch one config")
+section("a launcher writes it, and passes RetroArch configs rather than a remap")
 
 fresh = _config_dir("fresh")
 install = {"kind": "flatpak", "exe": "/usr/bin/flatpak", "config_dir": fresh}
@@ -112,6 +112,12 @@ check("writing the launcher wrote the core remap",
       os.path.isfile(_remap(fresh, "Beetle PSX HW")), True)
 argv = shlex.split([line for line in script.splitlines() if "--appendconfig=" in line][0])
 append = [arg for arg in argv if arg.startswith("--appendconfig=")][0].split("=", 1)[1]
-check("one appended config, and no remap folder of ours", "|" in append, False)
+# The global override and the game's own config, in that order; the remap is a
+# file RetroArch finds by itself, never one of these.
+_appended = append.split("|")
+check("two appended configs, the game's own last",
+      [os.path.basename(os.path.dirname(p)) for p in _appended][-1], "retroarch-games")
+check("and no remap folder of ours among them",
+      [p for p in _appended if not p.endswith(".cfg") or "remap" in p], [])
 
 summary()

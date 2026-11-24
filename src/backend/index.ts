@@ -26,6 +26,7 @@ export * from "./accounts";
 export * from "./emulators";
 export * from "./firmware";
 export * from "./games";
+export * from "./ingame";
 export * from "./library";
 export * from "./packages";
 export * from "./retroarch";

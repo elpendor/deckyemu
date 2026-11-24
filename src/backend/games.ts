@@ -431,6 +431,8 @@ export interface PluginSettings {
   art_source: "auto" | "libretro" | "sgdb";
   hide_osd: "keep" | "startup" | "all";
   menu_combo: MenuCombo;
+  /** RetroArch's fast forward speed; see ra_overrides.FASTFORWARD_SPEEDS. */
+  fastforward_speed: "2" | "3" | "4" | "6" | "unlimited";
   add_to_collection: boolean;
   collection_name: string;
   collection_per_platform: boolean;

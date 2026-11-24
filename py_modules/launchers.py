@@ -23,6 +23,7 @@ import emu_install
 import emulator_catalog
 from emulator_catalog import hotkeys
 import emulators
+import ingame
 import ra_detect
 import ra_overrides
 import romshelf
@@ -141,7 +142,8 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  43  past the withdrawal, so a device holding 42 rewrites its launchers
 #  44  a playlist an emulator can't read launches its first disc on rebuild
 #  45  PS1 cores get a DualShock core remap
-FORMAT_VERSION = 45
+#  46  RetroArch gets a command pipe and its game's own config
+FORMAT_VERSION = 46
 
 
 def _slug(title):
@@ -658,7 +660,9 @@ def write_launcher(
             hide_osd, menu_combo, cheevos_settings, config_dir=config_dir,
         )
         ra_overrides.write_core_remap(core_path, config_dir)
-        argv = ra_detect.launch_argv(install, core_path, rom_path, appendconfig=override)
+        path = path or launcher_path(title, rom_path)
+        configs = [override, game_config(path)]
+        argv = ra_detect.launch_argv(install, core_path, rom_path, appendconfig=configs)
 
     extra = split_extra_args(extra_args)
     argv = list(argv) + extra
@@ -666,6 +670,10 @@ def write_launcher(
     path = path or launcher_path(title, rom_path)
     command = " ".join(shlex.quote(arg) for arg in argv)
     forward, command = forward_layer_env(argv, command)
+    pipe = []
+    if not emulator:
+        pipe = command_pipe(configs)
+        command += " <&3"
 
     # Only for emulators that read motion off a socket, once the server is
     # fetched: the wrapper costs the `exec` (see `motion_server`).
@@ -724,6 +732,7 @@ def write_launcher(
             picker_shim(entry, rom_path),
             first_run,
         ]
+        + pipe
         + run
         + [""]
     )
@@ -877,6 +886,39 @@ def write_gui_launcher(emulator, title, args=(), allow=(), errand=""):
     return path
 
 
+def game_config(launcher):
+    """This game's own RetroArch config, made empty if it is not there yet.
+
+    Appended after the global override, so the in-game page's per-game choices
+    (its fast forward speed) win. Kept across rewrites of the launcher.
+    """
+    path = ingame.game_config_path(appenv.DATA_DIR, launcher)
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "a", encoding="utf-8").close()
+    return path
+
+
+def command_pipe(configs):
+    """Shell lines giving RetroArch a command pipe as its stdin; see ingame.py.
+
+    Only this process reads the pipe, unlike RetroArch's network port. If it
+    cannot be made the game still starts, reading nothing. The config the
+    game starts with is copied too: RetroArch reads its fast forward speed
+    only at launch, and the page says which one this run has.
+    """
+    runtime = '"${XDG_RUNTIME_DIR:-/tmp}'
+    return [
+        "# The in-game page's commands reach RetroArch through this pipe.",
+        '_dke_cmd=%s/deckyemu-cmd-${_dke_self:-0}"' % runtime,
+        'rm -f "$_dke_cmd"',
+        'if mkfifo -m 600 "$_dke_cmd" 2>/dev/null; then exec 3<>"$_dke_cmd"; '
+        "else exec 3</dev/null; fi",
+        'cat %s > %s/deckyemu-launch-${_dke_self:-0}.cfg" 2>/dev/null'
+        % (" ".join(shlex.quote(c) for c in configs), runtime),
+    ]
+
+
 def remove_launcher(path):
     if not path:
         return False
@@ -887,6 +929,11 @@ def remove_launcher(path):
         return False
     # The launch log stays: a game is often removed because it failed, and its
     # log is then the only account of why.
+    # Its own RetroArch config goes with it; nothing else names that file.
+    try:
+        os.remove(ingame.game_config_path(appenv.DATA_DIR, normalized))
+    except OSError:
+        pass
     try:
         os.remove(normalized)
         return True

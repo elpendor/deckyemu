@@ -60,6 +60,14 @@ const MENU_COMBO_OPTIONS: SingleDropdownOption[] = [
   { data: "off", label: "Off - leave RetroArch's own setting" },
 ];
 
+const FASTFORWARD_OPTIONS: SingleDropdownOption[] = [
+  { data: "2", label: "2x" },
+  { data: "3", label: "3x" },
+  { data: "4", label: "4x" },
+  { data: "6", label: "6x" },
+  { data: "unlimited", label: "Unlimited" },
+];
+
 const HIDE_OSD_DESCRIPTIONS: Record<string, string> = {
   startup: "Suppresses the load animation and the notices that follow it.",
   all: "Also hides save-state confirmations and error messages.",
@@ -330,6 +338,20 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
               rgOptions={MENU_COMBO_OPTIONS}
               selectedOption={settings.menu_combo}
               onChange={(option) => void patch({ menu_combo: String(option.data) })}
+            />
+          </PanelSectionRow>
+
+          <PanelSectionRow>
+            <DropdownItem
+              label="Fast forward speed"
+              description={
+                settings.fastforward_speed === "unlimited"
+                  ? "As fast as the Deck can run it, often too fast to play. Takes effect from the next launch."
+                  : "How fast a game runs while fast forward is on. Takes effect from the next launch."
+              }
+              rgOptions={FASTFORWARD_OPTIONS}
+              selectedOption={settings.fastforward_speed}
+              onChange={(option) => void patch({ fastforward_speed: String(option.data) })}
             />
           </PanelSectionRow>
 
