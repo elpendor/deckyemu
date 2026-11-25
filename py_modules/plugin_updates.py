@@ -102,7 +102,13 @@ class Updates(plugin_base.PluginContext):
 
         Only looks. `stage_update` does the installing -- this
         backend runs as `deck`, which cannot write the plugin's own directory.
+
+        A copy standing aside for the other build has nothing to offer: it is
+        not in use, so its panel row and its icon's dot would only advertise
+        updating something unused. Switching to it ends standing aside.
         """
+        if (getattr(self, "_blocked", None) or {}).get("reason") == "switched":
+            return {"checked": True, "available": False, "count": 0}
         current = (await self.plugin_version())["version"]
         result = await self._run(releases.check, current, force, False)
         # Logged either way. When this only spoke up for an available update, a
