@@ -1214,3 +1214,96 @@ and backing up stays something you ask for on the Deck.</p>
         "style": _STYLE,
         "icon": _FAVICON,
     }
+
+
+def cheevos_page(token):
+    """The RetroAchievements sign-in, on a device with a keyboard.
+
+    The only way to sign in, and all three are needed: the password, which
+    the Deck trades for RetroArch's token and forgets, and the web API key,
+    which is on the account's settings page -- where this browser is usually
+    already signed in, so the key is a copy and a paste. Nothing typed is
+    shown back, and the password is cleared whichever way it went.
+    """
+    return """<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="%(icon)s">
+<title>DeckyEmu</title>
+<style>%(style)s
+  main { max-width: 30rem; margin: 0 auto; padding: 18px; }
+  label { display: block; margin: 12px 0; font-size: 0.94rem; opacity: 0.85; }
+  input { display: block; width: 100%%; margin-top: 5px; padding: 11px;
+    font-size: 1rem; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 9px; box-sizing: border-box; }
+  input:focus { outline: none; border-color: var(--accent); }
+  button { margin-top: 18px; width: 100%%; padding: 13px; font-size: 1rem;
+    font-weight: 600; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  button:disabled { opacity: 0.55; }
+  .note { opacity: 0.75; font-size: 0.9rem; }
+  .said { margin-top: 16px; padding: 12px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--card); }
+  .said.bad { border-color: var(--accent); }
+</style>
+</head><body><main>
+<h1>RetroAchievements</h1>
+<p class="note">The password is used once to sign RetroArch in, and is not
+kept. The key lets the Deck list every achievement in a game.</p>
+<label>Username<input id="username" autocomplete="username"
+  autocapitalize="off" spellcheck="false"></label>
+<label>Password<input id="password" type="password"
+  autocomplete="current-password"></label>
+<label>Web API key<input id="key" autocomplete="off"
+  autocapitalize="off" spellcheck="false" placeholder="32 letters and digits"></label>
+<p class="note">Your key is on the <a
+href="https://retroachievements.org/settings?tab=applications"
+target="_blank" rel="noopener">Applications tab of your RetroAchievements
+settings</a>: copy it and paste it above.</p>
+<button id="go">Sign in</button>
+<div id="said" class="said" hidden></div>
+<script>
+(function () {
+  var go = document.getElementById("go");
+  var said = document.getElementById("said");
+  var fields = ["username", "password", "key"].map(function (id) {
+    return document.getElementById(id);
+  });
+  go.addEventListener("click", function () {
+    if (fields.some(function (field) { return !field.value.trim(); })) {
+      said.hidden = false;
+      said.className = "said bad";
+      said.textContent = "Fill in all three.";
+      return;
+    }
+    said.hidden = false;
+    said.className = "said";
+    said.textContent = "Checking...";
+    go.disabled = true;
+    fetch("/%(token)s/cheevos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: fields[0].value.trim(),
+        password: fields[1].value,
+        key: fields[2].value.trim()
+      })
+    }).then(function (response) { return response.json(); })
+      .then(function (result) {
+        said.textContent = result.ok ? "Signed in. You can close this page."
+          : (result.error || "That did not work.");
+        said.className = result.ok ? "said" : "said bad";
+        /* The password goes whichever way it went; the rest stays to fix. */
+        fields[1].value = "";
+        if (result.ok) fields[2].value = "";
+      })
+      .catch(function () {
+        said.textContent = "The Deck stopped answering.";
+        said.className = "said bad";
+      })
+      .finally(function () { go.disabled = false; });
+  });
+})();
+</script>
+</main></body></html>""" % {"token": token, "style": _STYLE, "icon": _FAVICON}

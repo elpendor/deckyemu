@@ -22,14 +22,12 @@ the SteamGridDB key is (settings.json, never sent to the frontend) and written
 only into the plugin's own override file, which is created 0600.
 """
 
-import os
 import re
 import urllib.parse
 
 import appenv
 
 import net
-import ra_detect
 
 LOGIN_URL = "https://retroachievements.org/dorequest.php"
 
@@ -102,43 +100,6 @@ def login(username, password):
     return {"ok": True, "username": payload.get("User") or username, "token": token}
 
 
-def retroarch_credentials(install):
-    """Any login RetroArch already has, so signing in again is unnecessary.
-
-    Anyone who has used achievements in RetroArch, or had another tool set them
-    up, already has a token sitting in retroarch.cfg, and asking them for a
-    password to obtain a token they already possess would be busywork.
-
-    Returns {"username": str, "has_token": bool}. The token itself is only read
-    when it is about to be adopted.
-    """
-    empty = {"username": "", "has_token": False}
-    if not install:
-        return empty
-    config = os.path.join(install.get("config_dir", ""), "retroarch.cfg")
-    if not os.path.isfile(config):
-        return empty
-    values = ra_detect.parse_cfg(config)
-    return {
-        "username": (values.get(KEY_USERNAME) or "").strip(),
-        "has_token": bool((values.get(KEY_TOKEN) or "").strip()),
-    }
-
-
-def adopt_retroarch_credentials(install):
-    """Read RetroArch's stored login so it can be copied into our settings."""
-    found = retroarch_credentials(install)
-    if not found["username"] or not found["has_token"]:
-        return {"ok": False, "error": "RetroArch has no achievements login stored."}
-
-    config = os.path.join(install.get("config_dir", ""), "retroarch.cfg")
-    values = ra_detect.parse_cfg(config)
-    token = (values.get(KEY_TOKEN) or "").strip()
-    if not token:
-        return {"ok": False, "error": "RetroArch has no achievements login stored."}
-    return {"ok": True, "username": found["username"], "token": token}
-
-
 def config_lines(settings):
     """The cheevos settings to append at launch, as (key, value) pairs.
 
@@ -181,7 +142,7 @@ def config_lines(settings):
 # else, it adds an "Unknown Emulator" warning to the set, and the call that
 # returns which ones are earned also starts a play session. The web API is the
 # route for tools, and takes the account's own web API key
-# (retroachievements.org, Settings, Keys) rather than the Connect token.
+# (retroachievements.org, Settings, Applications) rather than the Connect token.
 
 WEB_API = "https://retroachievements.org/API/"
 BADGE_URL = "https://media.retroachievements.org/Badge/%s%s.png"

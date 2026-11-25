@@ -137,9 +137,8 @@ no button for:
   press, and Y on it again puts the save back until you save something there.
 - **Achievements**, when you are signed in to RetroAchievements: how many you
   have, in which mode, and what you unlock as you play, all read from
-  RetroArch's own log. Add your web API key (below) and it lists every
-  achievement as its badge, earned ones first, with what each one asks and how
-  many players have it.
+  RetroArch's own log, and every achievement as its badge, earned ones first,
+  with what each one asks and how many players have it.
 
 It is there only for RetroArch games DeckyEmu added, and only in the standalone
 install: a Decky plugin loads too late to add anything to that menu. After the
@@ -183,12 +182,19 @@ core already has a core remap of yours, DeckyEmu leaves it alone.
 RetroArch has achievement support built in. This turns it on for games launched
 from here and signs you in.
 
-Signing in asks for your retroachievements.org password **once**, and only the
-Connect token it gives back is stored. Their API offers no way around that one
-login.
+**Sign in from your phone** shows a QR code. Scan it, or type the address on a
+PC, and the page asks for three things: your username, your password and your
+**web API key**, which is on the [Applications tab of your RetroAchievements
+settings](https://retroachievements.org/settings?tab=applications). That
+browser is usually signed in to the site already, so the key is a copy and a
+paste. All three are checked before anything is kept.
 
-Already have a login stored in RetroArch? You get a one-tap adopt instead, with
-nothing to type.
+The password is used **once**, to get the Connect token RetroArch signs in
+with, and is not stored. The key is what lets DeckyEmu read your progress:
+RetroAchievements only answers a tool's questions about it with that key. The
+page goes over your home network without encryption, the same as a file
+transfer, so use it on a network you trust. Signing out forgets the token and
+the key.
 
 **Hardcore mode is off by default**, which is a deliberate disagreement with
 RetroArch — it defaults to on. Hardcore disables save states, rewind, slowdown
@@ -199,20 +205,12 @@ count on the hardcore leaderboard.
 An unlock pops up in the game with the achievement's badge and a chime, both of
 which RetroArch leaves off by default. **Unlock sound** switches the chime off.
 **Show unlocks as Steam notifications** shows them the way Steam shows its own
-achievements instead, with Steam's sound, and turns RetroArch's popup off. The
-description and points come from the full list, so they need the web API key
-below; without it the notification has the title only.
+achievements instead, with Steam's sound, and turns RetroArch's popup off.
 
 ### The full achievement list
 
-The in-game page can list every achievement for a game, and which you have,
-with your account's **web API key**. It is not the same as signing in: the
-sign-in gets a token for RetroArch, and RetroAchievements only answers a
-tool's questions about your progress with the web API key. You will find it on
-retroachievements.org under Settings, Keys. **Open your RetroAchievements
-settings** in the RetroArch tab opens that page in Steam's browser; copy the
-key there, come back, and press **Paste key and save**. It is checked before
-it is kept, never shown again, and forgotten when you sign out.
+The in-game page lists every achievement for a game, and which you have, from
+the web API key you signed in with.
 
 ### Why some of my cores can't do achievements
 

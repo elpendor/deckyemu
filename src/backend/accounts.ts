@@ -1,3 +1,4 @@
+import type { FileServerStatus } from "./library";
 import { callable } from "../host";
 
 /**
@@ -13,7 +14,7 @@ import { callable } from "../host";
  * and where from.
  */
 
-/** Who is signed in to RetroAchievements, and whether RetroArch has a login to adopt. */
+/** Who is signed in to RetroAchievements, and what it is set to do. */
 export interface CheevosStatus {
   signed_in: boolean;
   username: string;
@@ -23,31 +24,9 @@ export interface CheevosStatus {
   steam_toasts: boolean;
   /** A web API key is kept, so the in-game page can list achievements. */
   web_key_set: boolean;
-  can_adopt: boolean;
-  retroarch_username: string;
 }
 
 export const cheevosStatus = callable<[], CheevosStatus>("cheevos_status");
-/** Check and keep the account's web API key; "" removes it. */
-export const cheevosSaveWebKey = callable<[key: string], { ok: boolean; error?: string }>(
-  "cheevos_save_web_key",
-);
-
-/** The password is used for this one call and never stored; only the token is. */
-export const cheevosLogin = callable<
-  [string, string],
-  { ok: boolean; error?: string; username?: string }
->("cheevos_login");
-
-/**
- * Take the Connect token already in retroarch.cfg. A token there is as good as
- * one of ours, and adopting it is the only route into RetroAchievements that
- * needs nothing typed.
- */
-export const cheevosAdopt = callable<[], { ok: boolean; error?: string; username?: string }>(
-  "cheevos_adopt",
-);
-
 export const cheevosSignOut = callable<[], { ok: boolean }>("cheevos_sign_out");
 
 export const validateSgdbKey = callable<
@@ -55,3 +34,10 @@ export const validateSgdbKey = callable<
   { ok: boolean; error?: string }
 >("validate_sgdb_key");
 
+
+/** Put the RetroAchievements sign-in on a phone, by QR code and six digits. */
+export const startCheevosSetup = callable<[], { ok: boolean; error?: string } & Partial<FileServerStatus>>(
+  "start_cheevos_setup",
+);
+/** Take that form down, and the server with it unless a file is moving. */
+export const endCheevosSetup = callable<[], { ok: boolean }>("end_cheevos_setup");

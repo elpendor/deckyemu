@@ -14,7 +14,10 @@ feature that silently does nothing.
 Mixed into `Plugin` rather than called by it -- see plugin_firmware for why.
 """
 
+import asyncio
+
 import appenv
+import fileserver
 
 import plugin_base
 
@@ -27,72 +30,21 @@ class Accounts(plugin_base.PluginContext):
     """Third-party sign-in endpoints. See the module docstring."""
 
     async def cheevos_status(self):
-        """Who is signed in, and whether RetroArch already has a login to adopt.
-
-        Reported together because the useful answer is often "you do not need to
-        type anything": a token already in retroarch.cfg is as good as one of
-        ours, and asking for a password to obtain a token the user already has
-        would be busywork.
-        """
+        """Who is signed in, and what achievements are set to do."""
         settings = await self._run(store.get_settings)
-        existing = await self._run(cheevos.retroarch_credentials, self._install)
         username = (settings.get("cheevos_username") or "").strip()
-        signed_in = bool(username and (settings.get("cheevos_token") or "").strip())
         return {
-            "signed_in": signed_in,
+            "signed_in": bool(username and (settings.get("cheevos_token") or "").strip()),
             "username": username,
             "enabled": bool(settings.get("cheevos_enable")),
             "hardcore": bool(settings.get("cheevos_hardcore")),
             "unlock_sound": bool(settings.get("cheevos_unlock_sound", True)),
             "steam_toasts": bool(settings.get("cheevos_steam_toasts")),
             "web_key_set": bool((settings.get("cheevos_web_key") or "").strip()),
-            # Only worth offering when we have nothing and RetroArch has both.
-            "can_adopt": bool(
-                not signed_in and existing["username"] and existing["has_token"]
-            ),
-            "retroarch_username": existing["username"],
         }
 
-
-    async def cheevos_login(self, username: str, password: str):
-        """Exchange a password for a Connect token, then forget the password."""
-        result = await self._run(cheevos.login, username, password)
-        if not result.get("ok"):
-            return {"ok": False, "error": result.get("error", "Sign-in failed.")}
-
-        await self._run(
-            store.set_settings,
-            {
-                "cheevos_username": result["username"],
-                "cheevos_token": result["token"],
-                # Signing in is only ever done in order to use it.
-                "cheevos_enable": True,
-            },
-        )
-        await self.rebuild_launchers()
-        return {"ok": True, "username": result["username"]}
-
-
-    async def cheevos_adopt(self):
-        """Take the login RetroArch already has, so nothing needs typing."""
-        result = await self._run(cheevos.adopt_retroarch_credentials, self._install)
-        if not result.get("ok"):
-            return {"ok": False, "error": result.get("error", "Nothing to adopt.")}
-
-        await self._run(
-            store.set_settings,
-            {
-                "cheevos_username": result["username"],
-                "cheevos_token": result["token"],
-                "cheevos_enable": True,
-            },
-        )
-        await self.rebuild_launchers()
-        return {"ok": True, "username": result["username"]}
-
-
     async def cheevos_sign_out(self):
-        """Forget the token and stop enabling achievements at launch.
+        """Forget the token and the key, and stop enabling achievements.
 
         RetroArch's own stored login is left alone: it was not ours to begin
         with, and someone signing out of this plugin has not asked to be signed
@@ -100,32 +52,71 @@ class Accounts(plugin_base.PluginContext):
         """
         await self._run(
             store.set_settings,
-            # The web key goes too: it belongs to the account being signed out.
             {"cheevos_username": "", "cheevos_token": "", "cheevos_web_key": "",
              "cheevos_enable": False},
         )
         await self.rebuild_launchers()
         return {"ok": True}
 
+    async def start_cheevos_setup(self):
+        """Put the RetroAchievements sign-in on a phone or PC, by QR code.
 
-    async def cheevos_save_web_key(self, key: str):
-        """Check a web API key against the signed-in account, then keep it.
-        An empty key removes the one kept."""
-        key = (key or "").strip()
-        if not key:
-            await self._run(store.set_settings, {"cheevos_web_key": ""})
-            return {"ok": True}
-        settings = await self._run(store.get_settings)
-        username = (settings.get("cheevos_username") or "").strip()
-        if not username:
-            return {"ok": False, "error": "Sign in to RetroAchievements first."}
-        ok, error = await self._run(cheevos.check_web_key, username, key)
+        The only way to sign in: the username, the password and the web API
+        key are typed or pasted there, where a keyboard is, and the browser
+        is usually signed in to the site the key is copied from. The same
+        server and code as a transfer, with uploads off: a sign-in form must
+        not also open a writable ROM folder.
+        """
+        serving = await self._run(fileserver.status)
+        if not serving.get("running"):
+            started = await self._serve(False)
+            if started.get("error"):
+                return {"ok": False, "error": started["error"]}
+        elif serving.get("accepts_uploads"):
+            return {"ok": False, "error": "A file transfer is open. Finish that first."}
+        await self._run(fileserver.offer_cheevos_setup, self._cheevos_from_phone)
+        return {"ok": True, **await self._run(fileserver.status)}
+
+    async def end_cheevos_setup(self):
+        """Take the form down, and the server with it unless a file is moving."""
+        await self._run(fileserver.offer_cheevos_setup, None)
+        status = await self._run(fileserver.status)
+        if status.get("running") and not (
+            status.get("uploading") or status.get("paused")
+            or status.get("downloading") or status.get("settling")
+        ):
+            return await self.stop_file_server()
+        return {"ok": True, **await self._run(fileserver.status)}
+
+    def _cheevos_from_phone(self, username, password, key):
+        """The form's answer, on the server's thread: (ok, error)."""
+        future = asyncio.run_coroutine_threadsafe(self._cheevos_sign_in(username, password, key), self.loop)
+        return future.result(timeout=90)
+
+    async def _cheevos_sign_in(self, username, password, key):
+        """All three, or nothing kept: the password for RetroArch's token,
+        then the key checked against the account it signed in to."""
+        if not (username.strip() and password and key.strip()):
+            return False, "Fill in all three."
+        result = await self._run(cheevos.login, username, password)
+        if not result.get("ok"):
+            return False, result.get("error", "Sign-in failed.")
+        ok, error = await self._run(cheevos.check_web_key, result["username"], key)
         if not ok:
-            return {"ok": False, "error": error}
-        await self._run(store.set_settings, {"cheevos_web_key": key})
-        appenv.logger.info("Saved the RetroAchievements web API key")
-        return {"ok": True}
-
+            return False, error
+        await self._run(
+            store.set_settings,
+            {
+                "cheevos_username": result["username"],
+                "cheevos_token": result["token"],
+                "cheevos_web_key": key.strip(),
+                # Signing in is only ever done in order to use it.
+                "cheevos_enable": True,
+            },
+        )
+        await self.rebuild_launchers()
+        appenv.logger.info("Signed in to RetroAchievements from another device")
+        return True, ""
 
     async def _save_validated_key(self, key: str, how: str):
         check = await self.validate_sgdb_key(key)

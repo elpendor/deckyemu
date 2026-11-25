@@ -1,18 +1,9 @@
-import {
-  ButtonItem,
-  Field,
-  PanelSection,
-  PanelSectionRow,
-  TextField,
-  ToggleField,
-} from "./steamui";
+import { ButtonItem, Field, PanelSection, PanelSectionRow, ToggleField } from "./steamui";
 import { toaster } from "./host";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   type Core,
-  cheevosAdopt,
-  cheevosLogin,
   cheevosSignOut,
   cheevosStatus,
   listCores,
@@ -20,10 +11,9 @@ import {
   setSettings,
   type CheevosStatus,
 } from "./backend";
-import { CheevosWebKey } from "./CheevosWebKey";
-import { pasteInto } from "./pasteText";
+import { CheevosPhoneModal } from "./CheevosPhoneModal";
+import { openModal } from "./modalStack";
 import { callWithRetry } from "./timeout";
-import { showFailure } from "./showFailure";
 
 /**
  * Why some cores answer "achievements are unsupported" at launch.
@@ -51,27 +41,19 @@ const HARDCORE_DESCRIPTION =
 /**
  * Signing in to RetroAchievements and switching it on for launched games.
  *
- * A password is asked for exactly once. RetroAchievements has no OAuth or
- * device-code flow -- their API documentation says OAuth2 is "not
- * production-ready yet" -- and the web API key their settings page offers is a
- * different credential that cannot unlock anything. So one login is unavoidable;
- * what is avoidable is doing it twice, which is why a login already sitting in
- * retroarch.cfg is offered as a one-tap adopt instead.
- *
- * Only the returned Connect token is kept. The password is sent once, over
- * HTTPS, and never stored or logged.
+ * Signing in is done on a phone or PC, by QR code (CheevosPhoneModal): it
+ * takes a username, a password and the web API key, which is copied from the
+ * account's settings page, and typing those on the Deck is the worst way to.
+ * RetroAchievements has no OAuth or device-code flow, so the password is
+ * unavoidable; only the Connect token it returns is kept.
  */
 export function AchievementsPanel() {
   const [status, setStatus] = useState<CheevosStatus | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   // Installed cores grouped by what their .info file declares. Named rather than
   // described in the abstract: "BlastEm cannot" is actionable, "some cores
   // cannot" is not.
   const [cores, setCores] = useState<Core[]>([]);
-  // TextField does not forward a ref, so reach the <input> through a wrapper.
-  const passwordBoxRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
     callWithRetry(cheevosStatus).then(setStatus).catch(() => undefined);
@@ -105,54 +87,7 @@ export function AchievementsPanel() {
     [load],
   );
 
-  const signIn = useCallback(async () => {
-    const user = username.trim();
-    if (!user || !password) return;
-    setBusy(true);
-    try {
-      const result = await cheevosLogin(user, password);
-      // Cleared on every outcome, not just success: a rejected password is the
-      // case where it is most likely to be the wrong one, and leaving it in the
-      // box invites pressing the button again unchanged.
-      setPassword("");
-      if (!result.ok) {
-        showFailure(
-          "Could not sign in",
-          result.error ?? "RetroAchievements rejected the sign-in.",
-        );
-        return;
-      }
-      setUsername("");
-      toaster.toast({
-        title: `Signed in as ${result.username}`,
-        body: "Achievements are on for games launched from here.",
-      });
-      load();
-    } catch (error) {
-      console.error("[deckyemu] achievements sign-in failed", error);
-      showFailure("Could not sign in", "The backend did not answer.");
-    } finally {
-      setBusy(false);
-    }
-  }, [username, password, load]);
-
-  const adopt = useCallback(async () => {
-    setBusy(true);
-    try {
-      const result = await cheevosAdopt();
-      if (!result.ok) {
-        showFailure("Could not use that login", result.error);
-        return;
-      }
-      toaster.toast({
-        title: `Signed in as ${result.username}`,
-        body: "Taken from RetroArch's own settings — nothing to type.",
-      });
-      load();
-    } finally {
-      setBusy(false);
-    }
-  }, [load]);
+  const signIn = useCallback(() => openModal(<CheevosPhoneModal onChanged={load} />), [load]);
 
   const signOut = useCallback(async () => {
     setBusy(true);
@@ -167,24 +102,6 @@ export function AchievementsPanel() {
       setBusy(false);
     }
   }, [load]);
-
-  /**
-   * Fill the password from the clipboard, the same way the SteamGridDB key is
-   * pasted: through the paste event, and through the window the input actually
-   * lives in. Both of those live in pasteText.ts, which explains why.
-   */
-  const pastePassword = useCallback(async () => {
-    const input = passwordBoxRef.current?.querySelector("input");
-    if (!input) return;
-
-    const text = (await pasteInto(input)).trim();
-    if (text) setPassword(text);
-    else
-      showFailure(
-        "Nothing on the clipboard",
-        "Type the password with the on-screen keyboard instead.",
-      );
-  }, []);
 
   if (!status) {
     return (
@@ -226,7 +143,7 @@ export function AchievementsPanel() {
             <PanelSectionRow>
               <ToggleField
                 label="Show unlocks as Steam notifications"
-                description="An unlock appears the way a Steam achievement does, in place of RetroArch's own popup. Its description and points need the web API key below."
+                description="An unlock appears the way a Steam achievement does, in place of RetroArch's own popup."
                 checked={status.steam_toasts}
                 onChange={(value) => void patch({ cheevos_steam_toasts: value })}
                 disabled={busy}
@@ -280,14 +197,26 @@ export function AchievementsPanel() {
             </>
           )}
 
-          {status.enabled && <CheevosWebKey keySet={status.web_key_set} onChanged={load} />}
+          {/* Signed in before the key was asked for: once more, with it. */}
+          {!status.web_key_set && (
+            <PanelSectionRow>
+              <ButtonItem
+                layout="below"
+                onClick={signIn}
+                disabled={busy}
+                description="Your sign-in has no web API key, which lists every achievement in a game. Sign in again to add it."
+              >
+                Sign in again from your phone
+              </ButtonItem>
+            </PanelSectionRow>
+          )}
 
           <PanelSectionRow>
             <ButtonItem
               layout="below"
               onClick={() => void signOut()}
               disabled={busy}
-              description="Forgets the sign-in stored here. RetroArch's own achievements login is left alone."
+              description="Forgets the sign-in and the key stored here. RetroArch's own achievements login is left alone."
             >
               Sign out
             </ButtonItem>
@@ -296,58 +225,12 @@ export function AchievementsPanel() {
       ) : (
         <>
           <PanelSectionRow>
-            <Field
-              description={
-                status.can_adopt
-                  ? `RetroArch is already signed in as ${status.retroarch_username}. Use that and there is nothing to type.`
-                  : "Unlocks achievements in supported cores. Needs a free retroachievements.org account — they have no other way to sign in, so the password is asked for once and only the token it returns is kept."
-              }
-            />
-          </PanelSectionRow>
-
-          {status.can_adopt && (
-            <PanelSectionRow>
-              <ButtonItem layout="below" onClick={() => void adopt()} disabled={busy}>
-                {busy ? "Working..." : `Use RetroArch's login (${status.retroarch_username})`}
-              </ButtonItem>
-            </PanelSectionRow>
-          )}
-
-          <PanelSectionRow>
-            <TextField
-              label="Username"
-              value={username}
-              disabled={busy}
-              onChange={(event) => setUsername(event.target.value)}
-            />
+            <Field description="Unlocks achievements in supported cores, with a free retroachievements.org account. You sign in on a phone or PC: scan the code, then enter your username, password and web API key there." />
           </PanelSectionRow>
 
           <PanelSectionRow>
-            <div ref={passwordBoxRef}>
-              <TextField
-                label="Password"
-                value={password}
-                bIsPassword
-                disabled={busy}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-          </PanelSectionRow>
-
-          <PanelSectionRow>
-            <ButtonItem layout="below" onClick={() => void pastePassword()} disabled={busy}>
-              Paste password from clipboard
-            </ButtonItem>
-          </PanelSectionRow>
-
-          <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={() => void signIn()}
-              disabled={busy || !username.trim() || !password}
-              description="Sent once over HTTPS to retroachievements.org. The password is not stored; the token it returns is."
-            >
-              {busy ? "Signing in..." : "Sign in"}
+            <ButtonItem layout="below" onClick={signIn}>
+              Sign in from your phone
             </ButtonItem>
           </PanelSectionRow>
         </>
