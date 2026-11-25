@@ -143,7 +143,8 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  44  a playlist an emulator can't read launches its first disc on rebuild
 #  45  PS1 cores get a DualShock core remap
 #  46  RetroArch gets a command pipe and its game's own config
-FORMAT_VERSION = 46
+#  47  with achievements on, hiding messages keeps their unlock popups
+FORMAT_VERSION = 47
 
 
 def _slug(title):

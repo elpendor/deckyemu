@@ -84,5 +84,24 @@ check("the three modes are still three separate files",
       len({os.path.normpath(p) for p in launchers.OVERRIDE_CONFIGS.values()}), 3)
 
 
+section("hiding everything keeps achievement popups when achievements are on")
+
+
+def _written(settings):
+    path = launchers.write_override_config("all", "off", settings)
+    with io.open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+_signed_in = {"cheevos_enable": True, "cheevos_username": "someone", "cheevos_token": "t"}
+check("without achievements, all text goes", 'video_font_enable = "false"' in _written({}), True)
+_with = _written(_signed_in)
+check("with them, the text stays, so unlocks can show", "video_font_enable" in _with, False)
+check("while the other messages are turned off by name",
+      all('%s = "false"' % key in _with for key in (
+          "notification_show_save_state", "notification_show_fast_forward",
+          "notification_show_disk_control", "notification_show_screenshot")), True)
+
+
 if __name__ == "__main__":
     summary()

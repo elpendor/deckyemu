@@ -112,6 +112,17 @@ _STARTUP_QUIET = (
 # Kills every on-screen message, including save-state confirmations and errors.
 _ALL_QUIET = _STARTUP_QUIET + (("video_font_enable", "false"),)
 
+# The same quiet with achievements on. Turning the font off would take the
+# unlock popups with it, so each other message RetroArch can name is turned off
+# instead. What it shows unasked for then is achievements and its errors.
+_ALL_QUIET_BUT_ACHIEVEMENTS = _STARTUP_QUIET + (
+    ("notification_show_save_state", "false"),
+    ("notification_show_fast_forward", "false"),
+    ("notification_show_disk_control", "false"),
+    ("notification_show_screenshot", "false"),
+    ("notification_show_netplay_extra", "false"),
+)
+
 # How to reach RetroArch's menu from a controller. RetroArch has no combo by
 # default, and the Guide button never reaches it on a Deck (Steam takes it).
 # Values are RetroArch's `input_combo_type` enum (input/input_defines.h); "off"
@@ -200,7 +211,8 @@ def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
     nothing unless it is switched on and signed in (see cheevos.config_lines).
     """
     if hide_osd == "all":
-        settings = list(_ALL_QUIET)
+        achievements = bool(cheevos.config_lines(cheevos_settings or {}))
+        settings = list(_ALL_QUIET_BUT_ACHIEVEMENTS if achievements else _ALL_QUIET)
     elif hide_osd == "startup":
         settings = list(_STARTUP_QUIET)
     else:

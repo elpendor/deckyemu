@@ -74,7 +74,7 @@ notifications** shuts that up for games launched from DeckyEmu.
 | Mode | What you get |
 | --- | --- |
 | `Hide startup banner` | No load animation, and none of the notices after it |
-| `Hide all messages` (default) | Also sets `video_font_enable = false`, so save-state confirmations and errors go quiet too |
+| `Hide all messages` (default) | Also sets `video_font_enable = false`, so save-state confirmations and errors go quiet too. With achievements on, it turns each of those messages off by name instead, so unlock popups still show |
 | `Show everything` | RetroArch behaves exactly like it does on its own |
 
 These get passed per launch rather than written into your own `retroarch.cfg`,
