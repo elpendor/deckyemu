@@ -20,6 +20,7 @@ Three things RetroArch will not do, which shape everything here:
 """
 
 import os
+import re
 
 import cheevos
 import ra_detect
@@ -202,3 +203,49 @@ def set_game_speed(path, speed):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines) + ("\n" if lines else ""))
+
+
+# --- achievements, as RetroArch logs them --------------------------------
+#
+# With achievements on, RetroArch identifies the game itself and logs it, and
+# logs each unlock as it happens. Our launchers run it with --verbose into the
+# game's launch log, so that is read instead of hashing the ROM again.
+
+_IDENTIFIED = re.compile(r'\[RCHEEVOS\] Identified game: (\d+) "')
+_LOADED = re.compile(r"\[RCHEEVOS\] Game \d+ loaded, hardcore (enabled|disabled)")
+_COUNT = re.compile(r"\[RCHEEVOS\] You have (\d+) of (\d+) achievements unlocked")
+_AWARDED = re.compile(r"\[RCHEEVOS\] Awarding achievement (\d+): (.*)$")
+_USER = re.compile(r"\[RCHEEVOS\] (\S+) logged in successfully")
+
+
+def cheevos_from_log(path):
+    """What RetroArch said about achievements in this run's log.
+
+    {"game_id", "hardcore", "earned", "total", "user", "session"}, where
+    `session` is [(id, title)] unlocked this run. game_id is 0 when the game
+    was not identified: achievements off, a core without them, a dump no set
+    matches, or RetroArch still loading.
+    """
+    found = {"game_id": 0, "hardcore": False, "earned": 0, "total": 0, "user": "", "session": []}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return found
+    for line in lines:
+        match = _IDENTIFIED.search(line)
+        if match:
+            found["game_id"] = int(match.group(1))
+        match = _LOADED.search(line)
+        if match:
+            found["hardcore"] = match.group(1) == "enabled"
+        match = _COUNT.search(line)
+        if match:
+            found["earned"], found["total"] = int(match.group(1)), int(match.group(2))
+        match = _AWARDED.search(line)
+        if match:
+            found["session"].append((int(match.group(1)), match.group(2).strip()))
+        match = _USER.search(line)
+        if match:
+            found["user"] = match.group(1)
+    return found

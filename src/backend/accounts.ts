@@ -19,11 +19,17 @@ export interface CheevosStatus {
   username: string;
   enabled: boolean;
   hardcore: boolean;
+  /** A web API key is kept, so the in-game page can list achievements. */
+  web_key_set: boolean;
   can_adopt: boolean;
   retroarch_username: string;
 }
 
 export const cheevosStatus = callable<[], CheevosStatus>("cheevos_status");
+/** Check and keep the account's web API key; "" removes it. */
+export const cheevosSaveWebKey = callable<[key: string], { ok: boolean; error?: string }>(
+  "cheevos_save_web_key",
+);
 
 /** The password is used for this one call and never stored; only the token is. */
 export const cheevosLogin = callable<

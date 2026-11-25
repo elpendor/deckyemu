@@ -48,6 +48,9 @@ DEFAULT_SETTINGS = {
     # The Connect token from one login. Password-equivalent for achievements,
     # so it is stored like sgdb_api_key and never sent to the frontend.
     "cheevos_token": "",
+    # The account's web API key, for reading achievement progress (see
+    # cheevos.game_progress). A secret like the token, never sent to the UI.
+    "cheevos_web_key": "",
     # How much of RetroArch's on-screen chatter to suppress when a game starts.
     # keep | startup | all
     #

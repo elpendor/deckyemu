@@ -67,7 +67,7 @@ REPORTED_SETTINGS = (
 
 #: Settings that hold a secret. Reported as whether they are set, never as what
 #: they are, and struck out of the rest of the report by value.
-SECRET_SETTINGS = ("sgdb_api_key", "cheevos_token", "transfer_token", "github_token")
+SECRET_SETTINGS = ("sgdb_api_key", "cheevos_token", "cheevos_web_key", "transfer_token", "github_token")
 
 #: How much of the log to carry. Enough for the run that went wrong and the
 #: startup before it; not so much that nobody reads it.

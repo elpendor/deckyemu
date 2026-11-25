@@ -16,7 +16,9 @@ import stat
 import time
 
 import appenv
+import cheevos
 import ingame
+import launchers
 import platforms
 import plugin_base
 import ra_overrides
@@ -155,6 +157,62 @@ class InGame(plugin_base.PluginContext):
             return {"ok": False, "error": "This game is not in DeckyEmu's library."}
         await self._run(ingame.set_game_speed, self._ingame_config(game[0]), speed)
         return {"ok": True}
+
+    # --- achievements -----------------------------------------------------
+    #: (game id, key) -> (fetched at, progress). RetroAchievements rate-limits
+    #: its API, and a page opened every few minutes needs no fresher list.
+    _cheevos_cache: dict = {}
+    _CHEEVOS_TTL = 60
+
+    async def ingame_achievements(self, appid: int):
+        """The running game's achievements, for the page.
+
+        `state` is "off" (not signed in or switched off), "unidentified" (no
+        set for this game, or RetroArch still loading it) or "ok". The count,
+        mode and this run's unlocks come from RetroArch's log; the full list
+        needs the web API key and comes from RetroAchievements.
+        """
+        settings = await self._run(store.get_settings)
+        if not (settings.get("cheevos_enable") and (settings.get("cheevos_token") or "").strip()):
+            return {"state": "off"}
+        game = await self._run(self._ingame_game, int(appid))
+        if not game:
+            return {"state": "off"}
+        log = await self._run(ingame.cheevos_from_log, launchers.launch_log_path(game[0].get("launcher_path", "")))
+        if not log["game_id"]:
+            return {"state": "unidentified"}
+
+        username = (settings.get("cheevos_username") or "").strip()
+        key = (settings.get("cheevos_web_key") or "").strip()
+        progress = await self._ingame_progress(username, key, log["game_id"]) if key else None
+        unlocked_now = {achievement_id for achievement_id, _ in log["session"]}
+        achievements = []
+        for item in (progress or {}).get("achievements", []):
+            if item["id"] in unlocked_now and not item["earned"]:
+                # Earned since the list was fetched; the log is newer.
+                item = dict(item, earned=True, badge=item["badge"].replace("_lock.png", ".png"))
+            achievements.append(item)
+        return {
+            "state": "ok",
+            "user": log["user"] or username,
+            "hardcore": log["hardcore"],
+            "earned": max(log["earned"] + len(unlocked_now), sum(a["earned"] for a in achievements)),
+            "total": log["total"] or len(achievements),
+            "points": sum(a["points"] for a in achievements if a["earned"]),
+            "points_total": (progress or {}).get("points_total", 0),
+            "session": [{"id": i, "title": t} for i, t in log["session"]],
+            "achievements": achievements,
+            "has_key": bool(key),
+        }
+
+    async def _ingame_progress(self, username, key, game_id):
+        cached = self._cheevos_cache.get((game_id, key))
+        if cached and time.time() - cached[0] < self._CHEEVOS_TTL:
+            return cached[1]
+        progress = await self._run(cheevos.game_progress, username, key, game_id)
+        if progress is not None:
+            self._cheevos_cache[(game_id, key)] = (time.time(), progress)
+        return progress
 
     # --- finding things ---------------------------------------------------
     def _ingame_game(self, appid):

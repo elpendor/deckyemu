@@ -808,6 +808,7 @@ class Plugin(
         settings["sgdb_api_key_set"] = bool((settings.pop("sgdb_api_key", "") or "").strip())
         # The username is shown; the token is a password and stays here.
         settings["cheevos_token_set"] = bool((settings.pop("cheevos_token", "") or "").strip())
+        settings["cheevos_web_key_set"] = bool((settings.pop("cheevos_web_key", "") or "").strip())
         return settings
 
     async def set_settings(self, patch: dict):

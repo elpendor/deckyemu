@@ -125,4 +125,50 @@ check("the game's own config exists, appended after the global one",
 launchers.remove_launcher(_path)
 check("and goes when the game does", os.path.exists(_own), False)
 
+section("achievements, as RetroArch logs them")
+_log = os.path.join(TMP, "cheevos.log")
+with open(_log, "w", encoding="utf-8") as handle:
+    handle.write("\n".join([
+        "[INFO] [RCHEEVOS] someone logged in successfully",
+        '[INFO] [RCHEEVOS] Identified game: 4242 "Made Up Quest" (0123abcd)',
+        "[INFO] [RCHEEVOS] Game 4242 loaded, hardcore disabled",
+        "[INFO] [RCHEEVOS] You have 3 of 40 achievements unlocked",
+        "[INFO] [RCHEEVOS] Awarding achievement 77: First Steps",
+        "[INFO] [RCHEEVOS] Unlocked unofficial achievement 78: Not Counted",
+    ]) + "\n")
+_found = ingame.cheevos_from_log(_log)
+check("the game RetroArch identified", _found["game_id"], 4242)
+check("the account, the mode and the count at the start",
+      (_found["user"], _found["hardcore"], _found["earned"], _found["total"]), ("someone", False, 3, 40))
+check("and what was unlocked this run, unofficial ones left out", _found["session"], [(77, "First Steps")])
+check("a run where nothing was identified says so",
+      ingame.cheevos_from_log(os.path.join(TMP, "no-such.log"))["game_id"], 0)
+
+section("achievements, as RetroAchievements lists them")
+import cheevos  # noqa: E402
+
+check("a key that is not one is refused before any request",
+      cheevos.check_web_key("someone", "too-short")[0], False)
+_answer = {
+    "Title": "Made Up Quest", "NumDistinctPlayers": 200,
+    "Achievements": {
+        "1": {"ID": 1, "Title": "Later", "Points": 5, "BadgeName": "111", "DisplayOrder": 2, "NumAwarded": 20},
+        "2": {"ID": 2, "Title": "Earned", "Points": 10, "BadgeName": "222", "DisplayOrder": 3, "NumAwarded": 150,
+              "DateEarned": "2026-11-20 10:00:00"},
+        "3": {"ID": 3, "Title": "First", "Points": 1, "BadgeName": "333", "DisplayOrder": 1, "NumAwarded": 199},
+    },
+}
+_real_get = cheevos.net.get_json
+cheevos.net.get_json = lambda url, headers=None, failure=None: _answer
+try:
+    _progress = cheevos.game_progress("someone", "k" * 32, 4242)
+finally:
+    cheevos.net.get_json = _real_get
+check("earned first, then RetroAchievements' own order",
+      [a["title"] for a in _progress["achievements"]], ["Earned", "First", "Later"])
+check("an earned badge in colour, a locked one greyed",
+      [a["badge"].rsplit("/", 1)[1] for a in _progress["achievements"]], ["222.png", "333_lock.png", "111_lock.png"])
+check("rarity is the share of players who have it", _progress["achievements"][0]["rarity"], 75.0)
+check("and the points the set is worth", _progress["points_total"], 16)
+
 summary()

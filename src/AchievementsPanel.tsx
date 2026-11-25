@@ -20,6 +20,7 @@ import {
   setSettings,
   type CheevosStatus,
 } from "./backend";
+import { CheevosWebKey } from "./CheevosWebKey";
 import { pasteInto } from "./pasteText";
 import { callWithRetry } from "./timeout";
 import { showFailure } from "./showFailure";
@@ -254,6 +255,8 @@ export function AchievementsPanel() {
               )}
             </>
           )}
+
+          {status.enabled && <CheevosWebKey keySet={status.web_key_set} onChanged={load} />}
 
           <PanelSectionRow>
             <ButtonItem

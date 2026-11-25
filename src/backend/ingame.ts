@@ -45,3 +45,37 @@ export const inGameCommand = callable<
 export const inGameSetSpeed = callable<[appid: number, speed: string], { ok: boolean; error?: string }>(
   "ingame_set_speed",
 );
+
+/** One achievement, from RetroAchievements' web API. */
+export interface InGameAchievement {
+  id: number;
+  title: string;
+  description: string;
+  points: number;
+  earned: boolean;
+  earned_hardcore: boolean;
+  /** As RetroAchievements writes it, e.g. "2026-11-23 18:04:12"; "" if not. */
+  earned_at: string;
+  /** Badge image URL; the greyed one while not earned. */
+  badge: string;
+  /** Share of the game's players who have it, in percent. */
+  rarity: number;
+}
+
+/** The running game's achievements. See plugin_ingame.ingame_achievements. */
+export interface InGameAchievements {
+  state: "off" | "unidentified" | "ok";
+  user?: string;
+  hardcore?: boolean;
+  earned?: number;
+  total?: number;
+  points?: number;
+  points_total?: number;
+  /** Unlocked this run, from RetroArch's log. */
+  session?: { id: number; title: string }[];
+  /** The full list; empty without a web API key. */
+  achievements?: InGameAchievement[];
+  has_key?: boolean;
+}
+
+export const inGameAchievements = callable<[appid: number], InGameAchievements>("ingame_achievements");

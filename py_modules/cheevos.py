@@ -24,6 +24,7 @@ only into the plugin's own override file, which is created 0600.
 
 import os
 import re
+import urllib.parse
 
 import appenv
 
@@ -161,3 +162,66 @@ def config_lines(settings):
         (KEY_USERNAME, username),
         (KEY_TOKEN, token),
     ]
+
+
+# --- the web API: reading progress ---------------------------------------
+#
+# dorequest.php is for emulators: asked for a game's achievements by anything
+# else, it adds an "Unknown Emulator" warning to the set, and the call that
+# returns which ones are earned also starts a play session. The web API is the
+# route for tools, and takes the account's own web API key
+# (retroachievements.org, Settings, Keys) rather than the Connect token.
+
+WEB_API = "https://retroachievements.org/API/"
+BADGE_URL = "https://media.retroachievements.org/Badge/%s%s.png"
+# The key shape their settings page shows: 32 letters and digits.
+_WEB_KEY = re.compile(r"[A-Za-z0-9]{32}")
+
+
+def _web(endpoint, params, key):
+    url = WEB_API + endpoint + "?" + urllib.parse.urlencode(dict(params, y=key))
+    return net.get_json(url, headers={"User-Agent": USER_AGENT})
+
+
+def check_web_key(username, key):
+    """(ok, error) for a web API key, by asking for the user's own profile."""
+    key = (key or "").strip()
+    if not _WEB_KEY.fullmatch(key):
+        return False, "That is not a web API key: it is 32 letters and digits."
+    profile = _web("API_GetUserProfile.php", {"u": username}, key)
+    if not isinstance(profile, dict) or not profile.get("User"):
+        return False, "RetroAchievements did not accept that key, or could not be reached."
+    return True, ""
+
+
+def game_progress(username, key, game_id):
+    """A game's official achievements and which of them the user has, or None.
+
+    Earned ones first, then RetroAchievements' own display order. Rarity is the
+    share of the game's players who have each one.
+    """
+    data = _web("API_GetGameInfoAndUserProgress.php", {"g": game_id, "u": username}, key)
+    if not isinstance(data, dict) or not isinstance(data.get("Achievements"), dict):
+        return None
+    players = max(1, int(data.get("NumDistinctPlayers") or 0))
+    achievements = []
+    for item in data["Achievements"].values():
+        earned = bool(item.get("DateEarned"))
+        achievements.append({
+            "id": int(item.get("ID") or 0),
+            "title": item.get("Title", ""),
+            "description": item.get("Description", ""),
+            "points": int(item.get("Points") or 0),
+            "earned": earned,
+            "earned_hardcore": bool(item.get("DateEarnedHardcore")),
+            "earned_at": item.get("DateEarned") or "",
+            "badge": BADGE_URL % (item.get("BadgeName", "00000"), "" if earned else "_lock"),
+            "rarity": round(100 * int(item.get("NumAwarded") or 0) / players, 1),
+            "order": int(item.get("DisplayOrder") or 0),
+        })
+    achievements.sort(key=lambda a: (not a["earned"], a["order"], a["id"]))
+    return {
+        "title": data.get("Title", ""),
+        "achievements": achievements,
+        "points_total": sum(a["points"] for a in achievements),
+    }

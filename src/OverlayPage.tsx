@@ -15,7 +15,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FaBars, FaForward, FaRedo, FaUndo } from "react-icons/fa";
 
-import { inGameCommand, inGameInfo, inGameSetSpeed, type InGameCommand, type InGameInfo, type InGameSlot } from "./backend";
+import {
+  inGameAchievements,
+  inGameCommand,
+  inGameInfo,
+  inGameSetSpeed,
+  type InGameAchievements,
+  type InGameCommand,
+  type InGameInfo,
+  type InGameSlot,
+} from "./backend";
+import { OverlayAchievements } from "./OverlayAchievements";
 import type { OverlayApp, OverlayItem } from "./preload/bridge";
 import { DialogButton, Focusable } from "./steamui";
 
@@ -82,12 +92,18 @@ function useConfirm(): [string, (key: string) => boolean] {
 }
 
 // The pane is the whole space right of the menu, as for Notes. Rows reflow
-// into as many columns as fit.
+// into as many columns as fit. The pane clips what overflows it, so the page
+// scrolls itself: focus moving down brings the next row into view.
 const PAGE = {
   display: "flex",
   flexDirection: "column" as const,
   gap: "18px",
   width: "100%",
+  height: "100%",
+  overflowY: "auto" as const,
+  // Room for the achievements' sticky heading: a badge brought into view by
+  // focus stops below it rather than under it.
+  scrollPaddingTop: "130px",
   boxSizing: "border-box" as const,
   padding: "28px 36px",
 };
@@ -168,9 +184,15 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
   const [status, setStatus] = useState("");
   const [, redraw] = useState(0);
   const [armed, confirm] = useConfirm();
+  const top = useRef<HTMLDivElement>(null);
 
+  const [cheevos, setCheevos] = useState<InGameAchievements | null>(null);
+
+  // Two calls, so the achievements' network round trip never holds up the
+  // rest of the page.
   const load = useCallback(() => {
     inGameInfo(app.appid).then(setInfo).catch(() => setInfo({ ok: false }));
+    inGameAchievements(app.appid).then(setCheevos).catch(() => setCheevos(null));
   }, [app.appid]);
   useEffect(load, [load]);
 
@@ -253,12 +275,18 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
         load();
       }}
     >
-      <div>
+      <div ref={top}>
         <div style={{ fontSize: "26px", fontWeight: 600, color: "#fff" }}>{app.display_name ?? "DeckyEmu"}</div>
         {info?.system && <div style={{ fontSize: "15px", opacity: 0.7, marginTop: "4px" }}>{info.system} · RetroArch</div>}
       </div>
 
-      <Focusable flow-children="grid" style={ACTIONS}>
+      {/* The title above cannot take focus, so reaching the first row would
+          otherwise leave it scrolled out of view. */}
+      <Focusable
+        flow-children="grid"
+        style={ACTIONS}
+        onFocusWithin={(inside: boolean) => inside && top.current?.scrollIntoView({ block: "start" })}
+      >
         <Action
           icon={<FaForward />}
           label={`Fast forward${info?.fastforward ? ` (${speedName(info.fastforward)})` : ""}: ${ffOn ? "on" : "off"}`}
@@ -298,6 +326,8 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
       )}
 
       {status && <div style={NOTE}>{status}</div>}
+
+      <OverlayAchievements info={cheevos} />
     </Focusable>
   );
 }

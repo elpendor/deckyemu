@@ -43,6 +43,7 @@ class Accounts(plugin_base.PluginContext):
             "username": username,
             "enabled": bool(settings.get("cheevos_enable")),
             "hardcore": bool(settings.get("cheevos_hardcore")),
+            "web_key_set": bool((settings.get("cheevos_web_key") or "").strip()),
             # Only worth offering when we have nothing and RetroArch has both.
             "can_adopt": bool(
                 not signed_in and existing["username"] and existing["has_token"]
@@ -97,9 +98,30 @@ class Accounts(plugin_base.PluginContext):
         """
         await self._run(
             store.set_settings,
-            {"cheevos_username": "", "cheevos_token": "", "cheevos_enable": False},
+            # The web key goes too: it belongs to the account being signed out.
+            {"cheevos_username": "", "cheevos_token": "", "cheevos_web_key": "",
+             "cheevos_enable": False},
         )
         await self.rebuild_launchers()
+        return {"ok": True}
+
+
+    async def cheevos_save_web_key(self, key: str):
+        """Check a web API key against the signed-in account, then keep it.
+        An empty key removes the one kept."""
+        key = (key or "").strip()
+        if not key:
+            await self._run(store.set_settings, {"cheevos_web_key": ""})
+            return {"ok": True}
+        settings = await self._run(store.get_settings)
+        username = (settings.get("cheevos_username") or "").strip()
+        if not username:
+            return {"ok": False, "error": "Sign in to RetroAchievements first."}
+        ok, error = await self._run(cheevos.check_web_key, username, key)
+        if not ok:
+            return {"ok": False, "error": error}
+        await self._run(store.set_settings, {"cheevos_web_key": key})
+        appenv.logger.info("Saved the RetroAchievements web API key")
         return {"ok": True}
 
 

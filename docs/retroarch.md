@@ -135,6 +135,11 @@ no button for:
   Saving keeps the menu open so you see the slot change. Loading takes you back
   to the game, and **Undo load** appears afterwards to go back to the moment
   before it. That moment is kept in slot 9.
+- **Achievements**, when you are signed in to RetroAchievements: how many you
+  have, in which mode, and what you unlock as you play, all read from
+  RetroArch's own log. Add your web API key (below) and it lists every
+  achievement as its badge, earned ones first, with what each one asks and how
+  many players have it.
 
 It is there only for RetroArch games DeckyEmu added, and only in the standalone
 install: a Decky plugin loads too late to add anything to that menu. After the
@@ -190,6 +195,17 @@ RetroArch — it defaults to on. Hardcore disables save states, rewind, slowdown
 and cheats, which is most of how a handheld gets played. Turning achievements on
 isn't a request to give that up. Switch it on yourself if you want unlocks to
 count on the hardcore leaderboard.
+
+### The full achievement list
+
+The in-game page can list every achievement for a game, and which you have,
+with your account's **web API key**. It is not the same as signing in: the
+sign-in gets a token for RetroArch, and RetroAchievements only answers a
+tool's questions about your progress with the web API key. You will find it on
+retroachievements.org under Settings, Keys. **Open your RetroAchievements
+settings** in the RetroArch tab opens that page in Steam's browser; copy the
+key there, come back, and press **Paste key and save**. It is checked before
+it is kept, never shown again, and forgotten when you sign out.
 
 ### Why some of my cores can't do achievements
 
