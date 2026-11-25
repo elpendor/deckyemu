@@ -99,6 +99,7 @@ export function LibraryPanel({ onRefresh }: Props) {
   // itself is reported as a plugin that is not working.
   const [copying, setCopying] = useState("");
   const [signinLost, setSigninLost] = useState(false);
+  const [signingIn, setSigningIn] = useState("");
   // Emulators whose saves are newer than the last copy that went up. Read after
   // the tab has drawn: answering walks every save directory on the Deck.
   const [waiting, setWaiting] = useState<{ id: string; name: string }[]>([]);
@@ -177,6 +178,7 @@ export function LibraryPanel({ onRefresh }: Props) {
         setLastSync(Number(result.last_sync) || 0);
         setCopying(String(result.copying || ""));
         setSigninLost(Boolean(result.signin_lost));
+        setSigningIn(String(result.signing_in || ""));
         return result;
       })
       .then((result) =>
@@ -495,7 +497,9 @@ export function LibraryPanel({ onRefresh }: Props) {
             label="Cloud saves"
             onClick={() => openModal(<CloudSetupModal />)}
             description={
-              !cloudRemote
+              signingIn
+                ? `Signing in to ${signingIn} in Steam's browser. Open this to cancel.`
+                : !cloudRemote
                 ? "Not set up. Keeps saves in Dropbox, WebDAV, SFTP or S3, set up from a phone or PC."
                 : signinLost
                   ? `${cloudRemote}. The sign-in has expired, so nothing is copied. Open this to sign in again.`

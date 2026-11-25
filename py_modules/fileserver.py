@@ -773,6 +773,7 @@ class _Handler(httpshim.BASE):
         values = asked.get("values")
         step = str(asked.get("step") or "")
         url = ""
+        renewed = False
         global _cloud_busy
         with _state_lock:
             _cloud_busy += 1
@@ -783,11 +784,14 @@ class _Handler(httpshim.BASE):
                 if login is None:
                     self._deny()
                     return
-                ok, error, url = login(
+                answer = login(
                     step,
                     str(asked.get("kind") or ""),
                     str(asked.get("pasted") or ""),
                 )
+                # A fourth value says a sign-in renewed a storage already there.
+                ok, error, url = answer[:3]
+                renewed = bool(answer[3]) if len(answer) > 3 else False
             else:
                 ok, error = handler(
                     str(asked.get("kind") or ""),
@@ -810,7 +814,8 @@ class _Handler(httpshim.BASE):
             # No name goes either way. rclone needs one and nobody else does,
             # so the Deck picks it; the page says the service, which it already
             # knows because it is the option somebody chose.
-            json.dumps({"ok": bool(ok), "error": error or "", "url": url or ""}),
+            json.dumps({"ok": bool(ok), "error": error or "", "url": url or "",
+                        "renewed": renewed}),
             "application/json",
         )
 

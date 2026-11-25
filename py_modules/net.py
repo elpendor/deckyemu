@@ -554,6 +554,23 @@ def post_json(url, fields, headers=None, timeout=DEFAULT_TIMEOUT):
         return None
 
 
+def post_for_json(url, body, headers=None, timeout=DEFAULT_TIMEOUT):
+    """POST a JSON body and decode the JSON reply, or None on any failure.
+
+    For APIs that take their arguments as JSON -- Dropbox's, which refuses a
+    form body even for a call that takes none (`null`).
+    """
+    request = _request(url, headers, method="POST")
+    request.data = json.dumps(body).encode("utf-8")
+    request.add_header("Content-Type", "application/json")
+    try:
+        with _urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read(_MAX_JSON_BYTES).decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError, UnicodeDecodeError) as error:
+        appenv.logger.warning("POST failed for %s: %s", url, error)
+        return None
+
+
 def get_json(url, headers=None, failure=None):
     payload, _ = get_bytes(url, headers, failure=failure)
     if payload is None:

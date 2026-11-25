@@ -144,7 +144,7 @@ try:
     check("still a 200, because the page has to read the reason", status, 200)
     check("which carries the handler's own words",
           json.loads(body), {"ok": False, "error": "that host did not answer",
-                             "url": ""})
+                             "url": "", "renewed": False})
 
     section("a sign-in provider is two steps with a person in between")
 
@@ -173,7 +173,7 @@ try:
     status, body = post("/cloud", {"step": "finish",
                                    "kind": "dropbox", "pasted": "nonsense"})
     check("a paste with no code in it is a sentence, not a crash",
-          json.loads(body), {"ok": False, "error": "no code in that", "url": ""})
+          json.loads(body), {"ok": False, "error": "no code in that", "url": "", "renewed": False})
 
     section("a handler that throws does not leave the page waiting")
 

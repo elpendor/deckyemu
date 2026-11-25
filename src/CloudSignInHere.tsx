@@ -23,7 +23,7 @@ const HERE = [
 ];
 
 /** The one sign-in being waited for, so its answer is heard once. */
-let listening: ((ok: boolean, error: string, label: string) => void) | null = null;
+let listening: ((ok: boolean, error: string, label: string, again: boolean) => void) | null = null;
 
 /** Start a sign-in in Steam's browser. `name` renews that storage's sign-in. */
 export async function signInHere(kind: string, name = ""): Promise<void> {
@@ -34,18 +34,23 @@ export async function signInHere(kind: string, name = ""): Promise<void> {
       return;
     }
     if (listening) removeEventListener("cloud_login_done", listening);
-    const done = (ok: boolean, error: string, label: string) => {
+    const done = (ok: boolean, error: string, label: string, again: boolean) => {
       removeEventListener("cloud_login_done", done);
       listening = null;
       // Its part done, the browser closes, unless it was already left. Not for
       // a sign-in abandoned there: whoever is in the browser is still using it.
       if ((ok || error) && Navigation.OnExternalWeb()) Navigation.NavigateBack();
-      if (ok) toaster.toast({ title: `Signed in to ${label}`, body: "Saves can be copied there." });
+      if (ok)
+        toaster.toast(
+          again
+            ? { title: `Signed in to ${label} again`, body: "That account was already here, so it was renewed." }
+            : { title: `Signed in to ${label}`, body: "Saves can be copied there." },
+        );
       // No reason means the sign-in was left unfinished: nothing to say.
       else if (error) showFailure(`Could not sign in to ${label}`, error);
     };
     listening = done;
-    addEventListener<[boolean, string, string]>("cloud_login_done", done);
+    addEventListener<[boolean, string, string, boolean]>("cloud_login_done", done);
     closeOpenModals();
     Navigation.CloseSideMenus();
     Navigation.NavigateToExternalWeb(result.url);

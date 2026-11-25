@@ -126,6 +126,11 @@ then says *Sign-in expired*, the Library row says nothing is being copied, and
 **Sign in again** renews it in Steam's browser. The storage, its folder and
 whether it's the one in use all stay as they were.
 
+Signing in again to an account that's already here doesn't add it twice: the
+Deck asks Dropbox, OneDrive or pCloud which account it is, and renews the
+storage you already have. A different account becomes a storage of its own,
+named with its address.
+
 Got two accounts on the same service? They're numbered, here and in **Restore
 saves**, so the storage you copy to and the storage you restore from are
 named the same way.

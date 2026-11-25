@@ -1185,7 +1185,7 @@ and backing up stays something you ask for on the Deck.</p>
          and say it had answered -- both of which this page already shows, in
          the box somebody picked it from -- so all it added was reading. */
       said.textContent = result.ok
-        ? "Ready. You can close this."
+        ? (result.renewed ? "Signed in again: that account was already on the Deck. You can close this." : "Ready. You can close this.")
         : (result.error || "That did not work.");
       said.className = result.ok ? "said" : "said bad";
       /* Cleared whichever way it went. A password left in a form on a phone

@@ -136,6 +136,10 @@ DEFAULT_SETTINGS = {
     # The remotes whose sign-in has expired or been revoked, by name: set when
     # rclone says so, cleared when a copy or a renewed sign-in works.
     "cloud_signin_lost": [],
+    # Which provider account each remote is signed in to, {name: account id},
+    # learned at sign-in. A second sign-in to the same account renews that
+    # remote instead of adding a duplicate of it.
+    "cloud_identities": {},
     # Whether a game closing copies that emulator's saves up on its own.
     #
     # On, because a cloud save nobody remembers to press is a manual backup with

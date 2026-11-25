@@ -19,6 +19,7 @@ No real rclone runs here. `subprocess.run` is replaced, so what is checked is
 the argument list built for it -- which is the part that decides both of those.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -644,6 +645,10 @@ check("and the person is told to try the login again", "Try the login" in error,
 
 section("a sign-in in the Deck's own browser, and renewing one")
 
+# Dropbox is asked which account a sign-in is; nothing here reaches it.
+_real_post = cloudsave.net.post_for_json
+cloudsave.net.post_for_json = lambda url, body, headers=None, timeout=None: None
+
 
 def finished_login(kind):
     cloudsave._login.clear()
@@ -677,6 +682,42 @@ check("closing the setup page leaves a sign-in in the Deck's browser running",
       "process" in cloudsave._login, True)
 cloudsave.login_cancel()
 check("while cancelling it outright ends it", cloudsave._login, {})
+
+section("the same account twice")
+
+_ACCOUNT = {"account_id": "dbid:ONE", "email": "someone@example.com"}
+
+
+def second_signin(answer, known):
+    cloudsave.net.post_for_json = lambda url, body, headers=None, timeout=None: answer
+    finished_login("dropbox")
+    run, outcome = FakeRun(), {}
+    result = with_run(run, lambda: cloudsave.login_wait("dropbox-2", "dropbox", known=known, outcome=outcome))
+    return result, run.argv, outcome
+
+
+result, argv, outcome = second_signin(_ACCOUNT, {"dropbox": "dbid:ONE"})
+check("signing in to an account already here renews its storage",
+      (result, "update" in argv, "dropbox" in argv, "dropbox-2" in argv), ((True, ""), True, True, False))
+check("and says so, with the account's address",
+      (outcome["name"], outcome["renewed"], outcome["email"]), ("dropbox", True, "someone@example.com"))
+result, argv, outcome = second_signin(_ACCOUNT, {"dropbox": "dbid:OTHER"})
+check("a different account is a storage of its own",
+      ("create" in argv, outcome["renewed"], outcome["id"]), (True, False, "dbid:ONE"))
+result, argv, outcome = second_signin(None, {"dropbox": "dbid:ONE"})
+check("and a provider that will not say leaves it a new one, unchecked",
+      ("create" in argv, outcome["id"]), (True, ""))
+_dump = FakeRun(stdout=json.dumps({"older": {"type": "dropbox", "token": _TOKEN}}))
+cloudsave.net.post_for_json = lambda url, body, headers=None, timeout=None: _ACCOUNT
+check("a storage from before accounts were recorded is asked who it is",
+      with_run(_dump, lambda: cloudsave.account_of_remote("older"))["id"], "dbid:ONE")
+_drive_dump = FakeRun(stdout=json.dumps({"mine": {"type": "onedrive", "drive_id": "D1", "token": _TOKEN}}))
+check("a OneDrive storage is its drive, read without asking anybody",
+      with_run(_drive_dump, lambda: cloudsave.account_of_remote("mine")), {"id": "D1", "email": ""})
+check("and one that is not there is nobody",
+      with_run(_dump, lambda: cloudsave.account_of_remote("missing")), {})
+cloudsave.net.post_for_json = _real_post
+cloudsave._login.clear()
 
 check("an expired or revoked sign-in is told apart from a network failure",
       [cloudsave.signin_lost(text) for text in (

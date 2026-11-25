@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   chooseCloudRemote,
+  cloudSignInCancel,
   cloudSpeedTest,
   cloudStatus,
   endCloudSetup,
@@ -456,6 +457,25 @@ export function CloudSetupModal({ closeModal }: Props) {
       <Focusable style={BODY}>
         {error && <div style={{ color: "#e35d5d", fontSize: "13px" }}>{error}</div>}
 
+        {/* A sign-in left open in Steam's browser: the dialog that started it
+            closed to make way, so this is where it can still be seen and let go. */}
+        {cloud?.signing_in && (
+          <Focusable style={{ display: "flex", alignItems: "center", gap: "10px", flex: "none" }}>
+            <Spinner style={{ height: "16px" }} />
+            <div style={{ flex: 1, fontSize: "14px" }}>Signing in to {cloud.signing_in} in Steam&apos;s browser.</div>
+            <DialogButton
+              onClick={() =>
+                void cloudSignInCancel().catch((cancelError) =>
+                  logError("could not cancel a cloud sign-in", cancelError),
+                )
+              }
+              style={ICON_BUTTON_WIDE}
+            >
+              Cancel
+            </DialogButton>
+          </Focusable>
+        )}
+
         {/* Only while the code itself is being got ready. It used to mean "no
             url yet", which was the same thing while the dialog was one screen
             and stopped being it the moment the sign-in half became something
@@ -580,7 +600,7 @@ export function CloudSetupModal({ closeModal }: Props) {
                         {chosen && <span style={MUTED}> — In use</span>}
                       </div>
                       {one.signin_lost ? (
-                        <div style={{ ...MUTED, color: "#e35d5d", opacity: 1 }}>
+                        <div style={{ ...DANGER_TEXT, fontSize: "13px", padding: "2px 8px", marginTop: "2px" }}>
                           Sign-in expired. Saves are not being copied.
                         </div>
                       ) : (

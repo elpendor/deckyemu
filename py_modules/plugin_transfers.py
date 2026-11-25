@@ -64,6 +64,41 @@ import systemhint
 _NOT_HERE = ("pcloud",)
 
 
+def _identities(kind):
+    """{remote name: account id} for the storages of `kind` set up here.
+
+    One with no account on record is asked once, from its saved sign-in, so a
+    storage from before accounts were recorded is matched too.
+    """
+    known = dict(store.get_settings().get("cloud_identities") or {})
+    kinds = cloudsave.remote_kinds()
+    for name, its_kind in kinds.items():
+        if its_kind == kind and name not in known:
+            who = cloudsave.account_of_remote(name)
+            if who:
+                known[name] = who["id"]
+                _remember_account(name, who)
+    # In the config's order, so a match goes to the oldest of any duplicates.
+    return {name: known[name] for name, its_kind in kinds.items() if its_kind == kind and name in known}
+
+
+def _remember_account(name, outcome):
+    """Keep which account `name` is, from a sign-in's outcome; None forgets."""
+    settings = store.get_settings()
+    identities = dict(settings.get("cloud_identities") or {})
+    accounts = dict(settings.get("cloud_accounts") or {})
+    if outcome is None:
+        identities.pop(name, None)
+        accounts.pop(name, None)
+    else:
+        if outcome.get("id"):
+            identities[name] = outcome["id"]
+        if outcome.get("email"):
+            # Shown on the storage's row: Dropbox will not say it otherwise.
+            accounts[name] = outcome["email"]
+    store.set_settings({"cloud_identities": identities, "cloud_accounts": accounts})
+
+
 def _signins_lost():
     """Storages whose sign-in has expired, by name."""
     lost = store.get_settings().get("cloud_signin_lost") or []
@@ -494,21 +529,26 @@ class Transfers(plugin_base.PluginContext):
 
         name = cloudsave.next_name(kind)
         label = cloudsave.label_for(kind)
-        ok, error = cloudsave.login_finish(name, kind, pasted)
+        outcome = {}
+        ok, error = cloudsave.login_finish(name, kind, pasted, known=_identities(kind), outcome=outcome)
         if not ok:
             return (False, error, "")
+        name, renewed = outcome.get("name", name), bool(outcome.get("renewed"))
 
         ok, error = cloudsave.check_remote(name)
         if not ok:
-            cloudsave.remove_remote(name)
+            if not renewed:
+                cloudsave.remove_remote(name)
             return (False, "Signed in, but %s did not answer: %s" % (
                 label, cloudsave.said_plainly(error)), "")
 
-        if _use_if_only(name):
+        _remember_account(name, outcome)
+        _mark_signin(name, False)
+        if not renewed and _use_if_only(name):
             self._first_sync_soon(name)
         self._note_cloud_state()
         self._storage_changed_soon()
-        return (True, "", "")
+        return (True, "", "", renewed)
 
     async def cloud_sign_in_here(self, kind: str, name: str = ""):
         """Sign in to a storage in the Deck's own browser. Returns the address
@@ -535,6 +575,7 @@ class Transfers(plugin_base.PluginContext):
             return {"ok": False, "error": error or "The sign-in could not start."}
         target = name or await self._run(cloudsave.next_name, kind)
         self._detach_login(target, kind, existing)
+        await appenv.emit("cloud_storage_changed")
         return {"ok": True, "url": url}
 
     async def cloud_sign_in_cancel(self):
@@ -545,33 +586,47 @@ class Transfers(plugin_base.PluginContext):
     #: The task waiting for a sign-in on the Deck, so a second press while it
     #: waits does not start a second wait on the same rclone.
     _login_waiter = None
+    _login_kind = ""
 
     def _detach_login(self, name, kind, existing):
         if self._login_waiter is not None and not self._login_waiter.done():
             return
+        self._login_kind = kind
 
         async def wait():
-            ok, error = await self._run(cloudsave.login_wait, name, kind, existing)
+            outcome = {}
+            ok, error = await self._run(
+                cloudsave.login_wait, name, kind, existing, _identities(kind), outcome)
             label = cloudsave.label_for(kind)
+            target, renewed = outcome.get("name", name), bool(outcome.get("renewed"))
             if not ok and error in (cloudsave.NOT_FINISHED, cloudsave.NOT_OPEN):
                 # Left unfinished, or let go: nothing to tell anybody.
                 error = ""
             if ok:
-                ok, error = await self._run(cloudsave.check_remote, name)
+                ok, error = await self._run(cloudsave.check_remote, target)
                 if not ok:
-                    if not existing:
-                        await self._run(cloudsave.remove_remote, name)
+                    if not renewed:
+                        await self._run(cloudsave.remove_remote, target)
                     error = "Signed in, but %s did not answer: %s" % (
                         label, cloudsave.said_plainly(error))
             if ok:
-                await self._run(_mark_signin, name, False)
-                if not existing and await self._run(_use_if_only, name):
-                    self._detach(self._first_sync(name), "cloud_sync_done", False, "", [])
+                await self._run(_remember_account, target, outcome)
+                await self._run(_mark_signin, target, False)
+                if not renewed and await self._run(_use_if_only, target):
+                    self._detach(self._first_sync(target), "cloud_sync_done", False, "", [])
                 await self._run(self._note_cloud_state)
-                await appenv.emit("cloud_storage_changed")
-            await appenv.emit("cloud_login_done", ok, error or "", label)
+            # `renewed` says it was an account already signed in here.
+            await appenv.emit("cloud_login_done", ok, error or "", label, ok and renewed)
 
-        self._login_waiter = self.loop.create_task(wait())
+        async def watched():
+            try:
+                await wait()
+            finally:
+                # Done either way, so rows saying a sign-in is open redraw.
+                self._login_waiter = None
+                await appenv.emit("cloud_storage_changed")
+
+        self._login_waiter = self.loop.create_task(watched())
 
     def _storage_changed_soon(self):
         """From the server's thread: tell open panels the storage changed."""
@@ -738,6 +793,10 @@ class Transfers(plugin_base.PluginContext):
             "space": space,
             # The storage in use needs signing in again.
             "signin_lost": remote in lost,
+            # A sign-in open in the Deck's browser, by service, or "": the
+            # dialogs it closed are gone, so this is what still says so.
+            "signing_in": (cloudsave.label_for(self._login_kind)
+                           if self._login_waiter is not None and not self._login_waiter.done() else ""),
             "remotes": [{"name": name, "kind": kinds.get(name, ""),
                          "label": await self._run(cloudsave.label_for,
                                                   kinds.get(name, "")),
@@ -825,6 +884,7 @@ class Transfers(plugin_base.PluginContext):
         if not ok:
             return {"ok": False, "error": error}
         await self._run(_mark_signin, name, False)
+        await self._run(_remember_account, name, None)
         left = await self._run(cloudsave.remotes)
         if await self._run(self._chosen_remote) == name:
             await self._run(store.set_settings,

@@ -458,6 +458,8 @@ export interface CloudState {
   copying: string;
   /** The storage in use needs signing in again. */
   signin_lost?: boolean;
+  /** A sign-in open in the Deck's browser, by service ("Dropbox"), or "". */
+  signing_in?: string;
   remotes: CloudRemote[];
 }
 
@@ -471,8 +473,8 @@ export interface CloudState {
 export const cloudStatus = callable<[details?: boolean], CloudState>("cloud_status");
 /**
  * Sign in to a storage in the Deck's own browser: answers with the address to
- * open, and later with a `cloud_login_done` event (ok, error, label). A name
- * renews that storage's sign-in instead of adding one.
+ * open, and later with a `cloud_login_done` event (ok, error, label, again).
+ * A name renews that storage's sign-in instead of adding one.
  */
 export const cloudSignInHere = callable<
   [kind: string, name?: string],

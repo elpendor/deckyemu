@@ -709,7 +709,7 @@ def _token_from(output):
     return found.group(0).strip() if found else ""
 
 
-def login_finish(name, kind, pasted, existing=False):
+def login_finish(name, kind, pasted, existing=False, known=None, outcome=None):
     """Hand rclone the code from the page that would not load. (ok, error).
 
     The whole trick is here: the request rclone was waiting for is made from the
@@ -741,10 +741,10 @@ def login_finish(name, kind, pasted, existing=False):
     except OSError as problem:
         _login_stop()
         return False, "The Deck could not hand the code over: %s" % problem
-    return _complete(name, kind, pasted, existing, 60)
+    return _complete(name, kind, pasted, existing, 60, known, outcome)
 
 
-def login_wait(name, kind, existing=False):
+def login_wait(name, kind, existing=False, known=None, outcome=None):
     """Wait for a login in the Deck's own browser to finish. (ok, error).
 
     The provider's redirect reaches rclone directly, which exchanges the code
@@ -754,7 +754,7 @@ def login_wait(name, kind, existing=False):
     if problem:
         return False, problem
     left = _LOGIN_SECONDS - (time.time() - _login.get("started", 0))
-    return _complete(name, kind, "", existing, max(1, left))
+    return _complete(name, kind, "", existing, max(1, left), known, outcome)
 
 
 #: A login nobody finished, and one that was let go before it could be: said
@@ -778,8 +778,15 @@ def _login_open(name, kind, existing):
     return ""
 
 
-def _complete(name, kind, pasted, existing, timeout):
-    """Collect rclone's token and write it into the remote. (ok, error)."""
+def _complete(name, kind, pasted, existing, timeout, known=None, outcome=None):
+    """Collect rclone's token and write it into the remote. (ok, error).
+
+    `known` is {remote name: account id} for this service's storages. A new
+    sign-in to an account one of them already has renews that storage rather
+    than adding a second copy of it. `outcome` is filled with the storage
+    written (`name`), whether it was one already there (`renewed`), and the
+    account (`id`, `email`).
+    """
     process = _login.get("process")
     # rclone exchanges the code and exits. That exchange is a *second* call to
     # the provider and is where this fails in practice -- a DNS hiccup there
@@ -822,6 +829,14 @@ def _complete(name, kind, pasted, existing, timeout):
             return False, "Almost -- %s. Try the login again." % missing
         settings += drive
 
+    who = account_of(kind, token, settings)
+    if who and not existing:
+        same = next((one for one, known_id in (known or {}).items() if known_id == who["id"]), "")
+        if same:
+            name, existing = same, True
+    if outcome is not None:
+        outcome.update(name=name, renewed=existing, id=who.get("id", ""), email=who.get("email", ""))
+
     # Renewing keeps the remote's other settings -- pCloud's region among
     # them, which only the first sign-in's address carried.
     if existing:
@@ -835,6 +850,74 @@ def _complete(name, kind, pasted, existing, timeout):
     appenv.logger.info("%s cloud remote %r (%s) by login",
                        "Renewed" if existing else "Created", name, kind)
     return True, ""
+
+
+_DROPBOX_ACCOUNT = "https://api.dropboxapi.com/2/users/get_current_account"
+
+
+def account_of(kind, token, settings=()):
+    """Which account a fresh sign-in is, as {"id", "email"}, or {}.
+
+    Asked of the provider with the token just received, which is the only
+    moment this code holds one. rclone cannot say for Dropbox ("doesn't
+    support UserInfo"), and the provider can. {} when it will not answer: the
+    sign-in still works, it is only not checked against the others.
+    """
+    try:
+        access = (json.loads(token) or {}).get("access_token") or ""
+    except (ValueError, AttributeError):
+        access = ""
+    if not access:
+        return {}
+    bearer = {"Authorization": "Bearer %s" % access}
+    if kind == "dropbox":
+        found = net.post_for_json(_DROPBOX_ACCOUNT, None, bearer)
+        if isinstance(found, dict) and found.get("account_id"):
+            return {"id": found["account_id"], "email": found.get("email") or ""}
+    elif kind == "onedrive":
+        # The drive, which is what a storage is: its id is the account's.
+        found = net.get_json(_GRAPH_DRIVE, bearer)
+        if isinstance(found, dict) and found.get("id"):
+            owner = ((found.get("owner") or {}).get("user") or {})
+            return {"id": found["id"], "email": owner.get("email") or owner.get("displayName") or ""}
+    elif kind == "pcloud":
+        host = next((one.split("=", 1)[1] for one in settings if one.startswith("hostname=")), "api.pcloud.com")
+        found = net.get_json("https://%s/userinfo" % host, bearer)
+        if isinstance(found, dict) and found.get("result") == 0 and found.get("userid"):
+            return {"id": str(found["userid"]), "email": found.get("email") or ""}
+    return {}
+
+
+def account_of_remote(name):
+    """`account_of` for a storage already set up, from its saved sign-in.
+
+    For storages set up before accounts were recorded: read once from our own
+    rclone config, through rclone, and only to ask the provider who it is.
+    """
+    if not valid_name(name):
+        return {}
+    section = _section(name)
+    if section.get("type") == "onedrive":
+        # Its drive is what a OneDrive sign-in is identified by, and the
+        # storage already records it: nothing to ask.
+        return {"id": section["drive_id"], "email": ""} if section.get("drive_id") else {}
+    # A saved access token is short-lived and rclone renews it as it uses the
+    # storage; one call first, so what is read is current.
+    rclone(["about", "%s:" % name], _CHECK_SECONDS)
+    section = _section(name)
+    settings = ["hostname=%s" % section["hostname"]] if section.get("hostname") else []
+    return account_of(section.get("type", ""), section.get("token", ""), settings)
+
+
+def _section(name):
+    """One remote's settings from our rclone config, or {}."""
+    ok, output = rclone(["config", "dump"], _CHECK_SECONDS)
+    if not ok:
+        return {}
+    try:
+        return (json.loads(output) or {}).get(name) or {}
+    except ValueError:
+        return {}
 
 
 def login_cancel(phone_only=False):
