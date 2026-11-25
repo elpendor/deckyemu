@@ -18,14 +18,13 @@ import { callWithRetry } from "./timeout";
 /**
  * Why some cores answer "achievements are unsupported" at launch.
  *
- * RetroAchievements reads the emulated console's memory as the game runs, so a
- * core that publishes no memory map cannot take part -- there is nothing to
- * read. It is a property of the core, not of the game or the account, and
- * nothing this plugin sets can change it. The fix is always to run that system
- * on a different core.
+ * RetroAchievements reads the emulated console's memory as the game runs. Most
+ * cores allow it, some say so in their core info, and the rest say nothing:
+ * a core declaring no memory map still worked on the Deck. So only RetroArch's
+ * notice at launch is certain, and this says that rather than guessing.
  */
 const UNSUPPORTED_EXPLANATION =
-  "Achievements work by watching the emulated console's memory, so a core that does not publish a memory map cannot support them — RetroArch says so when the game starts. It depends on the core, not on your account or the ROM. Supported here means the core can take part, not that every game has achievements.";
+  "Achievements work by watching the emulated console's memory. Most cores allow it; if one can't, RetroArch says so when the game starts, and that system needs another core. A game also needs a set on RetroAchievements for that exact ROM.";
 
 /**
  * The one thing that must not be discovered by accident.
@@ -169,28 +168,19 @@ export function AchievementsPanel() {
                 <Field label="Core compatibility" description={UNSUPPORTED_EXPLANATION} />
               </PanelSectionRow>
 
-              <PanelSectionRow>
-                <Field
-                  label="Supported"
-                  description={named("yes") || "None of your installed cores."}
-                />
-              </PanelSectionRow>
+              {named("yes") && (
+                <PanelSectionRow>
+                  <Field label="Supported" description={named("yes")} />
+                </PanelSectionRow>
+              )}
 
-              <PanelSectionRow>
-                <Field
-                  label="Unsupported"
-                  description={named("no") || "None — every installed core can take part."}
-                />
-              </PanelSectionRow>
-
-              {/* Only when there are any. A core whose .info file omits the field
-                  has not refused, and guessing either way would state something
-                  the file does not say. */}
+              {/* Not "unsupported": a core whose info says nothing, or says it
+                  has no memory map, has still worked. */}
               {named("unknown") && (
                 <PanelSectionRow>
                   <Field
-                    label="Not declared"
-                    description={`${named("unknown")} — their core info does not say either way, so the only way to find out is to launch a game and read RetroArch's own notice.`}
+                    label="Not stated by the core"
+                    description={`${named("unknown")} — most of these work too; RetroArch says at launch if one can't.`}
                   />
                 </PanelSectionRow>
               )}

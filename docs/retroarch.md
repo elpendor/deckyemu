@@ -214,12 +214,15 @@ the web API key you signed in with.
 
 ### Why some of my cores can't do achievements
 
-Achievements work by watching emulated memory, so a core that publishes no
-memory map has nothing to read.
+Achievements work by watching emulated memory. Most cores allow it; if one
+can't, RetroArch says so when the game starts, and that system needs another
+core.
 
-Cores declare this in their `.info` file, so the tab lists yours as supported,
-unsupported, or not declared. That last one means the core says neither way,
-which older cores often do.
+The tab lists the cores whose `.info` file says they support it, and the rest
+as not stated. Most of those work too: a core whose file says it has no memory
+map has still unlocked achievements, because RetroArch can read the console's
+memory without one. So the tab never calls a core unsupported; only RetroArch's
+notice at launch is sure.
 
 > **Note:** your token is treated like your SteamGridDB key — stored in the
 > plugin's settings, never sent to the frontend, and the launch override file

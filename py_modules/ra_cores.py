@@ -136,18 +136,16 @@ def _find_info_file(so_path, info_dirs):
 
 
 def _cheevos_support(info):
-    """"yes" / "no" / "unknown" from a core's declared memory descriptors.
+    """"yes" or "unknown" from a core's declared memory descriptors.
 
-    `memory_descriptors` is how a core says whether it publishes a memory map,
-    which is what RetroAchievements reads. Absent means the .info file predates
-    the field or omits it -- unknown, not a refusal.
+    `memory_descriptors = "true"` says the core publishes a memory map, which
+    RetroAchievements reads. "false" is not a refusal: RetroArch reads system
+    RAM without one, and on the Deck Mednafen bSNES and DoubleCherryGB both
+    declare "false" and both unlocked achievements. So only "true" says
+    anything, and RetroArch's own notice at launch is the answer otherwise.
     """
     declared = (info.get("memory_descriptors") or "").strip().lower()
-    if declared == "false":
-        return "no"
-    if declared == "true":
-        return "yes"
-    return "unknown"
+    return "yes" if declared == "true" else "unknown"
 
 
 def list_cores(install):

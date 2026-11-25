@@ -37,7 +37,7 @@ export interface Core {
    * "yes" means it can take part, not that RetroAchievements has a set for a
    * given game; "unknown" means its .info file does not say, which is not a no.
    */
-  cheevos: "yes" | "no" | "unknown";
+  cheevos: "yes" | "unknown";
   /**
    * Whether this emulator can change disc from its own menu.
    *
