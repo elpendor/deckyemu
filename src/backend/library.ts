@@ -424,6 +424,8 @@ export interface CloudRemote {
   label: string;
   /** Who it says you are, or "" for a service that will not say. */
   account?: string;
+  /** Its sign-in has expired or been revoked: copies fail until renewed. */
+  signin_lost?: boolean;
 }
 
 export interface CloudState {
@@ -454,6 +456,8 @@ export interface CloudState {
    * a screen can know saves are moving without having started them.
    */
   copying: string;
+  /** The storage in use needs signing in again. */
+  signin_lost?: boolean;
   remotes: CloudRemote[];
 }
 
@@ -465,6 +469,17 @@ export interface CloudState {
  * else passes false and is answered from local files.
  */
 export const cloudStatus = callable<[details?: boolean], CloudState>("cloud_status");
+/**
+ * Sign in to a storage in the Deck's own browser: answers with the address to
+ * open, and later with a `cloud_login_done` event (ok, error, label). A name
+ * renews that storage's sign-in instead of adding one.
+ */
+export const cloudSignInHere = callable<
+  [kind: string, name?: string],
+  { ok: boolean; error?: string; url?: string }
+>("cloud_sign_in_here");
+/** Abandon a sign-in started on the Deck. */
+export const cloudSignInCancel = callable<[], { ok: boolean }>("cloud_sign_in_cancel");
 /**
  * Choose which configured storage saves go to. Empty name clears the choice.
  *

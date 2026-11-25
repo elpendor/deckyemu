@@ -22,6 +22,7 @@ import { logError } from "./logError";
 import { showFailure } from "./showFailure";
 import { openModal } from "./modalStack";
 import { ScrollList } from "./ScrollList";
+import { CloudSignInHere, signInHere } from "./CloudSignInHere";
 import { addEventListener, removeEventListener } from "./host";
 
 /** Whatever happens next happens on the phone, so this end has to watch for it. */
@@ -578,13 +579,28 @@ export function CloudSetupModal({ closeModal }: Props) {
                             this row, so it belongs to the row's name. */}
                         {chosen && <span style={MUTED}> — In use</span>}
                       </div>
-                      {under.length > 0 && <div style={MUTED}>{under.join(" · ")}</div>}
+                      {one.signin_lost ? (
+                        <div style={{ ...MUTED, color: "#e35d5d", opacity: 1 }}>
+                          Sign-in expired. Saves are not being copied.
+                        </div>
+                      ) : (
+                        under.length > 0 && <div style={MUTED}>{under.join(" · ")}</div>
+                      )}
                       {timing && <div style={MUTED}>{timing}</div>}
                     </div>
 
                     {/* Nothing to press on the row that is already chosen: the
                         tick has said so, and a button that does nothing is
                         worse than no button. */}
+                    {one.signin_lost && (
+                      <DialogButton
+                        onClick={() => void signInHere(one.kind, one.name)}
+                        style={ICON_BUTTON_WIDE}
+                      >
+                        Sign in again
+                      </DialogButton>
+                    )}
+
                     {!chosen && (
                       <DialogButton
                         disabled={Boolean(switching) || testing !== null}
@@ -666,6 +682,11 @@ export function CloudSetupModal({ closeModal }: Props) {
               style={{ flex: 1, minWidth: "auto" }}
             >
               {testing !== null ? "Testing..." : "Test speed"}
+            </DialogButton>
+          )}
+          {showingCode && (
+            <DialogButton onClick={() => openModal(<CloudSignInHere />)} style={{ flex: 1, minWidth: "auto" }}>
+              Sign in on this Deck
             </DialogButton>
           )}
           {adding && remotes.length > 0 && (

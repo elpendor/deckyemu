@@ -271,6 +271,30 @@ def said_plainly(error):
     return said
 
 
+#: What rclone says when a sign-in has expired or been revoked, rather than
+#: when a network is down: a refresh token the provider will not take
+#: (OneDrive's lapse after about 90 days unused, a changed password, access
+#: revoked on the website). Lower-case, matched anywhere in the output.
+_SIGNIN_LOST = (
+    "invalid_grant",
+    "couldn't fetch token",
+    "failed to refresh token",
+    "cannot fetch token",
+    "token has been expired or revoked",
+    "expired_access_token",
+    "invalid_access_token",
+    "empty token found",
+    "rclone config reconnect",
+    "aadsts",
+)
+
+
+def signin_lost(error):
+    """Whether rclone's error means the storage's sign-in has to be renewed."""
+    lower = (error or "").lower()
+    return any(sign in lower for sign in _SIGNIN_LOST)
+
+
 def create_remote(name, kind, values):
     """Write one remote into our config. Returns (ok, error).
 
@@ -449,14 +473,19 @@ def _login_stop():
         pass
 
 
-def login_start(kind):
+def login_start(kind, here=False):
     """Begin a browser login. Returns (url to open, error).
 
     The URL goes to whatever device the user is holding. Nothing is written
-    until `login_finish`, so abandoning this costs a killed process and nothing
-    else.
+    until `login_finish` or `login_wait`, so abandoning this costs a killed
+    process and nothing else.
+
+    `here` is a login in the Deck's own browser: it is handed rclone's local
+    address, and the provider's redirect then reaches rclone directly, so
+    there is nothing to paste back. Retired providers too, there only, so a
+    storage already set up can have its sign-in renewed.
     """
-    if kind not in offered(OAUTH_BACKENDS):
+    if kind not in (OAUTH_BACKENDS if here else offered(OAUTH_BACKENDS)):
         return "", "Unknown storage type."
     tool = binary()
     if not tool:
@@ -472,7 +501,7 @@ def login_start(kind):
     if (open_now is not None and _login.get("kind") == kind
             and open_now.poll() is None
             and time.time() - _login.get("started", 0) < _LOGIN_SECONDS):
-        return _login.get("url", ""), ""
+        return _login.get("local" if here else "url", ""), ""
 
     # Anything else -- a different provider, or one that has expired or died --
     # is abandoned. There is only one port to listen on.
@@ -528,9 +557,9 @@ def login_start(kind):
         return "", problem or "rclone did not say where to sign in."
 
     _login.update({"process": process, "kind": kind, "started": time.time(),
-                   "url": signin})
-    appenv.logger.info("Cloud login started for %s", kind)
-    return signin, ""
+                   "url": signin, "local": url, "here": here})
+    appenv.logger.info("Cloud login started for %s%s", kind, " on the Deck" if here else "")
+    return (url if here else signin), ""
 
 
 def _redirect_target(url):
@@ -680,23 +709,16 @@ def _token_from(output):
     return found.group(0).strip() if found else ""
 
 
-def login_finish(name, kind, pasted):
+def login_finish(name, kind, pasted, existing=False):
     """Hand rclone the code from the page that would not load. (ok, error).
 
     The whole trick is here: the request rclone was waiting for is made from the
-    Deck instead of from the browser that could not reach it.
+    Deck instead of from the browser that could not reach it. `existing`
+    renews the sign-in of the storage called `name` instead of making one.
     """
-    if not valid_name(name):
-        return False, "That name cannot be used. Letters, numbers, spaces, . _ - + @"
-    if kind not in offered(OAUTH_BACKENDS):
-        return False, "Unknown storage type."
-
-    process = _login.get("process")
-    if process is None or _login.get("kind") != kind:
-        return False, "That login is no longer open. Start it again."
-    if time.time() - _login.get("started", 0) > _LOGIN_SECONDS:
-        _login_stop()
-        return False, "That login took too long. Start it again."
+    problem = _login_open(name, kind, existing)
+    if problem:
+        return False, problem
 
     code, _state = _code_from(pasted)
     if not code:
@@ -719,19 +741,61 @@ def login_finish(name, kind, pasted):
     except OSError as problem:
         _login_stop()
         return False, "The Deck could not hand the code over: %s" % problem
+    return _complete(name, kind, pasted, existing, 60)
 
+
+def login_wait(name, kind, existing=False):
+    """Wait for a login in the Deck's own browser to finish. (ok, error).
+
+    The provider's redirect reaches rclone directly, which exchanges the code
+    and exits; this waits for that, for as long as the login may stay open.
+    """
+    problem = _login_open(name, kind, existing)
+    if problem:
+        return False, problem
+    left = _LOGIN_SECONDS - (time.time() - _login.get("started", 0))
+    return _complete(name, kind, "", existing, max(1, left))
+
+
+#: A login nobody finished, and one that was let go before it could be: said
+#: by the phone page, and not worth a dialog for one abandoned on the Deck.
+NOT_FINISHED = "The sign-in was not finished. Try again."
+NOT_OPEN = "That login is no longer open. Start it again."
+
+
+def _login_open(name, kind, existing):
+    """Why the login for `kind` cannot be finished now, or ""."""
+    if not valid_name(name):
+        return "That name cannot be used. Letters, numbers, spaces, . _ - + @"
+    if kind not in (OAUTH_BACKENDS if existing else offered(OAUTH_BACKENDS)):
+        return "Unknown storage type."
+    process = _login.get("process")
+    if process is None or _login.get("kind") != kind:
+        return NOT_OPEN
+    if time.time() - _login.get("started", 0) > _LOGIN_SECONDS:
+        _login_stop()
+        return "That login took too long. Start it again."
+    return ""
+
+
+def _complete(name, kind, pasted, existing, timeout):
+    """Collect rclone's token and write it into the remote. (ok, error)."""
+    process = _login.get("process")
     # rclone exchanges the code and exits. That exchange is a *second* call to
     # the provider and is where this fails in practice -- a DNS hiccup there
     # produced "server misbehaving" on a login that had visibly worked, which
     # names nothing the user did. So it gets its own message, and the login is
     # startable again rather than leaving somebody wondering what they broke.
     try:
-        output, _ = process.communicate(timeout=60)
+        output, _ = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         _login_stop()
-        return False, "rclone did not finish the login. Try again."
+        return False, NOT_FINISHED
     finally:
         _login.clear()
+    # Killed: another sign-in took the port, or this one was cancelled.
+    if (process.returncode or 0) < 0:
+        return False, NOT_OPEN
 
     token = _token_from(output or "")
     if not token:
@@ -758,21 +822,30 @@ def login_finish(name, kind, pasted):
             return False, "Almost -- %s. Try the login again." % missing
         settings += drive
 
-    ok, error = rclone(
-        ["config", "create", name, kind, "token=" + token]
-        + settings + ["--non-interactive"],
-        _CREATE_SECONDS,
-    )
+    # Renewing keeps the remote's other settings -- pCloud's region among
+    # them, which only the first sign-in's address carried.
+    if existing:
+        args = ["config", "update", name, "token=" + token]
+    else:
+        args = ["config", "create", name, kind, "token=" + token]
+    ok, error = rclone(args + settings + ["--non-interactive"], _CREATE_SECONDS)
     if not ok:
         return False, error
     _restrict(CONFIG_PATH)
-    appenv.logger.info("Created cloud remote %r (%s) by login", name, kind)
+    appenv.logger.info("%s cloud remote %r (%s) by login",
+                       "Renewed" if existing else "Created", name, kind)
     return True, ""
 
 
-def login_cancel():
-    """Abandon a login in progress. Always succeeds."""
-    _login_stop()
+def login_cancel(phone_only=False):
+    """Abandon a login in progress. Always succeeds.
+
+    `phone_only` leaves one started in the Deck's own browser alone: the
+    setup dialog closes to make way for that browser, and taking the phone
+    page down with it must not end the sign-in it opened for.
+    """
+    if not (phone_only and _login.get("here")):
+        _login_stop()
     return True, ""
 
 
@@ -820,17 +893,22 @@ def remote_space(name):
     works -- numbers can only come back from a service that answered -- but a
     panel row is not worth an error when the wifi is down.
     """
+    return space_and_problem(name)[0]
+
+
+def space_and_problem(name):
+    """`remote_space`, with rclone's error when it failed: ({...}, "")."""
     if not valid_name(name):
-        return {}
+        return {}, ""
     ok, output = rclone(["about", "%s:" % name, "--json"], _CHECK_SECONDS)
     if not ok:
-        return {}
+        return {}, output or ""
     try:
         figures = json.loads(output)
     except ValueError:
-        return {}
+        return {}, ""
     return {key: figures[key] for key in ("total", "used", "free")
-            if isinstance(figures.get(key), int)}
+            if isinstance(figures.get(key), int)}, ""
 
 
 def account_for(name):

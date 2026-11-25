@@ -309,6 +309,8 @@ section("a login with nothing pasted into it")
 class FakeProcess:
     """Stands in for a waiting `rclone authorize`."""
 
+    returncode = 0
+
     def __init__(self):
         self.killed = False
 
@@ -342,6 +344,8 @@ section("a login already open is handed back, not restarted")
 
 class OpenProcess:
     """A `rclone authorize` that is still waiting."""
+
+    returncode = 0
 
     def __init__(self):
         self.killed = False
@@ -595,6 +599,8 @@ check("and a token with nothing in it never asks at all",
 class DoneProcess:
     """An `rclone authorize` that has finished and printed its token."""
 
+    returncode = 0
+
     def __init__(self, output):
         self.output = output
         self.killed = False
@@ -634,6 +640,51 @@ half = FakeRun()
 check("a drive that cannot be read leaves no remote behind at all",
       (ok, half.calls), (False, []))
 check("and the person is told to try the login again", "Try the login" in error, True)
+
+
+section("a sign-in in the Deck's own browser, and renewing one")
+
+
+def finished_login(kind):
+    cloudsave._login.clear()
+    cloudsave._login.update({
+        "process": DoneProcess("---> %s <---" % _TOKEN),
+        "kind": kind, "started": _time.time()})
+
+
+renewed = FakeRun()
+finished_login("dropbox")
+check("the browser on the Deck needs nothing pasted back",
+      with_run(renewed, lambda: cloudsave.login_wait("mydrop", "dropbox", existing=True)), (True, ""))
+check("and renewing updates the storage's token, keeping the rest of it",
+      ("update" in renewed.argv, "create" in renewed.argv, "mydrop" in renewed.argv,
+       "token=" + _TOKEN in renewed.argv), (True, False, True, True))
+made_here = FakeRun()
+finished_login("dropbox")
+with_run(made_here, lambda: cloudsave.login_wait("dropbox", "dropbox"))
+check("while a new one is created", ("create" in made_here.argv, "update" in made_here.argv), (True, False))
+finished_login("box")
+check("a retired storage can still be renewed",
+      with_run(FakeRun(), lambda: cloudsave.login_wait("mybox", "box", existing=True)), (True, ""))
+finished_login("box")
+check("but not added", cloudsave.login_wait("mybox", "box")[0], False)
+cloudsave._login.clear()
+
+finished_login("dropbox")
+cloudsave._login["here"] = True
+cloudsave.login_cancel(True)
+check("closing the setup page leaves a sign-in in the Deck's browser running",
+      "process" in cloudsave._login, True)
+cloudsave.login_cancel()
+check("while cancelling it outright ends it", cloudsave._login, {})
+
+check("an expired or revoked sign-in is told apart from a network failure",
+      [cloudsave.signin_lost(text) for text in (
+          "couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with rclone config reconnect",
+          "Failed to about: oauth2: cannot fetch token: 400 Bad Request",
+          "Failed to copy: lookup api.dropboxapi.com: no such host",
+          "")],
+      [True, True, False, False])
 
 
 section("a storage can be withdrawn without breaking the ones already set up")

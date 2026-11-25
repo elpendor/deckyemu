@@ -36,6 +36,10 @@ export const Navigation = {
   NavigateToExternalWeb(url: string) {
     mainWindow()?.Navigator?.ExternalWeb?.(url);
   },
+  /** Whether that browser is what the main window is showing. */
+  OnExternalWeb(): boolean {
+    return mainWindow()?.m_history?.location?.pathname === "/externalweb";
+  },
   CloseSideMenus() {
     store()?.CloseSideMenus?.();
   },

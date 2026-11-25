@@ -133,6 +133,9 @@ DEFAULT_SETTINGS = {
     # secret and not a credential: the credentials live in rclone's own config,
     # which this never reads and the frontend never sees.
     "cloud_remote": "",
+    # The remotes whose sign-in has expired or been revoked, by name: set when
+    # rclone says so, cleared when a copy or a renewed sign-in works.
+    "cloud_signin_lost": [],
     # Whether a game closing copies that emulator's saves up on its own.
     #
     # On, because a cloud save nobody remembers to press is a manual backup with

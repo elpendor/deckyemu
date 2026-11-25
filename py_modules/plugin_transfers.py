@@ -60,6 +60,26 @@ import store
 import systemhint
 
 
+#: Signed in on a phone only. See `cloud_sign_in_here`.
+_NOT_HERE = ("pcloud",)
+
+
+def _signins_lost():
+    """Storages whose sign-in has expired, by name."""
+    lost = store.get_settings().get("cloud_signin_lost") or []
+    return set(lost) if isinstance(lost, list) else set()
+
+
+def _mark_signin(name, lost):
+    """Note that `name` needs signing in again, or no longer does."""
+    if not name:
+        return
+    now = _signins_lost()
+    changed = (now | {name}) if lost else (now - {name})
+    if changed != now:
+        store.set_settings({"cloud_signin_lost": sorted(changed)})
+
+
 def _use_if_only(name):
     """Send saves to a storage just signed into, but only if it is the first.
 
@@ -469,7 +489,7 @@ class Transfers(plugin_base.PluginContext):
             url, error = cloudsave.login_start(kind)
             return (bool(url), error or "", url)
         if step == "cancel":
-            cloudsave.login_cancel()
+            cloudsave.login_cancel(True)
             return (True, "", "")
 
         name = cloudsave.next_name(kind)
@@ -489,6 +509,69 @@ class Transfers(plugin_base.PluginContext):
         self._note_cloud_state()
         self._storage_changed_soon()
         return (True, "", "")
+
+    async def cloud_sign_in_here(self, kind: str, name: str = ""):
+        """Sign in to a storage in the Deck's own browser. Returns the address
+        to open, and answers later with a `cloud_login_done` event.
+
+        The provider sends the browser back to rclone's local address, which
+        on the Deck is rclone itself, so nothing is pasted back as on a phone.
+        `name` renews that storage's sign-in instead of adding one, keeping
+        its folder, its settings and whether it is the one in use.
+
+        pCloud is not offered for a new storage: which region the account
+        lives in arrives only in the address a phone pastes back.
+        """
+        if not await self._run(cloudsave.binary):
+            return {"ok": False, "error": "The cloud transfer tool is still downloading."}
+        existing = bool(name)
+        if existing:
+            if (await self._run(cloudsave.remote_kinds)).get(name) != kind:
+                return {"ok": False, "error": "That storage is not signed in here."}
+        elif kind not in cloudsave.offered(cloudsave.OAUTH_BACKENDS) or kind in _NOT_HERE:
+            return {"ok": False, "error": "Sign in to that one from a phone or PC."}
+        url, error = await self._run(cloudsave.login_start, kind, True)
+        if not url:
+            return {"ok": False, "error": error or "The sign-in could not start."}
+        target = name or await self._run(cloudsave.next_name, kind)
+        self._detach_login(target, kind, existing)
+        return {"ok": True, "url": url}
+
+    async def cloud_sign_in_cancel(self):
+        """Abandon a sign-in started on the Deck."""
+        await self._run(cloudsave.login_cancel)
+        return {"ok": True}
+
+    #: The task waiting for a sign-in on the Deck, so a second press while it
+    #: waits does not start a second wait on the same rclone.
+    _login_waiter = None
+
+    def _detach_login(self, name, kind, existing):
+        if self._login_waiter is not None and not self._login_waiter.done():
+            return
+
+        async def wait():
+            ok, error = await self._run(cloudsave.login_wait, name, kind, existing)
+            label = cloudsave.label_for(kind)
+            if not ok and error in (cloudsave.NOT_FINISHED, cloudsave.NOT_OPEN):
+                # Left unfinished, or let go: nothing to tell anybody.
+                error = ""
+            if ok:
+                ok, error = await self._run(cloudsave.check_remote, name)
+                if not ok:
+                    if not existing:
+                        await self._run(cloudsave.remove_remote, name)
+                    error = "Signed in, but %s did not answer: %s" % (
+                        label, cloudsave.said_plainly(error))
+            if ok:
+                await self._run(_mark_signin, name, False)
+                if not existing and await self._run(_use_if_only, name):
+                    self._detach(self._first_sync(name), "cloud_sync_done", False, "", [])
+                await self._run(self._note_cloud_state)
+                await appenv.emit("cloud_storage_changed")
+            await appenv.emit("cloud_login_done", ok, error or "", label)
+
+        self._login_waiter = self.loop.create_task(wait())
 
     def _storage_changed_soon(self):
         """From the server's thread: tell open panels the storage changed."""
@@ -608,6 +691,16 @@ class Transfers(plugin_base.PluginContext):
         kinds = await self._run(cloudsave.remote_kinds) if tool else {}
         kind = kinds.get(remote, "")
         accounts = await self._accounts(configured) if details else {}
+        space = {}
+        if remote and details:
+            # Numbers come back only from a storage that answered, so this is
+            # also where an expired sign-in is noticed before a copy fails.
+            space, problem = await self._run(cloudsave.space_and_problem, remote)
+            if space:
+                await self._run(_mark_signin, remote, False)
+            elif cloudsave.signin_lost(problem):
+                await self._run(_mark_signin, remote, True)
+        lost = _signins_lost()
         # **The service, not just the name somebody typed.** The name is a
         # label -- it defaults to something generic -- so a row reading "saves
         # go to cloud" answered nothing anybody wanted to know. The service is
@@ -642,12 +735,14 @@ class Transfers(plugin_base.PluginContext):
             "account": accounts.get(remote, ""),
             # Numbers can only come back from a service that answered, so this
             # doubles as proof the sign-in still works.
-            "space": (await self._run(cloudsave.remote_space, remote)
-                      if (remote and details) else {}),
+            "space": space,
+            # The storage in use needs signing in again.
+            "signin_lost": remote in lost,
             "remotes": [{"name": name, "kind": kinds.get(name, ""),
                          "label": await self._run(cloudsave.label_for,
                                                   kinds.get(name, "")),
-                         "account": accounts.get(name, "")}
+                         "account": accounts.get(name, ""),
+                         "signin_lost": name in lost}
                         for name in configured],
         }
 
@@ -729,6 +824,7 @@ class Transfers(plugin_base.PluginContext):
         ok, error = await self._run(cloudsave.remove_remote, name)
         if not ok:
             return {"ok": False, "error": error}
+        await self._run(_mark_signin, name, False)
         left = await self._run(cloudsave.remotes)
         if await self._run(self._chosen_remote) == name:
             await self._run(store.set_settings,
@@ -762,7 +858,7 @@ class Transfers(plugin_base.PluginContext):
         multi-gigabyte ROM because somebody closed an unrelated dialog is the
         failure that guard exists for.
         """
-        await self._run(cloudsave.login_cancel)
+        await self._run(cloudsave.login_cancel, True)
         await self._run(fileserver.offer_cloud_setup, None, None, None, None)
         # **Opening this screen turns the feature on, so closing it with nothing
         # set up has to turn it off again.** The switch is what fetches rclone,
@@ -813,7 +909,17 @@ class Transfers(plugin_base.PluginContext):
         # button to start -- so there is no moment the panel could know to ask.
         await appenv.emit("cloud_copying", kind)
         try:
-            return await self._each_copy(steps, total, env, kind)
+            ok, reason, raw = await self._each_copy(steps, total, env, kind)
+            remote = self._chosen_remote()
+            if ok:
+                await self._run(_mark_signin, remote, False)
+            elif cloudsave.signin_lost(raw):
+                await self._run(_mark_signin, remote, True)
+                await appenv.emit("cloud_storage_changed")
+                label = cloudsave.label_for(cloudsave.remote_kinds().get(remote, ""))
+                reason = ("Your %s sign-in has expired. Open Cloud saves and "
+                          "press Sign in again." % label)
+            return ok, reason
         finally:
             # The marker goes now, so a second copy is no longer refused. Saying
             # so is `_copy_settled`, which the caller does once its records are
@@ -839,7 +945,7 @@ class Transfers(plugin_base.PluginContext):
                     env=env,
                 )
             except (OSError, NotImplementedError) as error:
-                return False, "Could not run rclone: %s" % error
+                return False, "Could not run rclone: %s" % error, ""
 
             async for text in output.segments(process.stdout):
                 appenv.logger.info("rclone: %s", text)
@@ -864,11 +970,11 @@ class Transfers(plugin_base.PluginContext):
                 # through `readable` first: raw rclone log lines in a dialog are
                 # six lines of red saying one thing three times.
                 return False, "%s: %s" % (
-                    step["name"], cloudsync.readable(output.reason))
+                    step["name"], cloudsync.readable(output.reason)), output.reason
             await appenv.emit(
                 "cloud_sync_progress", step["name"],
                 int((index + 1) * 100 / total), "", kind)
-        return True, ""
+        return True, "", ""
 
     async def _copy_settled(self):
         """Tell the panel a copy is over, once what it changed is written down.

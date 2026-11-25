@@ -78,6 +78,13 @@ your phone means *your phone*. The answer is sitting in the address of the page
 that failed, so pasting it across is what gets it to your Deck. Either way, you
 type nothing on the Deck.
 
+**Or sign in on the Deck itself.** **Sign in on this Deck**, under the code,
+opens Dropbox's or OneDrive's sign-in in Steam's browser. There the answer
+comes straight back to your Deck, so there's nothing to copy: sign in, and the
+storage appears. Signing in with Google, Apple or a passkey saves typing.
+pCloud is phone or PC only, because the region your account lives in only
+comes back in the address you paste.
+
 > **Google Drive isn't offered.** The shared credentials rclone uses for it are
 > being retired during 2026, and the alternative is registering your own
 > application in Google's developer console.
@@ -111,6 +118,13 @@ Deck, with **In use** next to the one saves go to.
   question tells you which: *Saves go to Dropbox after this*. Sign out of your
   last one and cloud saves is off until you set another up. There's no separate
   switch for it.
+
+**When a sign-in expires.** Dropbox, OneDrive and pCloud sign-ins can stop
+working: OneDrive's lapses after about 90 days unused, and any of them ends if
+you change your password or remove access on the website. The storage's row
+then says *Sign-in expired*, the Library row says nothing is being copied, and
+**Sign in again** renews it in Steam's browser. The storage, its folder and
+whether it's the one in use all stay as they were.
 
 Got two accounts on the same service? They're numbered, here and in **Restore
 saves**, so the storage you copy to and the storage you restore from are

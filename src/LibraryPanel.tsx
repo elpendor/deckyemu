@@ -98,6 +98,7 @@ export function LibraryPanel({ onRefresh }: Props) {
   // on their own and say nothing, and an automatic thing that never shows
   // itself is reported as a plugin that is not working.
   const [copying, setCopying] = useState("");
+  const [signinLost, setSigninLost] = useState(false);
   // Emulators whose saves are newer than the last copy that went up. Read after
   // the tab has drawn: answering walks every save directory on the Deck.
   const [waiting, setWaiting] = useState<{ id: string; name: string }[]>([]);
@@ -175,6 +176,7 @@ export function LibraryPanel({ onRefresh }: Props) {
         setBeforePlay(Boolean(result.before_play));
         setLastSync(Number(result.last_sync) || 0);
         setCopying(String(result.copying || ""));
+        setSigninLost(Boolean(result.signin_lost));
         return result;
       })
       .then((result) =>
@@ -495,7 +497,9 @@ export function LibraryPanel({ onRefresh }: Props) {
             description={
               !cloudRemote
                 ? "Not set up. Keeps saves in Dropbox, WebDAV, SFTP or S3, set up from a phone or PC."
-                : copying
+                : signinLost
+                  ? `${cloudRemote}. The sign-in has expired, so nothing is copied. Open this to sign in again.`
+                  : copying
                   ? `${cloudRemote}. Copying...`
                   : waiting.length > 0
                     ? `${cloudRemote}. ${namesOf(waiting)} ${waiting.length === 1 ? "has" : "have"} saves not copied yet.`
