@@ -10,7 +10,7 @@
 import { useState } from "react";
 
 import type { InGameAchievement, InGameAchievements } from "./backend";
-import { DialogButton, Focusable } from "./steamui";
+import { DialogButton, Focusable, Spinner } from "./steamui";
 
 const HEADING = { fontSize: "13px", fontWeight: 600, letterSpacing: "0.04em", opacity: 0.6 };
 const SUMMARY = { fontSize: "13px", opacity: 0.7 };
@@ -63,7 +63,20 @@ function Detail({ achievement }: { achievement?: InGameAchievement }) {
 
 export function OverlayAchievements({ info }: { info: InGameAchievements | null }) {
   const [focused, setFocused] = useState<number | null>(null);
-  if (!info || info.state === "off") return null;
+  // Not answered yet: the list comes from RetroAchievements, which can take
+  // a few seconds.
+  if (!info) {
+    return (
+      <>
+        <div style={HEADING}>ACHIEVEMENTS</div>
+        <div style={{ ...NOTE, display: "flex", alignItems: "center", gap: "10px" }}>
+          <Spinner style={{ height: "20px" }} />
+          Loading achievements...
+        </div>
+      </>
+    );
+  }
+  if (info.state === "off") return null;
 
   if (info.state === "unidentified") {
     return (

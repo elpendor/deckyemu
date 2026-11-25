@@ -50,6 +50,14 @@ check("slot 0 has no number, the others do, and -1 is auto",
 section("saving into a slot from whatever slot is current")
 check("all the way down, then n + 1 up, then save",
       ingame.save_steps(2), ["STATE_SLOT_MINUS"] * ingame.FLOOR_STEPS + ["STATE_SLOT_PLUS"] * 3 + ["SAVE_STATE"])
+check("from a known slot, only the steps between",
+      (ingame.save_steps(9, 0), ingame.save_steps(1, 9), ingame.save_steps(2, 2)),
+      (["STATE_SLOT_PLUS"] * 9 + ["SAVE_STATE"], ["STATE_SLOT_MINUS"] * 8 + ["SAVE_STATE"], ["SAVE_STATE"]))
+check("a load turns the slot without saving",
+      (ingame.select_steps(0, 2), ingame.select_steps(1)),
+      (["STATE_SLOT_MINUS"] * 2, ["STATE_SLOT_MINUS"] * ingame.FLOOR_STEPS + ["STATE_SLOT_PLUS"] * 2))
+check("a state file's name says its slot",
+      [ingame.slot_of(ingame.slot_path("/s", "g.x", n)) for n in (0, 3, 9, -1)], [0, 3, 9, -1])
 
 folder = os.path.join(TMP, "states-settle")
 os.makedirs(folder, exist_ok=True)
@@ -89,6 +97,22 @@ check("a save that went where it was meant to is left alone", _read(3), b"third"
 check("and a save that never arrived is reported as nothing written",
       ingame.settle_save(folder, "game", 3, {}, started + 100), "")
 
+section("deleting a slot")
+_slot_one = ingame.slot_path(folder, "game", 1)
+check("moves it and its picture aside", (ingame.delete_slot(folder, "game", 1), os.path.exists(_slot_one),
+      os.path.exists(_slot_one + ".png")), (True, False, False))
+check("where the page does not take it for a slot", _slot_one in ingame.states_of(folder, "game"), False)
+check("and it comes back as it was",
+      (ingame.restore_slot(folder, "game", 1), _read(1), _read(1, png=True)), (True, b"slot one", b"shot one"))
+ingame.delete_slot(folder, "game", 1)
+_write(1, b"saved since")
+check("but never over a save made since", (ingame.restore_slot(folder, "game", 1), _read(1)), (False, b"saved since"))
+check("an empty slot has nothing to delete", ingame.delete_slot(folder, "game", 0), False)
+ingame.delete_slot(folder, "game", 1)
+ingame.restore_slot(folder, "game", 1)
+check("a deleted save without a picture does not get an older one back",
+      os.path.exists(_slot_one + ".png"), False)
+
 section("fast forward speed for one game")
 game_config = os.path.join(TMP, "games", "made-up.cfg")
 ingame.set_game_speed(game_config, "6")
@@ -124,6 +148,14 @@ check("the game's own config exists, appended after the global one",
       (os.path.exists(_own), _own in _body.split("--appendconfig=")[1].split(" ")[0].split("|")[-1]), (True, True))
 launchers.remove_launcher(_path)
 check("and goes when the game does", os.path.exists(_own), False)
+
+section("the states folder, as RetroArch logs it")
+_log = os.path.join(TMP, "states.log")
+with open(_log, "w", encoding="utf-8") as handle:
+    handle.write('[INFO] [Override] Redirecting save state to "/s/Core Runtime Name/Made Up (USA).state".\n')
+check("is the folder the core named at run time, not its info file",
+      ingame.state_from_log(_log), ("/s/Core Runtime Name", "Made Up (USA)"))
+check("and is nothing without a log", ingame.state_from_log(os.path.join(TMP, "no-such.log")), None)
 
 section("achievements, as RetroArch logs them")
 _log = os.path.join(TMP, "cheevos.log")

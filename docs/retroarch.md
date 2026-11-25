@@ -133,8 +133,8 @@ no button for:
 - **Save slots 0 to 3**, each with the screenshot RetroArch took. A loads a
   slot, or saves into an empty one; X saves over one, after a second press.
   Saving keeps the menu open so you see the slot change. Loading takes you back
-  to the game, and **Undo load** appears afterwards to go back to the moment
-  before it. That moment is kept in slot 9.
+  to the game. Y deletes a slot, after a second
+  press, and Y on it again puts the save back until you save something there.
 - **Achievements**, when you are signed in to RetroAchievements: how many you
   have, in which mode, and what you unlock as you play, all read from
   RetroArch's own log. Add your web API key (below) and it lists every

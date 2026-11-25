@@ -9,11 +9,11 @@
  * What a press does decides whether the menu closes. Loading, resetting and
  * fast forward are seen in the game, so they go back to it, through Steam's own
  * Resume. Saving stays, so the slot's new picture is the confirmation. Anything
- * that throws progress away asks for the press twice, and a load can be undone.
+ * that throws progress away asks for the press twice.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { FaBars, FaForward, FaRedo, FaUndo } from "react-icons/fa";
+import { FaBars, FaForward, FaRedo } from "react-icons/fa";
 
 import {
   inGameAchievements,
@@ -27,7 +27,7 @@ import {
 } from "./backend";
 import { OverlayAchievements } from "./OverlayAchievements";
 import type { OverlayApp, OverlayItem } from "./preload/bridge";
-import { DialogButton, Focusable } from "./steamui";
+import { DialogButton, Focusable, Spinner } from "./steamui";
 
 /** Steam's Resume for each game, taken from the menu list it last built. */
 const resumers = new Map<number, () => void>();
@@ -112,6 +112,9 @@ const SLOTS = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(
 const ACTION = { display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", minHeight: "48px" };
 const SLOT = { display: "flex", flexDirection: "column" as const, gap: "6px", padding: "8px", textAlign: "left" as const };
 const SHOT = {
+  // Block, or an inline picture leaves a gap under it and the slot's title
+  // sits lower than an empty slot's.
+  display: "block",
   width: "100%",
   aspectRatio: "3 / 2",
   objectFit: "contain" as const,
@@ -119,7 +122,21 @@ const SHOT = {
   borderRadius: "3px",
   imageRendering: "pixelated" as const,
 };
-const EMPTY = { ...SHOT, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.4, fontSize: "13px" };
+// The same black box as a picture's letterbox; only the word is dimmed.
+const EMPTY = { ...SHOT, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px" };
+// Over the picture while a save or load runs, so the slot shows its own work.
+const WORKING = {
+  position: "absolute" as const,
+  inset: 0,
+  display: "flex",
+  flexDirection: "column" as const,
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "6px",
+  background: "rgba(0, 0, 0, 0.6)",
+  borderRadius: "3px",
+  fontSize: "13px",
+};
 const HEADING = { fontSize: "13px", fontWeight: 600, letterSpacing: "0.04em", opacity: 0.6 };
 const NOTE = { fontSize: "14px", opacity: 0.8 };
 
@@ -153,13 +170,20 @@ function Action({ icon, label, note, onClick, okLabel, onSecondary, secondaryLab
 
 interface SlotProps {
   slot: InGameSlot;
-  confirming: boolean;
+  /** Which press is waiting for its second: "save" or "delete". */
+  confirming?: string;
+  /** "Saving" or "Loading" while that runs in this slot. */
+  working?: string;
+  error?: string;
   onLoad: () => void;
   onSave: () => void;
+  onDelete: () => void;
+  onRestore: () => void;
 }
 
-/** A on a slot loads it, or saves into it when empty; X saves over it. */
-function Slot({ slot, confirming, onLoad, onSave }: SlotProps) {
+/** A on a slot loads it, or saves into it when empty; X saves over it; Y
+ * deletes it, or puts back the save last deleted from it. */
+function Slot({ slot, confirming, working, error, onLoad, onSave, onDelete, onRestore }: SlotProps) {
   const full = slot.saved_at > 0;
   return (
     <DialogButton
@@ -168,13 +192,39 @@ function Slot({ slot, confirming, onLoad, onSave }: SlotProps) {
       onOKActionDescription={full ? "Load" : "Save here"}
       // An empty slot's A already saves; a second "Save here" says nothing new.
       onSecondaryButton={full ? onSave : undefined}
-      onSecondaryActionDescription={full ? (confirming ? "Overwrite" : "Save here") : undefined}
+      onSecondaryActionDescription={full ? (confirming === "save" ? "Overwrite" : "Save here") : undefined}
+      onOptionsButton={full ? onDelete : slot.restorable ? onRestore : undefined}
+      onOptionsActionDescription={full ? "Delete" : slot.restorable ? "Undo delete" : undefined}
     >
-      {slot.thumbnail ? <img src={slot.thumbnail} style={SHOT} /> : <div style={EMPTY}>Empty</div>}
+      <div style={{ position: "relative", width: "100%" }}>
+        {slot.thumbnail ? <img src={slot.thumbnail} alt={`Slot ${slot.slot}`} style={SHOT} /> : <div style={EMPTY}>
+            <span style={{ opacity: 0.4 }}>Empty</span>
+          </div>}
+        {working && (
+          <div style={WORKING}>
+            <Spinner style={{ height: "24px" }} />
+            {working}...
+          </div>
+        )}
+      </div>
       <span style={{ fontSize: "14px", fontWeight: 600 }}>Slot {slot.slot}</span>
-      <span style={{ fontSize: "12px", opacity: 0.7 }}>
-        {confirming ? "Press X again to overwrite" : full ? ago(slot.saved_at) : "Nothing saved"}
-      </span>
+      {error ? (
+        <span style={{ fontSize: "12px", color: "#ff9b7a" }}>{error}</span>
+      ) : (
+        <span style={{ fontSize: "12px", opacity: 0.7 }}>
+          {/* An empty slot's picture already says so; the blank keeps the
+              slots' heights equal. */}
+          {confirming === "save"
+            ? "Press X again to overwrite"
+            : confirming === "delete"
+              ? "Press Y again to delete"
+              : full
+                ? ago(slot.saved_at)
+                : slot.restorable
+                  ? "Deleted · Y puts it back"
+                  : " "}
+        </span>
+      )}
     </DialogButton>
   );
 }
@@ -182,6 +232,9 @@ function Slot({ slot, confirming, onLoad, onSave }: SlotProps) {
 export function OverlayPage({ app }: { app: OverlayApp }) {
   const [info, setInfo] = useState<InGameInfo | null>(null);
   const [status, setStatus] = useState("");
+  // A save or load's progress and errors show in its own slot.
+  const [working, setWorking] = useState<{ slot: number; what: string } | null>(null);
+  const [slotError, setSlotError] = useState<{ slot: number; text: string } | null>(null);
   const [, redraw] = useState(0);
   const [armed, confirm] = useConfirm();
   const top = useRef<HTMLDivElement>(null);
@@ -191,10 +244,13 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
   // Two calls, so the achievements' network round trip never holds up the
   // rest of the page.
   const load = useCallback(() => {
-    inGameInfo(app.appid).then(setInfo).catch(() => setInfo({ ok: false }));
-    inGameAchievements(app.appid).then(setCheevos).catch(() => setCheevos(null));
+    // A failed load shows nothing rather than loading forever.
+    inGameAchievements(app.appid)
+      .then(setCheevos)
+      .catch(() => setCheevos({ state: "off" }));
+    return inGameInfo(app.appid).then(setInfo).catch(() => setInfo({ ok: false }));
   }, [app.appid]);
-  useEffect(load, [load]);
+  useEffect(() => void load(), [load]);
 
   const resume = () => resumers.get(app.appid)?.();
   const session = info?.session ?? 0;
@@ -202,16 +258,44 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
   const upcoming = info?.next_speed || info?.fastforward || "";
   const nextSpeed = SPEEDS[(SPEEDS.findIndex(([value]) => value === upcoming) + 1) % SPEEDS.length];
 
-  /** Run one action; true when it went through. Errors stay on the page. */
-  const act = async (command: InGameCommand, slot?: number): Promise<boolean> => {
+  /** Run one action; true when it went through. Errors stay on the page,
+   * below the actions unless `report` puts them elsewhere. */
+  const act = async (
+    command: InGameCommand,
+    slot?: number,
+    report: (text: string) => void = setStatus,
+  ): Promise<boolean> => {
     try {
       const result = await inGameCommand(app.appid, command, slot);
-      if (!result.ok) setStatus(result.error ?? "RetroArch did not take that.");
+      if (!result.ok) report(result.error ?? "RetroArch did not take that.");
       return result.ok;
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      report(error instanceof Error ? error.message : String(error));
       return false;
     }
+  };
+
+  /** An action on one slot. `what` ("Saving") shows over it while it runs;
+   * the file-only ones are instant and pass "". */
+  // A ref, not the state: two presses in one frame both see the old state.
+  const busy = useRef(false);
+  const inSlot = async (slot: number, what: string, command: InGameCommand): Promise<boolean> => {
+    // One slot action at a time; a press during one is ignored.
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      return await runInSlot(slot, what, command);
+    } finally {
+      busy.current = false;
+    }
+  };
+  const runInSlot = async (slot: number, what: string, command: InGameCommand): Promise<boolean> => {
+    setSlotError(null);
+    setWorking({ slot, what });
+    const ok = await act(command, slot, (text) => setSlotError({ slot, text }));
+    if (ok && command !== "LOAD_SLOT") await load(); // the slot's new look confirms it
+    setWorking(null);
+    return ok;
   };
 
   const toggleFastForward = async () => {
@@ -228,7 +312,7 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
     }
-    load();
+    void load();
   };
 
   const reset = async () => {
@@ -237,20 +321,21 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
   };
 
   const loadSlot = async (slot: number) => {
-    setStatus(`Loading slot ${slot}...`);
-    if (await act("LOAD_SLOT", slot)) resume();
+    if (await inSlot(slot, "Loading", "LOAD_SLOT")) resume();
   };
 
   const saveSlot = async (slot: InGameSlot) => {
     if (slot.saved_at && !confirm(`slot-${slot.slot}`)) return;
-    setStatus(`Saving to slot ${slot.slot}...`);
-    if (!(await act("SAVE_SLOT", slot.slot))) return;
-    setStatus(`Saved to slot ${slot.slot}.`);
-    load();
+    await inSlot(slot.slot, "Saving", "SAVE_SLOT");
   };
 
-  const undo = async () => {
-    if (await act("UNDO_LOAD")) resume();
+  const deleteSlot = async (slot: number) => {
+    if (!confirm(`delete-${slot}`)) return;
+    await inSlot(slot, "", "DELETE_SLOT");
+  };
+
+  const restoreSlot = async (slot: number) => {
+    await inSlot(slot, "", "RESTORE_SLOT");
   };
 
   const openMenu = async () => {
@@ -272,7 +357,8 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
       onFocusWithin={(inside: boolean) => {
         if (!inside) return;
         setStatus("");
-        load();
+        setSlotError(null);
+        void load();
       }}
     >
       <div ref={top}>
@@ -289,12 +375,18 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
       >
         <Action
           icon={<FaForward />}
-          label={`Fast forward${info?.fastforward ? ` (${speedName(info.fastforward)})` : ""}: ${ffOn ? "on" : "off"}`}
-          note={info?.next_speed ? `${speedName(info.next_speed)} from the next launch` : undefined}
+          label={`Fast forward: ${ffOn ? "on" : "off"}`}
+          // The speed is said once, here: this run's, and the next launch's
+          // when X has changed it.
+          note={
+            info?.next_speed
+              ? `${speedName(info.fastforward)} now · ${speedName(info.next_speed)} from the next launch`
+              : speedName(info?.fastforward) || undefined
+          }
           onClick={() => void toggleFastForward()}
           okLabel={ffOn ? "Turn off" : "Turn on"}
           onSecondary={() => void changeSpeed()}
-          secondaryLabel={`Speed: ${nextSpeed[1]}`}
+          secondaryLabel="Change speed"
         />
         <Action
           icon={<FaRedo />}
@@ -303,9 +395,6 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
           onClick={() => void reset()}
         />
         <Action icon={<FaBars />} label="RetroArch menu" onClick={() => void openMenu()} />
-        {info?.can_undo && (
-          <Action icon={<FaUndo />} label="Undo load" note="Back to before the last load" onClick={() => void undo()} />
-        )}
       </Focusable>
 
       <div style={HEADING}>SAVE SLOTS</div>
@@ -317,9 +406,15 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
             <Slot
               key={slot.slot}
               slot={slot}
-              confirming={armed === `slot-${slot.slot}`}
+              confirming={
+                armed === `slot-${slot.slot}` ? "save" : armed === `delete-${slot.slot}` ? "delete" : undefined
+              }
+              working={working?.slot === slot.slot ? working.what : undefined}
+              error={slotError?.slot === slot.slot ? slotError.text : undefined}
               onLoad={() => void loadSlot(slot.slot)}
               onSave={() => void saveSlot(slot)}
+              onDelete={() => void deleteSlot(slot.slot)}
+              onRestore={() => void restoreSlot(slot.slot)}
             />
           ))}
         </Focusable>

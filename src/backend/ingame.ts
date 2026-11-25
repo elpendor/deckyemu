@@ -7,6 +7,8 @@ export interface InGameSlot {
   saved_at: number;
   /** RetroArch's screenshot of the moment, as a data URL, or "". */
   thumbnail: string;
+  /** Empty, with a deleted save that can be put back. */
+  restorable?: boolean;
 }
 
 /** The running game as the in-game page shows it. See plugin_ingame.py. */
@@ -17,8 +19,6 @@ export interface InGameInfo {
   /** RetroAchievements hardcore is on, which turns save states off. */
   hardcore?: boolean;
   slots?: InGameSlot[];
-  /** A load this session can be taken back. */
-  can_undo?: boolean;
   /** Changes with each launch. */
   session?: number;
   /** This game's own fast forward speed, or "default". */
@@ -35,7 +35,8 @@ export type InGameCommand =
   | "MENU_TOGGLE"
   | "SAVE_SLOT"
   | "LOAD_SLOT"
-  | "UNDO_LOAD";
+  | "DELETE_SLOT"
+  | "RESTORE_SLOT";
 
 export const inGameInfo = callable<[appid: number], InGameInfo>("ingame_info");
 export const inGameCommand = callable<

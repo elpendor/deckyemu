@@ -26,6 +26,8 @@ import store
 
 #: Actions that are one command each, sent as they are.
 _PLAIN = ("FAST_FORWARD", "RESET", "MENU_TOGGLE")
+#: Actions on the slots' files alone.
+_FILES = ("DELETE_SLOT", "RESTORE_SLOT")
 
 
 class InGame(plugin_base.PluginContext):
@@ -47,10 +49,6 @@ class InGame(plugin_base.PluginContext):
         slots = []
         for slot in range(ingame.SLOTS):
             slots.append(self._ingame_slot(folder, stem, slot))
-        undo = ingame.slot_path(folder, stem, ingame.UNDO_SLOT)
-        # Only an undo from this session: an older one would restore a moment
-        # the player never left.
-        can_undo = launched and os.path.exists(undo) and os.path.getmtime(undo) >= launched
 
         chosen = ingame.speed_of(ingame.last_ratio(self._ingame_config(entry))) or "default"
         upcoming = settings.get("fastforward_speed", "3") if chosen == "default" else chosen
@@ -62,7 +60,6 @@ class InGame(plugin_base.PluginContext):
             "system": self._ingame_system(entry),
             "hardcore": ingame.hardcore(settings, self._ingame_config_dir()),
             "slots": slots,
-            "can_undo": bool(can_undo),
             "session": int(launched),
             "speed": chosen,
             "fastforward": running,
@@ -72,8 +69,9 @@ class InGame(plugin_base.PluginContext):
     @staticmethod
     def _ingame_slot(folder, stem, slot):
         path = ingame.slot_path(folder, stem, slot)
-        info = {"slot": slot, "saved_at": 0, "thumbnail": ""}
+        info = {"slot": slot, "saved_at": 0, "thumbnail": "", "restorable": False}
         if not os.path.exists(path):
+            info["restorable"] = os.path.exists(ingame.deleted_path(folder, stem, slot))
             return info
         info["saved_at"] = int(os.path.getmtime(path))
         try:
@@ -85,17 +83,29 @@ class InGame(plugin_base.PluginContext):
 
     # --- acting on the game -----------------------------------------------
     async def ingame_command(self, appid: int, command: str, slot: int = -1):
-        """One action. `slot` is for SAVE_SLOT and LOAD_SLOT.
+        """One action. `slot` is for the *_SLOT ones.
 
-        LOAD_SLOT keeps the moment it replaces in the undo slot first, and
-        UNDO_LOAD goes back to it, so a load pressed by mistake costs nothing.
+        LOAD_SLOT is one command: RetroArch loads a slot by number, unlike
+        saving, which has to step its current slot there. DELETE_SLOT moves a slot aside and RESTORE_SLOT brings it back: files
+        only, so neither needs RetroArch.
+
+        One at a time per game: a save is a run of slot steps, and two runs
+        interleaved would save into neither slot asked for.
         """
         appid = int(appid)
-        if command in ("SAVE_SLOT", "LOAD_SLOT") and not (isinstance(slot, int) and 0 <= slot < ingame.SLOTS):
+        lock = self._ingame_locks.setdefault(appid, asyncio.Lock())
+        async with lock:
+            return await self._ingame_command(appid, command, slot)
+
+    #: appid -> the lock ingame_command holds while it talks to RetroArch.
+    _ingame_locks: dict = {}
+
+    async def _ingame_command(self, appid, command, slot):
+        if command.endswith("_SLOT") and not (isinstance(slot, int) and 0 <= slot < ingame.SLOTS):
             return {"ok": False, "error": "No such slot."}
-        if command not in _PLAIN + ("SAVE_SLOT", "LOAD_SLOT", "UNDO_LOAD"):
+        if command not in _PLAIN + _FILES + ("SAVE_SLOT", "LOAD_SLOT"):
             return {"ok": False, "error": "Unknown action."}
-        if command in ("SAVE_SLOT", "LOAD_SLOT", "UNDO_LOAD") and ingame.hardcore(
+        if command in ("SAVE_SLOT", "LOAD_SLOT") and ingame.hardcore(
             store.get_settings(), self._ingame_config_dir()
         ):
             return {"ok": False, "error": "Save states are off in RetroAchievements hardcore mode."}
@@ -103,6 +113,11 @@ class InGame(plugin_base.PluginContext):
         if not game:
             return {"ok": False, "error": "This game is not in DeckyEmu's library."}
         _entry, folder, stem = game
+        if command in _FILES:
+            change = ingame.delete_slot if command == "DELETE_SLOT" else ingame.restore_slot
+            if await self._run(change, folder, stem, slot):
+                return {"ok": True}
+            return {"ok": False, "error": "That slot has changed. Look again."}
 
         try:
             fd = os.open(ingame.pipe_path(appid), os.O_WRONLY | getattr(os, "O_NONBLOCK", 0))
@@ -112,13 +127,14 @@ class InGame(plugin_base.PluginContext):
             if not stat.S_ISFIFO(os.fstat(fd).st_mode):
                 return {"ok": False, "error": "Start the game from Steam again to use this."}
             if command == "SAVE_SLOT":
-                error = await self._ingame_save(fd, folder, stem, slot)
+                error = await self._ingame_save(fd, folder, stem, slot, appid)
             elif command == "LOAD_SLOT":
-                error = await self._ingame_save(fd, folder, stem, ingame.UNDO_SLOT)
-                if not error:
-                    os.write(fd, b"LOAD_STATE_SLOT %d\n" % slot)
-            elif command == "UNDO_LOAD":
-                os.write(fd, b"LOAD_STATE_SLOT %d\n" % ingame.UNDO_SLOT)
+                await self._ingame_load(fd, slot, appid)
+                error = ""
+            elif command == "RESET":
+                # Twice: RetroArch's "press Quit/Close/Reset twice" setting
+                # takes the first as asking. The page has already asked.
+                await self._ingame_send(fd, ["RESET", "RESET"])
                 error = ""
             else:
                 os.write(fd, command.encode() + b"\n")
@@ -127,14 +143,35 @@ class InGame(plugin_base.PluginContext):
             os.close(fd)
         return {"ok": not error, "error": error}
 
-    async def _ingame_save(self, fd, folder, stem, slot):
-        """Save into `slot` and make sure that is where it went. "" or an error."""
-        aside = await self._run(ingame.copy_aside, folder, stem)
-        started = time.time()
-        for index, line in enumerate(ingame.save_steps(slot)):
+    #: RetroArch's current slot, by (appid, launch), as the last save or load
+    #: left it. It saves a dozen steps each; a wrong guess is caught by
+    #: settle_save.
+    _ingame_slot_now: dict = {}
+
+    @staticmethod
+    async def _ingame_send(fd, lines):
+        for index, line in enumerate(lines):
             if index:
                 await asyncio.sleep(ingame.STEP_SECONDS)
             os.write(fd, line.encode() + b"\n")
+
+    async def _ingame_load(self, fd, slot, appid):
+        """Load `slot`, with RetroArch's current slot turned to it first: its
+        "Loaded state from slot" message names the current slot, not the one
+        loaded, and its own save hotkey then saves where the player is."""
+        key = (appid, self._ingame_launched(appid))
+        steps = ingame.select_steps(slot, self._ingame_slot_now.pop(key, None))
+        # By number, so the right slot loads even if a step was lost.
+        await self._ingame_send(fd, steps + ["LOAD_STATE_SLOT %d" % slot])
+        self._ingame_slot_now[key] = slot
+
+    async def _ingame_save(self, fd, folder, stem, slot, appid):
+        """Save into `slot` and make sure that is where it went. "" or an error."""
+        key = (appid, self._ingame_launched(appid))
+        current = self._ingame_slot_now.pop(key, None)
+        aside = await self._run(ingame.copy_aside, folder, stem)
+        started = time.time()
+        await self._ingame_send(fd, ingame.save_steps(slot, current))
         for _ in range(50):
             await asyncio.sleep(0.1)
             if any(m >= started - 1 for m in ingame.states_of(folder, stem).values()):
@@ -145,6 +182,9 @@ class InGame(plugin_base.PluginContext):
         written = await self._run(ingame.settle_save, folder, stem, slot, aside, started)
         if written and written != ingame.slot_path(folder, stem, slot):
             appenv.logger.info("A save meant for slot %d landed in %s; moved", slot, os.path.basename(written))
+        # Where RetroArch saved is where it now is, even when that was wrong.
+        if written:
+            self._ingame_slot_now[key] = ingame.slot_of(written)
         return ""
 
     async def ingame_set_speed(self, appid: int, speed: str):
@@ -223,6 +263,9 @@ class InGame(plugin_base.PluginContext):
             return None
         core = next((c for c in self._cores if c.get("path") == entry.get("core_path")), {})
         rom = entry.get("rom_path", "")
+        logged = ingame.state_from_log(launchers.launch_log_path(entry.get("launcher_path", "")))
+        if logged:
+            return (entry, *logged)
         folder = ingame.states_folder(self._ingame_config_dir(), rom, core.get("short_name", ""))
         return entry, folder, ingame.content_stem(rom)
 

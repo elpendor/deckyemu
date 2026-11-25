@@ -28,9 +28,6 @@ import ra_overrides
 
 #: Slots the page offers, numbered as RetroArch numbers them.
 SLOTS = 4
-#: Where the moment before a load is kept, so a load can be undone. Outside
-#: the slots the page shows; RetroArch's own menu does list it.
-UNDO_SLOT = 9
 #: Enough steps down to reach -1 from any slot the page could have left.
 FLOOR_STEPS = 12
 #: Between commands: RetroArch drops what arrives in the same frame.
@@ -88,6 +85,24 @@ def states_folder(config_dir, rom_path, core_name):
     return base
 
 
+_STATE_PATH = re.compile(r'Redirecting save state to "(.+)\.state"')
+
+
+def state_from_log(path):
+    """(folder, stem) RetroArch said it saves states to, or None.
+
+    Better than states_folder: the core folder is the name the core reports
+    when it runs, which its info file does not always match.
+    """
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            head = handle.read(65536)
+    except OSError:
+        return None
+    match = _STATE_PATH.search(head)
+    return os.path.split(match.group(1)) if match else None
+
+
 def content_stem(rom_path):
     return os.path.splitext(os.path.basename(rom_path))[0]
 
@@ -111,9 +126,67 @@ def hardcore(settings, config_dir):
         config.get("cheevos_hardcore_mode_enable", "true") == "true"
 
 
-def save_steps(slot):
-    """The commands that save into `slot` from whatever slot is current."""
-    return ["STATE_SLOT_MINUS"] * FLOOR_STEPS + ["STATE_SLOT_PLUS"] * (slot + 1) + ["SAVE_STATE"]
+def select_steps(slot, current=None):
+    """The commands that turn RetroArch's current slot to `slot`: from
+    `current` when it is known, else down to its floor first."""
+    if current is None:
+        return ["STATE_SLOT_MINUS"] * FLOOR_STEPS + ["STATE_SLOT_PLUS"] * (slot + 1)
+    step = "STATE_SLOT_PLUS" if slot > current else "STATE_SLOT_MINUS"
+    return [step] * abs(slot - current)
+
+
+def save_steps(slot, current=None):
+    """The commands that save into `slot`."""
+    return select_steps(slot, current) + ["SAVE_STATE"]
+
+
+def slot_of(path):
+    """The slot a state file is, from its name; None if it is not one."""
+    suffix = path.rsplit(".state", 1)[-1] if ".state" in os.path.basename(path) else None
+    if suffix is None:
+        return None
+    if suffix == "":
+        return 0
+    if suffix == ".auto":
+        return -1
+    return int(suffix) if suffix.isdigit() else None
+
+
+# A deleted slot's state and picture wait here, one per slot, so the delete
+# can be taken back until something else is saved there.
+DELETED = ".deckyemu-deleted"
+
+
+def deleted_path(folder, stem, slot):
+    return os.path.join(folder, DELETED, os.path.basename(slot_path(folder, stem, slot)))
+
+
+def delete_slot(folder, stem, slot):
+    """Move a slot's state and picture aside. False if it was empty."""
+    path = slot_path(folder, stem, slot)
+    if not os.path.exists(path):
+        return False
+    aside = deleted_path(folder, stem, slot)
+    os.makedirs(os.path.dirname(aside), exist_ok=True)
+    for extension in ("", ".png"):
+        if os.path.exists(path + extension):
+            os.replace(path + extension, aside + extension)
+        elif os.path.exists(aside + extension):
+            os.remove(aside + extension)  # an older picture would be wrong
+    return True
+
+
+def restore_slot(folder, stem, slot):
+    """Put a deleted slot back. False if there is nothing to, or the slot
+    has been saved into since."""
+    path = slot_path(folder, stem, slot)
+    aside = deleted_path(folder, stem, slot)
+    if os.path.exists(path) or not os.path.exists(aside):
+        return False
+    for extension in ("", ".png"):
+        if os.path.exists(aside + extension):
+            os.replace(aside + extension, path + extension)
+    return True
 
 
 def states_of(folder, stem):
