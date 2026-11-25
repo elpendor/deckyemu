@@ -101,6 +101,18 @@ check("while the other messages are turned off by name",
       all('%s = "false"' % key in _with for key in (
           "notification_show_save_state", "notification_show_fast_forward",
           "notification_show_disk_control", "notification_show_screenshot")), True)
+check("unlocks show their badge and play a sound",
+      ('cheevos_badges_enable = "true"' in _with, 'cheevos_unlock_sound_enable = "true"' in _with), (True, True))
+check("RetroArch's popup stays, unless unlocks go to Steam instead",
+      ("cheevos_visibility_unlock" in _with,
+       'cheevos_visibility_unlock = "false"' in _written(dict(_signed_in, cheevos_steam_toasts=True))), (False, True))
+check("and RetroArch's own achievement messages go, but its unlocks",
+      ('cheevos_visibility_account = "false"' in _with, 'cheevos_visibility_summary = "2"' in _with,
+       "cheevos_visibility_unlock" in _with), (True, True, False))
+check("with unlocks shown by Steam instead, all of RetroArch's text goes again",
+      'video_font_enable = "false"' in _written(dict(_signed_in, cheevos_steam_toasts=True)), True)
+check("unless the sound is switched off",
+      'cheevos_unlock_sound_enable = "false"' in _written(dict(_signed_in, cheevos_unlock_sound=False)), True)
 
 
 if __name__ == "__main__":

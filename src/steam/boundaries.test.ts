@@ -109,7 +109,8 @@ describe("the steam package's boundaries", () => {
        * from "./steam" and got the whole chain. Imported by path, from the one
        * place that patches Steam's own components.
        */
-      if (stem === "index" || stem === "client" || stem === "contextMenu") continue;
+      // `achievementToast` too, and for the same reason as contextMenu.
+      if (stem === "index" || stem === "client" || stem === "contextMenu" || stem === "achievementToast") continue;
       expect(index, `steam/index.ts does not re-export ${name}`).toContain(
         `export * from "./${stem}"`,
       );

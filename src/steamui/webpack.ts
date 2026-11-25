@@ -70,6 +70,22 @@ export function findModule(name: string, needles: string[]): Record<string, unkn
   return null;
 }
 
+/** The source of the first module whose factory contains every needle. */
+export function findSource(name: string, needles: string[]): string | null {
+  const r = webpackRequire();
+  if (r) {
+    for (const [id, factory] of Object.entries(r.m)) {
+      const src = factorySource(id, factory);
+      if (needles.every((needle) => src.includes(needle))) {
+        results.set(name, true);
+        return src;
+      }
+    }
+  }
+  results.set(name, false);
+  return null;
+}
+
 /**
 
  * The first export of `module` that `test` accepts, given it and its source.

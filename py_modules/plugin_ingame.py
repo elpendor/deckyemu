@@ -245,6 +245,39 @@ class InGame(plugin_base.PluginContext):
             "has_key": bool(key),
         }
 
+    async def ingame_unlocks(self, appid: int, cursor: str = ""):
+        """Achievements unlocked since `cursor`, for Steam notifications.
+
+        `enabled` is False when the setting is off or achievements are, and
+        the page then stops asking. Called every second or two while a game
+        runs: a stat of the log, and a read of only what is new.
+        """
+        settings = await self._run(store.get_settings)
+        if not (settings.get("cheevos_steam_toasts") and settings.get("cheevos_enable")):
+            return {"enabled": False}
+        game = await self._run(self._ingame_game, int(appid))
+        if not game:
+            return {"enabled": False}
+        path = launchers.launch_log_path(game[0].get("launcher_path", ""))
+        cursor, found = await self._run(ingame.new_unlocks, path, cursor)
+        unlocks = [{"id": i, "title": t, "description": "", "points": 0, "rarity": 0.0, "badge": ""} for i, t in found]
+        key = (settings.get("cheevos_web_key") or "").strip()
+        if unlocks and key:
+            log = await self._run(ingame.cheevos_from_log, path)
+            username = (settings.get("cheevos_username") or "").strip()
+            listed = await self._ingame_progress(username, key, log["game_id"]) if log["game_id"] else None
+            by_id = {a["id"]: a for a in (listed or {}).get("achievements", [])}
+            for unlock in unlocks:
+                known = by_id.get(unlock["id"])
+                if known:
+                    unlock.update(
+                        description=known["description"],
+                        points=known["points"],
+                        rarity=known["rarity"],
+                        badge=known["badge"].replace("_lock.png", ".png"),
+                    )
+        return {"enabled": True, "cursor": cursor, "unlocks": unlocks}
+
     async def _ingame_progress(self, username, key, game_id):
         cached = self._cheevos_cache.get((game_id, key))
         if cached and time.time() - cached[0] < self._CHEEVOS_TTL:

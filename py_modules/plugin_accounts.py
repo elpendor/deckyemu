@@ -43,6 +43,8 @@ class Accounts(plugin_base.PluginContext):
             "username": username,
             "enabled": bool(settings.get("cheevos_enable")),
             "hardcore": bool(settings.get("cheevos_hardcore")),
+            "unlock_sound": bool(settings.get("cheevos_unlock_sound", True)),
+            "steam_toasts": bool(settings.get("cheevos_steam_toasts")),
             "web_key_set": bool((settings.get("cheevos_web_key") or "").strip()),
             # Only worth offering when we have nothing and RetroArch has both.
             "can_adopt": bool(

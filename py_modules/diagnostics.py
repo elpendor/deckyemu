@@ -61,6 +61,8 @@ REPORTED_SETTINGS = (
     "emulator_fullscreen",
     "cheevos_enable",
     "cheevos_hardcore",
+    "cheevos_unlock_sound",
+    "cheevos_steam_toasts",
     "launcher_format",
     "transfer_remember",
 )

@@ -322,3 +322,34 @@ def cheevos_from_log(path):
         if match:
             found["user"] = match.group(1)
     return found
+
+
+def new_unlocks(path, cursor=""):
+    """Unlocks logged since `cursor`, as (cursor, [(id, title)]).
+
+    The cursor is the log's inode and how far it was read, so a new launch,
+    which starts a new log file, is read from its start. No cursor starts
+    from the end: what was logged before anyone asked has been seen, or
+    belongs to the last launch. Only whole lines are taken: RetroArch may be
+    halfway through writing the last one.
+    """
+    try:
+        info = os.stat(path)
+    except OSError:
+        return cursor, []
+    if not cursor:
+        return "%d:%d" % (info.st_ino, info.st_size), []
+    inode, _, offset = cursor.partition(":")
+    start = int(offset) if inode == str(info.st_ino) and offset.isdigit() else 0
+    if start > info.st_size:
+        start = 0
+    with open(path, "rb") as handle:
+        handle.seek(start)
+        chunk = handle.read()
+    whole = chunk[: chunk.rfind(b"\n") + 1]
+    found = []
+    for line in whole.decode("utf-8", "replace").splitlines():
+        match = _AWARDED.search(line)
+        if match:
+            found.append((int(match.group(1)), match.group(2).strip()))
+    return "%d:%d" % (info.st_ino, start + len(whole)), found

@@ -222,6 +222,30 @@ export function AchievementsPanel() {
             </PanelSectionRow>
           )}
 
+          {status.enabled && (
+            <PanelSectionRow>
+              <ToggleField
+                label="Show unlocks as Steam notifications"
+                description="An unlock appears the way a Steam achievement does, in place of RetroArch's own popup. Its description and points need the web API key below."
+                checked={status.steam_toasts}
+                onChange={(value) => void patch({ cheevos_steam_toasts: value })}
+                disabled={busy}
+              />
+            </PanelSectionRow>
+          )}
+
+          {status.enabled && !status.steam_toasts && (
+            <PanelSectionRow>
+              <ToggleField
+                label="Unlock sound"
+                description="Plays a chime with the popup when an achievement unlocks."
+                checked={status.unlock_sound}
+                onChange={(value) => void patch({ cheevos_unlock_sound: value })}
+                disabled={busy}
+              />
+            </PanelSectionRow>
+          )}
+
           {status.enabled && cores.length > 0 && (
             <>
               <PanelSectionRow>

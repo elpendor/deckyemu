@@ -176,6 +176,25 @@ check("and what was unlocked this run, unofficial ones left out", _found["sessio
 check("a run where nothing was identified says so",
       ingame.cheevos_from_log(os.path.join(TMP, "no-such.log"))["game_id"], 0)
 
+section("unlocks as they happen")
+_live = os.path.join(TMP, "live.log")
+with open(_live, "w", encoding="utf-8") as handle:
+    handle.write("[INFO] [RCHEEVOS] Awarding achievement 1: Last Launch\n")
+_cursor, _found = ingame.new_unlocks(_live)
+check("what was logged before the first look is not news", _found, [])
+with open(_live, "a", encoding="utf-8") as handle:
+    handle.write("[INFO] [RCHEEVOS] Awarding achievement 2: Fresh\n[INFO] [RCHEEVOS] Awarding achievement 3: Half")
+_cursor, _found = ingame.new_unlocks(_live, _cursor)
+check("a new unlock is, and a line still being written waits", _found, [(2, "Fresh")])
+with open(_live, "a", encoding="utf-8") as handle:
+    handle.write(" Done\n")
+_cursor, _found = ingame.new_unlocks(_live, _cursor)
+check("until it is whole", (_found, ingame.new_unlocks(_live, _cursor)[1]), ([(3, "Half Done")], []))
+os.remove(_live)
+with open(_live, "w", encoding="utf-8") as handle:
+    handle.write("[INFO] [RCHEEVOS] Awarding achievement 4: Next Launch\n")
+check("a new launch's log is read from its start", ingame.new_unlocks(_live, _cursor)[1], [(4, "Next Launch")])
+
 section("achievements, as RetroAchievements lists them")
 import cheevos  # noqa: E402
 

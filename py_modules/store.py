@@ -44,6 +44,8 @@ DEFAULT_SETTINGS = {
     # defaults it on; this defaults it off, because switching achievements on
     # from here is not a request to lose save states.
     "cheevos_hardcore": False,
+    "cheevos_unlock_sound": True,
+    "cheevos_steam_toasts": False,
     "cheevos_username": "",
     # The Connect token from one login. Password-equivalent for achievements,
     # so it is stored like sgdb_api_key and never sent to the frontend.

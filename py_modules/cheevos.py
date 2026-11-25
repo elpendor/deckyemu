@@ -47,6 +47,9 @@ KEY_ENABLE = "cheevos_enable"
 KEY_HARDCORE = "cheevos_hardcore_mode_enable"
 KEY_USERNAME = "cheevos_username"
 KEY_TOKEN = "cheevos_token"
+KEY_BADGES = "cheevos_badges_enable"
+KEY_SOUND = "cheevos_unlock_sound_enable"
+KEY_UNLOCK_POPUP = "cheevos_visibility_unlock"
 
 
 def _valid_username(username):
@@ -148,6 +151,9 @@ def config_lines(settings):
     its default is *on*, and it disables save states, rewind, slowdown and
     cheats. Someone switching achievements on from here has not asked to lose
     save states, so the absence of an opinion would be the wrong answer.
+
+    Badges and the unlock sound are stated too: RetroArch's defaults leave
+    both off, so an unlock is a line of text that is easy to miss mid-game.
     """
     if not settings.get("cheevos_enable"):
         return []
@@ -161,7 +167,12 @@ def config_lines(settings):
         (KEY_HARDCORE, "true" if settings.get("cheevos_hardcore") else "false"),
         (KEY_USERNAME, username),
         (KEY_TOKEN, token),
-    ]
+        (KEY_BADGES, "true"),
+        (KEY_SOUND, "true" if settings.get("cheevos_unlock_sound", True) else "false"),
+    ] + (
+        # DeckyEmu shows unlocks as Steam notifications instead; one is enough.
+        [(KEY_UNLOCK_POPUP, "false")] if settings.get("cheevos_steam_toasts") else []
+    )
 
 
 # --- the web API: reading progress ---------------------------------------

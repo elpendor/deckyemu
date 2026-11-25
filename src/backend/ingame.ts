@@ -80,3 +80,24 @@ export interface InGameAchievements {
 }
 
 export const inGameAchievements = callable<[appid: number], InGameAchievements>("ingame_achievements");
+
+/** An unlock RetroArch logged, with what the achievement list adds. */
+export interface InGameUnlock {
+  id: number;
+  title: string;
+  /** "" and 0 without the web API key. */
+  description: string;
+  points: number;
+  rarity: number;
+  badge: string;
+}
+
+/** See plugin_ingame.ingame_unlocks. */
+export interface InGameUnlocks {
+  /** False when Steam notifications for unlocks are off: stop asking. */
+  enabled: boolean;
+  cursor?: string;
+  unlocks?: InGameUnlock[];
+}
+
+export const inGameUnlocks = callable<[appid: number, cursor: string], InGameUnlocks>("ingame_unlocks");

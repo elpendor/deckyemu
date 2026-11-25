@@ -19,6 +19,8 @@ export interface CheevosStatus {
   username: string;
   enabled: boolean;
   hardcore: boolean;
+  unlock_sound: boolean;
+  steam_toasts: boolean;
   /** A web API key is kept, so the in-game page can list achievements. */
   web_key_set: boolean;
   can_adopt: boolean;

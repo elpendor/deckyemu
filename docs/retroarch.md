@@ -74,7 +74,7 @@ notifications** shuts that up for games launched from DeckyEmu.
 | Mode | What you get |
 | --- | --- |
 | `Hide startup banner` | No load animation, and none of the notices after it |
-| `Hide all messages` (default) | Also sets `video_font_enable = false`, so save-state confirmations and errors go quiet too. With achievements on, it turns each of those messages off by name instead, so unlock popups still show |
+| `Hide all messages` (default) | Also sets `video_font_enable = false`, so save-state confirmations and errors go quiet too. With achievements shown by RetroArch, it turns each other message off by name instead, achievement ones included, so only unlock popups still show |
 | `Show everything` | RetroArch behaves exactly like it does on its own |
 
 These get passed per launch rather than written into your own `retroarch.cfg`,
@@ -195,6 +195,13 @@ RetroArch — it defaults to on. Hardcore disables save states, rewind, slowdown
 and cheats, which is most of how a handheld gets played. Turning achievements on
 isn't a request to give that up. Switch it on yourself if you want unlocks to
 count on the hardcore leaderboard.
+
+An unlock pops up in the game with the achievement's badge and a chime, both of
+which RetroArch leaves off by default. **Unlock sound** switches the chime off.
+**Show unlocks as Steam notifications** shows them the way Steam shows its own
+achievements instead, with Steam's sound, and turns RetroArch's popup off. The
+description and points come from the full list, so they need the web API key
+below; without it the notification has the title only.
 
 ### The full achievement list
 

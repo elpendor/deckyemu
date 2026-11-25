@@ -51,6 +51,7 @@ import { useRestartingInto } from "./useRestartingInto";
 import { patchGameContextMenu } from "./steam/contextMenu";
 import { watchLaunches } from "./launchGate";
 import { watchPlaying } from "./playWatch";
+import { watchUnlocks } from "./unlockToasts";
 import { OVER_THE_NETWORK, callWithRetry } from "./timeout";
 import { openModal } from "./modalStack";
 
@@ -645,6 +646,8 @@ export function start(): Started {
    * until the network is finished. See playWatch.ts.
    */
   const stopWatchingPlaying = watchPlaying();
+  // Achievement unlocks as Steam notifications, when switched on.
+  const stopWatchingUnlocks = watchUnlocks();
 
   /*
    * The backend checks on a timer and says so here. Registered at plugin scope
@@ -733,6 +736,7 @@ export function start(): Started {
       // otherwise leave the old copy toasting alongside the new one.
       stopWatchingLaunches();
       stopWatchingPlaying();
+      stopWatchingUnlocks();
       // A dialog left open would keep running the replaced code.
       closeOpenModals();
     },

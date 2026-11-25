@@ -144,7 +144,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  45  PS1 cores get a DualShock core remap
 #  46  RetroArch gets a command pipe and its game's own config
 #  47  with achievements on, hiding messages keeps their unlock popups
-FORMAT_VERSION = 47
+#  48  achievement unlocks show their badge, with a sound unless switched off
+#  49  hiding all messages hides RetroArch's achievement messages too
+FORMAT_VERSION = 49
 
 
 def _slug(title):

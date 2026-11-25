@@ -829,6 +829,8 @@ class Plugin(
                 "fastforward_speed",
                 "cheevos_enable",
                 "cheevos_hardcore",
+                "cheevos_unlock_sound",
+                "cheevos_steam_toasts",
                 "cheevos_username",
                 "cheevos_token",
             )

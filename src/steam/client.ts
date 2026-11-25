@@ -79,6 +79,7 @@ export const collectionStore = (): CollectionStore | null =>
  * the starting state wrong.
  */
 export const uiStore = (): any => (window as any).SteamUIStore ?? null;
+export const notificationStore = (): any => (window as any).NotificationStore ?? null;
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
