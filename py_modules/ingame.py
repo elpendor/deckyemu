@@ -48,6 +48,18 @@ def launch_copy_path(appid):
     return os.path.join(runtime_dir(), "deckyemu-launch-%d.cfg" % int(appid))
 
 
+def started(appid):
+    """Whether this launch has reached RetroArch: its launcher holds the
+    command pipe open from just before it starts it. Before that (a launcher
+    still waiting for saves, say) a write to the pipe finds no reader."""
+    try:
+        fd = os.open(pipe_path(appid), os.O_WRONLY | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        return False
+    os.close(fd)
+    return True
+
+
 def game_config_path(data_dir, launcher_path):
     """This game's own RetroArch settings, appended after the global ones so
     what is set here wins. Named after its launcher, which exists before the

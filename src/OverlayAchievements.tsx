@@ -7,7 +7,7 @@
  * described above the grid, where it stays in view as focus moves.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { InGameAchievement, InGameAchievements } from "./backend";
 import { DialogButton, Focusable, Spinner } from "./steamui";
@@ -45,6 +45,18 @@ function summary(info: InGameAchievements): string {
   return parts.join(" · ");
 }
 
+/**
+ * A message with nothing to press, made reachable: gamepad scrolling follows
+ * focus, so text below the slots with nothing focusable stays out of view.
+ */
+function Readable({ children }: { children: ReactNode }) {
+  return (
+    <Focusable onActivate={() => undefined} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+      {children}
+    </Focusable>
+  );
+}
+
 function Detail({ achievement }: { achievement?: InGameAchievement }) {
   if (!achievement) return <div style={DETAIL} />;
   const when = achievement.earned_at ? `Earned ${achievement.earned_at.slice(0, 10)}` : "Not earned yet";
@@ -63,27 +75,31 @@ function Detail({ achievement }: { achievement?: InGameAchievement }) {
 
 export function OverlayAchievements({ info }: { info: InGameAchievements | null }) {
   const [focused, setFocused] = useState<number | null>(null);
+  // Badges whose picture has arrived: the first time a game's page opens they
+  // download one by one, and the grid says so until they are all in.
+  const [shown, setShown] = useState<Set<number>>(() => new Set());
+  const arrived = (id: number) => setShown((was) => (was.has(id) ? was : new Set(was).add(id)));
   // Not answered yet: the list comes from RetroAchievements, which can take
   // a few seconds.
-  if (!info) {
+  if (!info || info.state === "loading") {
     return (
-      <>
+      <Readable>
         <div style={HEADING}>ACHIEVEMENTS</div>
         <div style={{ ...NOTE, display: "flex", alignItems: "center", gap: "10px" }}>
           <Spinner style={{ height: "20px" }} />
           Loading achievements...
         </div>
-      </>
+      </Readable>
     );
   }
   if (info.state === "off") return null;
 
   if (info.state === "unidentified") {
     return (
-      <>
+      <Readable>
         <div style={HEADING}>ACHIEVEMENTS</div>
-        <div style={NOTE}>RetroAchievements has no set for this game, or RetroArch is still loading it.</div>
-      </>
+        <div style={NOTE}>RetroAchievements has no set for this game.</div>
+      </Readable>
     );
   }
 
@@ -101,6 +117,12 @@ export function OverlayAchievements({ info }: { info: InGameAchievements | null 
         <div style={SECTION}>
           <div style={STICKY}>
             {heading}
+            {list.some((a) => !shown.has(a.id)) && (
+              <div style={{ ...SUMMARY, display: "flex", alignItems: "center", gap: "8px" }}>
+                <Spinner style={{ height: "14px" }} />
+                Loading badges...
+              </div>
+            )}
             <Detail achievement={list.find((a) => a.id === focused) ?? list[0]} />
           </div>
           <Focusable flow-children="grid" style={GRID}>
@@ -114,14 +136,24 @@ export function OverlayAchievements({ info }: { info: InGameAchievements | null 
                 <img
                   src={achievement.badge}
                   alt={achievement.title}
-                  style={{ width: "100%", height: "100%", borderRadius: "3px" }}
+                  onLoad={() => arrived(achievement.id)}
+                  onError={() => arrived(achievement.id)}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: "3px",
+                    // A dim square until the picture is in, then it fades up.
+                    background: "rgba(255, 255, 255, 0.06)",
+                    opacity: shown.has(achievement.id) ? 1 : 0.4,
+                    transition: "opacity 150ms",
+                  }}
                 />
               </DialogButton>
             ))}
           </Focusable>
         </div>
       ) : (
-        <>
+        <Readable>
           {heading}
           <div style={NOTE}>
             {session.length
@@ -131,7 +163,7 @@ export function OverlayAchievements({ info }: { info: InGameAchievements | null 
           <div style={{ fontSize: "12px", opacity: 0.6 }}>
             Sign in again from your phone in Settings, RetroArch, Achievements to see them all.
           </div>
-        </>
+        </Readable>
       )}
     </>
   );

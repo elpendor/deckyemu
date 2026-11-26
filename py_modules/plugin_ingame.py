@@ -26,6 +26,8 @@ import store
 
 #: Actions that are one command each, sent as they are.
 _PLAIN = ("FAST_FORWARD", "RESET", "MENU_TOGGLE")
+#: How long after launch RetroArch may still be identifying the game.
+_IDENTIFY_SECONDS = 90
 #: Actions on the slots' files alone.
 _FILES = ("DELETE_SLOT", "RESTORE_SLOT")
 
@@ -220,6 +222,14 @@ class InGame(plugin_base.PluginContext):
             return {"state": "off"}
         log = await self._run(ingame.cheevos_from_log, launchers.launch_log_path(game[0].get("launcher_path", "")))
         if not log["game_id"]:
+            # Starting the core, hashing the ROM, signing in and fetching the
+            # set take seconds, more for a large ROM: soon after launch it is
+            # still at it. Until the launch reaches RetroArch the launch time
+            # and the log are the last run's, so that counts as loading too.
+            launched = self._ingame_launched(int(appid))
+            if (not await self._run(ingame.started, int(appid))
+                    or time.time() - launched < _IDENTIFY_SECONDS):
+                return {"state": "loading"}
             return {"state": "unidentified"}
 
         username = (settings.get("cheevos_username") or "").strip()

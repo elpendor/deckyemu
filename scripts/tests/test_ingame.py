@@ -173,6 +173,8 @@ check("the game RetroArch identified", _found["game_id"], 4242)
 check("the account, the mode and the count at the start",
       (_found["user"], _found["hardcore"], _found["earned"], _found["total"]), ("someone", False, 3, 40))
 check("and what was unlocked this run, unofficial ones left out", _found["session"], [(77, "First Steps")])
+check("a launch that has not reached RetroArch has no command pipe to write to",
+      ingame.started(424242), False)
 check("a run where nothing was identified says so",
       ingame.cheevos_from_log(os.path.join(TMP, "no-such.log"))["game_id"], 0)
 

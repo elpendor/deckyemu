@@ -65,7 +65,7 @@ export interface InGameAchievement {
 
 /** The running game's achievements. See plugin_ingame.ingame_achievements. */
 export interface InGameAchievements {
-  state: "off" | "unidentified" | "ok";
+  state: "off" | "loading" | "unidentified" | "ok";
   user?: string;
   hardcore?: boolean;
   earned?: number;

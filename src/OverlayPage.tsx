@@ -25,6 +25,7 @@ import {
   type InGameInfo,
   type InGameSlot,
 } from "./backend";
+import { logError } from "./logError";
 import { OverlayAchievements } from "./OverlayAchievements";
 import type { OverlayApp, OverlayItem } from "./preload/bridge";
 import { DialogButton, Focusable, Spinner } from "./steamui";
@@ -104,6 +105,9 @@ const PAGE = {
   // Room for the achievements' sticky heading: a badge brought into view by
   // focus stops below it rather than under it.
   scrollPaddingTop: "130px",
+  // And the page's own bottom padding below the last row, or focus stops
+  // with that row against the pane's edge.
+  scrollPaddingBottom: "28px",
   boxSizing: "border-box" as const,
   padding: "28px 36px",
 };
@@ -243,14 +247,30 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
 
   // Two calls, so the achievements' network round trip never holds up the
   // rest of the page.
+  const loadCheevos = useCallback(
+    // A failed request is asked again (see below): a game just launched can
+    // keep the service busy for a moment.
+    () =>
+      void inGameAchievements(app.appid)
+        .then(setCheevos)
+        .catch((error) => {
+          logError("could not read the in-game achievements", error);
+          setCheevos((was) => was ?? { state: "loading" });
+        }),
+    [app.appid],
+  );
   const load = useCallback(() => {
-    // A failed load shows nothing rather than loading forever.
-    inGameAchievements(app.appid)
-      .then(setCheevos)
-      .catch(() => setCheevos({ state: "off" }));
+    loadCheevos();
     return inGameInfo(app.appid).then(setInfo).catch(() => setInfo({ ok: false }));
-  }, [app.appid]);
+  }, [app.appid, loadCheevos]);
   useEffect(() => void load(), [load]);
+
+  // RetroArch is still identifying the game: ask again until it has.
+  useEffect(() => {
+    if (cheevos?.state !== "loading") return;
+    const timer = window.setTimeout(loadCheevos, 2000);
+    return () => window.clearTimeout(timer);
+  }, [cheevos, loadCheevos]);
 
   const resume = () => resumers.get(app.appid)?.();
   const session = info?.session ?? 0;
