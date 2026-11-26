@@ -105,9 +105,8 @@ _TAG_RE = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]")
 
 
 def _normalize_title(value):
-    # Region and dump tags must come off first, or "Super Mario Bros. (World)"
-    # scores only 0.85 against "Super Mario Bros." and sits far too close to the
-    # rejection threshold.
+    # Region and dump tags must come off first, or a "(World)" suffix alone
+    # drops a title to 0.85 against its bare name, too close to the threshold.
     text = _TAG_RE.sub("", value or "").lower()
     for source, replacement in _TITLE_SYNONYMS:
         text = text.replace(source, replacement)
@@ -328,10 +327,8 @@ def game_name(api_key, game_id):
 #
 # The wide one is asked for at both of SteamGridDB's horizontal sizes, and that
 # is not a widening of the net -- 920x430 is 460x215 at twice the resolution,
-# the identical aspect. Asking for the small one alone meant a game with only
-# large wide grids had none at all: Gravity Rush has ten, every one 920x430, and
-# the panel showed no wide capsule for it while a perfect title match sat in the
-# log. Mario Tennis happened to have both sizes, which is why this looked fine.
+# the identical aspect. Asking for the small one alone left a game whose wide
+# grids are all 920x430 with no wide capsule, despite a perfect title match.
 #
 # The capsule keeps 600x900 as the ask, because that is Steam's own shape and
 # there are usually dozens. The other two vertical sizes SteamGridDB publishes

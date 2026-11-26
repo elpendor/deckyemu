@@ -247,7 +247,7 @@ ENTRY = {
     # directory until used, and all of it is worth keeping when it is not. So
     # the whole directory *is* the save data here, and naming four paths inside
     # it would buy 17KB in exchange for four facts that rot when Dolphin
-    # reorganises. Verified against a real Mario Kart Wii save, 2026-08-28.
+    # reorganises. Verified against a real Wii save, 2026-08-28.
     "databases": ["Nintendo - GameCube", "Nintendo - Wii"],
     # **Not a Game Boy.** The derived list takes `gb`, `gba` and `gbc` from
     # dolphin_libretro, which reads them for the GBA link cable; this Dolphin

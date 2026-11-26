@@ -122,7 +122,7 @@ ENTRY = {
     "splits_args": True,
     # Motion, and the only part of this entry a user can switch off.
     #
-    # The Vita had a gyro and Gravity Rush is unplayable without one. Every part
+    # The Vita had a gyro and some games are unplayable without one. Every part
     # of this was measured on the Deck with the game running -- nothing here is
     # read off a wiki.
     #
