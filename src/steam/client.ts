@@ -66,6 +66,9 @@ export const steamClient = (): any => (window as any).SteamClient;
 
 export const appStore = (): any => (window as any).appStore;
 
+/** Where a Steam game's description, developer and publisher are kept. */
+export const appDetailsStore = (): any => (window as any).appDetailsStore;
+
 export const collectionStore = (): CollectionStore | null =>
   (window as any).collectionStore ?? null;
 

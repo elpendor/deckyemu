@@ -96,6 +96,25 @@ try:
 finally:
     fileserver.stop()
 
-check("stopping the server forgets the handler", fileserver._on_cheevos_setup, None)
+check("stopping the server forgets the handler", fileserver._account_form, None)
 
+
+section("the IGDB form is the same slot")
+started = fileserver.start(tempfile.mkdtemp(), uploads=False)
+BASE = started["url"].rstrip("/")
+pairs = []
+try:
+    fileserver.offer_account_form("igdb", lambda cid, secret: (pairs.append((cid, secret)), (True, ""))[1])
+    status, page = get("/")
+    check("its page asks for the secret as a password",
+          'id="client_secret" type="password"' in page, True)
+    check("the RetroAchievements address does not take it",
+          post({"username": "someone", "password": "p"})[0], 404)
+    status, body = _ask(urllib.request.Request(
+        BASE + "/igdb", data=json.dumps({"client_id": "id", "client_secret": "s"}).encode(),
+        method="POST", headers={"Content-Type": "application/json"}))
+    check("its own address hands both fields over", (status, pairs), (200, [("id", "s")]))
+finally:
+    fileserver.stop()
+check("and stopping forgets it too", fileserver._account_form, None)
 summary()

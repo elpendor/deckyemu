@@ -554,6 +554,29 @@ def post_json(url, fields, headers=None, timeout=DEFAULT_TIMEOUT):
         return None
 
 
+def post_text(url, text, headers=None, timeout=DEFAULT_TIMEOUT):
+    """POST a plain-text body: (decoded JSON or None, HTTP status, 0 if unreached).
+
+    For IGDB, whose queries are text and whose 401 means "get a new token".
+    """
+    request = _request(url, headers, method="POST")
+    request.data = text.encode("utf-8")
+    request.add_header("Content-Type", "text/plain")
+    try:
+        with _urlopen(request, timeout=timeout) as response:
+            status, payload = response.status, response.read(_MAX_JSON_BYTES)
+    except urllib.error.HTTPError as error:
+        return None, error.code
+    except (urllib.error.URLError, OSError) as error:
+        appenv.logger.warning("POST failed for %s: %s", url, error)
+        return None, 0
+    try:
+        return json.loads(payload.decode("utf-8")), status
+    except (ValueError, UnicodeDecodeError) as error:
+        appenv.logger.warning("Bad JSON from %s: %s", url, error)
+        return None, status
+
+
 def post_for_json(url, body, headers=None, timeout=DEFAULT_TIMEOUT):
     """POST a JSON body and decode the JSON reply, or None on any failure.
 

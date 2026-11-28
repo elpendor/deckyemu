@@ -116,10 +116,15 @@ _cloud_logins: dict = {}
 _on_cloud_setup = None
 #: Called with (step, name, kind, pasted); returns (ok, error, url).
 _on_cloud_login = None
-#: The RetroAchievements sign-in form: called with (username, password, key),
-#: returns (ok, error). None when this server is not offering it. Another
-#: errand like the cloud form, with uploads off for the same reason.
-_on_cheevos_setup = None
+#: A sign-in form, as (kind, handler): the handler is called with the fields
+#: in _FORM_FIELDS[kind] and returns (ok, error). None when this server is not
+#: offering one. Another errand like the cloud form, with uploads off for the
+#: same reason.
+_account_form = None
+_FORM_FIELDS = {
+    "cheevos": ("username", "password", "key"),
+    "igdb": ("client_id", "client_secret"),
+}
 #: Called with the path of each completed upload; returns where the file ended
 #: up. Set by the plugin, because "which folder does this kind of file belong
 #: in" is policy and this module is sockets. None means leave everything alone.
@@ -600,11 +605,11 @@ class _Handler(httpshim.BASE):
                 report_only = not _uploads and bool(_report)
                 offered = dict(_download) if not _uploads else {}
                 setup = dict(_cloud_setup) if not _uploads else {}
-                cheevos = _on_cheevos_setup is not None and not _uploads
+                form = _account_form if not _uploads else None
             # Same rule as the report and the backup below: on a server started
             # for one errand, that errand is the page.
-            if cheevos:
-                self._send(200, fileserver_page.cheevos_page(_token), "text/html; charset=utf-8")
+            if form:
+                self._send(200, fileserver_page.account_page(form[0], _token), "text/html; charset=utf-8")
                 return
             if setup:
                 with _state_lock:
@@ -735,8 +740,8 @@ class _Handler(httpshim.BASE):
             self._fetch()
             return
 
-        if rest == ["cheevos"]:
-            self._cheevos()
+        if len(rest) == 1 and rest[0] in _FORM_FIELDS:
+            self._account(rest[0])
             return
 
         with _state_lock:
@@ -819,10 +824,11 @@ class _Handler(httpshim.BASE):
             "application/json",
         )
 
-    def _cheevos(self):
-        """The RetroAchievements form's answer: sign in, and keep the key."""
+    def _account(self, kind):
+        """A sign-in form's answer, handed to whatever offered the form."""
         with _state_lock:
-            handler = _on_cheevos_setup
+            form = _account_form
+        handler = form[1] if form and form[0] == kind else None
         if handler is None:
             self._deny()
             return
@@ -831,7 +837,7 @@ class _Handler(httpshim.BASE):
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = 0
-        # Three short fields. Capped because the body is read into memory.
+        # A few short fields. Capped because the body is read into memory.
         if length <= 0 or length > 4096:
             self._send(400, "That is not a sign-in form.")
             return
@@ -843,14 +849,10 @@ class _Handler(httpshim.BASE):
             self._send(400, "That is not a sign-in form.")
             return
         try:
-            ok, error = handler(
-                str(asked.get("username") or ""),
-                str(asked.get("password") or ""),
-                str(asked.get("key") or ""),
-            )
+            ok, error = handler(*(str(asked.get(field) or "") for field in _FORM_FIELDS[kind]))
         except Exception as problem:
             # Inside a request thread: a throw would leave the page waiting.
-            appenv.logger.exception("RetroAchievements setup failed: %s", problem)
+            appenv.logger.exception("%s sign-in failed: %s", kind, problem)
             ok, error = False, "The Deck could not finish that."
         self._send(200, json.dumps({"ok": bool(ok), "error": error or ""}), "application/json")
 
@@ -1558,13 +1560,17 @@ def offer_cloud_setup(backends=None, handler=None, logins=None, login_handler=No
     return bool(backends)
 
 
-def offer_cheevos_setup(handler=None):
-    """Serve the RetroAchievements sign-in form at `/<token>/`. None withdraws
-    it. The page only exists while something is listening behind it."""
-    global _on_cheevos_setup
+def offer_account_form(kind, handler=None):
+    """Serve a sign-in form (a key of _FORM_FIELDS) at `/<token>/`. None
+    withdraws it. The page only exists while something is listening behind it."""
+    global _account_form
     with _state_lock:
-        _on_cheevos_setup = handler
+        _account_form = (kind, handler) if handler else None
     return handler is not None
+
+
+def offer_cheevos_setup(handler=None):
+    return offer_account_form("cheevos", handler)
 
 
 def offer_report(report):
@@ -1942,7 +1948,7 @@ def stop_if_idle():
 def stop():
     global _server, _thread, _token, _pin, _report, _download
     global _cloud_setup, _on_cloud_setup, _cloud_logins, _on_cloud_login
-    global _on_cheevos_setup
+    global _account_form
     with _state_lock:
         server = _server
         _server = None
@@ -1965,7 +1971,7 @@ def stop():
         _cloud_logins = {}
         _on_cloud_setup = None
         _on_cloud_login = None
-        _on_cheevos_setup = None
+        _account_form = None
         # _in_flight is deliberately left alone. Clearing it here while a PUT was
         # still running would drop an entry its own handler is about to remove --
         # the counter version of this bug drove the count to -1, and since start()

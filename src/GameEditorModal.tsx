@@ -34,7 +34,10 @@ import {
   type Core,
   type GameOptions,
   type Workaround,
+  gameDetailsSource,
+  type KeptGameInfo,
 } from "./backend";
+import { IgdbPickerModal } from "./IgdbPickerModal";
 import {
   addAppsToCollection,
   applyArtwork,
@@ -216,6 +219,20 @@ function Label({ children, hint }: { children: string; hint?: string }) {
       {hint && <div style={{ fontSize: "12px", opacity: 0.6 }}>{hint}</div>}
     </div>
   );
+}
+
+/** Where a game's Game Info details come from, said in one line. */
+function detailsHint(details: { signed_in: boolean; pinned: boolean; info: KeptGameInfo | null }): string {
+  if (!details.signed_in) return "Sign in to IGDB under Settings → Metadata to give this game a description.";
+  const info = details.info;
+  if (!info) {
+    return details.pinned
+      ? "None, as you chose."
+      : "None yet. They're looked up when the Game Info tab is first opened.";
+  }
+  const year = info.release ? String(new Date(info.release * 1000).getUTCFullYear()) : "";
+  const about = [year, info.kind ?? ""].filter(Boolean).join(", ");
+  return `From ${info.name}${about ? ` (${about})` : ""}${details.pinned ? ", chosen by you" : ""}.`;
 }
 
 /**
@@ -980,6 +997,47 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     </>
   );
 
+  // Which IGDB game the Game Info tab's details come from.
+  const [details, setDetails] = useState<{ signed_in: boolean; pinned: boolean; info: KeptGameInfo | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    let live = true;
+    gameDetailsSource(game.app_id)
+      .then((source) => live && setDetails(source))
+      .catch((sourceError) => logError("could not read where the details come from", sourceError));
+    return () => {
+      live = false;
+    };
+  }, [game.app_id]);
+  const pickDetails = useCallback(
+    () =>
+      openModal(
+        <IgdbPickerModal
+          appId={game.app_id}
+          currentId={details?.info?.igdb_id ?? 0}
+          onPicked={(info) => setDetails({ signed_in: true, pinned: true, info })}
+        />,
+      ),
+    [game.app_id, details],
+  );
+
+  // Drawn from the start, so it doesn't push the rows below it mid-navigation.
+  const gameDetails = (
+    <div style={FIELD}>
+      <Label
+        hint={details ? detailsHint(details) : "Looking..."}
+      >
+        Game details
+      </Label>
+      {details?.signed_in !== false && (
+        <DialogButton onClick={pickDetails} style={BUTTON} disabled={busy || !details}>
+          Change
+        </DialogButton>
+      )}
+    </div>
+  );
+
   const nameAndArtwork = (
     <div style={FIELD}>
       <Label
@@ -1260,6 +1318,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
       </div>
 
       {nameAndArtwork}
+      {gameDetails}
 
       <div style={FIELD}>
         <Label hint={romPath === game.rom_path ? basename(romPath) : `New file: ${basename(romPath)}`}>

@@ -1307,3 +1307,97 @@ settings</a>: copy it and paste it above.</p>
 })();
 </script>
 </main></body></html>""" % {"token": token, "style": _STYLE, "icon": _FAVICON}
+
+
+def igdb_page(token):
+    """The IGDB sign-in: a Twitch application's client id and secret.
+
+    Made on dev.twitch.tv, which wants two-factor sign-in, so it belongs on a
+    phone or PC. The secret is not shown back, and is cleared either way.
+    """
+    return """<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="%(icon)s">
+<title>DeckyEmu</title>
+<style>%(style)s
+  main { max-width: 30rem; margin: 0 auto; padding: 18px; }
+  label { display: block; margin: 12px 0; font-size: 0.94rem; opacity: 0.85; }
+  input { display: block; width: 100%%; margin-top: 5px; padding: 11px;
+    font-size: 1rem; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 9px; box-sizing: border-box; }
+  input:focus { outline: none; border-color: var(--accent); }
+  button { margin-top: 18px; width: 100%%; padding: 13px; font-size: 1rem;
+    font-weight: 600; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  button:disabled { opacity: 0.55; }
+  .note { opacity: 0.75; font-size: 0.9rem; }
+  ol { padding-left: 1.2rem; } li { margin: 6px 0; }
+  code { font-size: 0.9rem; }
+  .said { margin-top: 16px; padding: 12px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--card); }
+  .said.bad { border-color: var(--accent); }
+</style>
+</head><body><main>
+<h1>IGDB</h1>
+<p class="note">IGDB gives each game its description, developer, publisher
+and release date. It signs in through a Twitch application, which takes a
+minute to make:</p>
+<ol class="note">
+<li>Open the <a href="https://dev.twitch.tv/console/apps/create"
+target="_blank" rel="noopener">Twitch developer console</a> and sign in.
+Twitch asks for two-factor sign-in to be on first.</li>
+<li>Give it any name, the redirect URL <code>http://localhost</code>, the
+category Application Integration and the client type Confidential.</li>
+<li>Open it with Manage, copy the Client ID, then press New Secret and copy
+that too.</li>
+</ol>
+<label>Client ID<input id="client_id" autocomplete="off"
+  autocapitalize="off" spellcheck="false"></label>
+<label>Client secret<input id="client_secret" type="password" autocomplete="off"
+  autocapitalize="off" spellcheck="false"></label>
+<button id="go">Sign in</button>
+<div id="said" class="said" hidden></div>
+<script>
+(function () {
+  var go = document.getElementById("go");
+  var said = document.getElementById("said");
+  var id = document.getElementById("client_id");
+  var secret = document.getElementById("client_secret");
+  go.addEventListener("click", function () {
+    if (!id.value.trim() || !secret.value.trim()) {
+      said.hidden = false;
+      said.className = "said bad";
+      said.textContent = "Fill in both.";
+      return;
+    }
+    said.hidden = false;
+    said.className = "said";
+    said.textContent = "Checking...";
+    go.disabled = true;
+    fetch("/%(token)s/igdb", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_id: id.value.trim(), client_secret: secret.value.trim() })
+    }).then(function (response) { return response.json(); })
+      .then(function (result) {
+        said.textContent = result.ok ? "Signed in. You can close this page."
+          : (result.error || "That did not work.");
+        said.className = result.ok ? "said" : "said bad";
+        secret.value = "";
+      })
+      .catch(function () {
+        said.textContent = "The Deck stopped answering.";
+        said.className = "said bad";
+      })
+      .finally(function () { go.disabled = false; });
+  });
+})();
+</script>
+</main></body></html>""" % {"token": token, "style": _STYLE, "icon": _FAVICON}
+
+
+def account_page(kind, token):
+    """The sign-in form for `kind`, one of fileserver._FORM_FIELDS."""
+    return igdb_page(token) if kind == "igdb" else cheevos_page(token)

@@ -79,7 +79,7 @@ describe("the steam package's boundaries", () => {
       const body = read(join(SRC, name));
       if (body.includes('from "./steam/client"')) offenders.push(name);
       // The globals themselves, reached for directly rather than through here.
-      if (/\bwindow\s+as\s+any\s*\)\s*\.(SteamClient|appStore|collectionStore)/.test(body)) {
+      if (/\bwindow\s+as\s+any\s*\)\s*\.(SteamClient|appStore|appDetailsStore|collectionStore)/.test(body)) {
         offenders.push(`${name} (reads a Steam global directly)`);
       }
     }
@@ -109,8 +109,8 @@ describe("the steam package's boundaries", () => {
        * from "./steam" and got the whole chain. Imported by path, from the one
        * place that patches Steam's own components.
        */
-      // `achievementToast` too, and for the same reason as contextMenu.
-      if (stem === "index" || stem === "client" || stem === "contextMenu" || stem === "achievementToast") continue;
+      // `achievementToast` and `gameInfo` too, for contextMenu's reason.
+      if (["index", "client", "contextMenu", "achievementToast", "gameInfo"].includes(stem)) continue;
       expect(index, `steam/index.ts does not re-export ${name}`).toContain(
         `export * from "./${stem}"`,
       );

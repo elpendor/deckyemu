@@ -49,6 +49,7 @@ import { notePageMounted } from "./pageMounts";
 import { PreloadRestartRow } from "./preloadCheck";
 import { useRestartingInto } from "./useRestartingInto";
 import { patchGameContextMenu } from "./steam/contextMenu";
+import { startGameDetails } from "./gameDetails";
 import { watchLaunches } from "./launchGate";
 import { watchPlaying } from "./playWatch";
 import { watchUnlocks } from "./unlockToasts";
@@ -630,6 +631,10 @@ function startWithState() {
 export function start(): Started {
 
   const unpatchContextMenu = patchGameContextMenu(editGameMenuItem);
+  // IGDB's description, developer and publisher on our games' Game Info tab.
+  // Started below, with the state: a copy standing aside must not patch.
+  let stopGameDetails: (() => void) | null = null;
+  let stopped = false;
 
   // Steam will not warn before launching one of our games over a running one
   // -- its check is gated on an app_type our shortcuts do not carry. The
@@ -691,8 +696,9 @@ export function start(): Started {
    */
   void callWithRetry(getStatus)
     .then((status) => {
-      if (status.blocked) return;
+      if (status.blocked || stopped) return;
       startWithState();
+      stopGameDetails = startGameDetails();
       // Dead code in a release: IS_DEV_BUILD is replaced before rollup parses.
       // Only from the build in use, whose backend answers.
       if (IS_DEV_BUILD) exposeBatchForTests();
@@ -732,6 +738,8 @@ export function start(): Started {
       // Steam keeps the patched component, so leaving this would put a dead
       // item in every game menu until the client restarts.
       unpatchContextMenu();
+      stopped = true;
+      stopGameDetails?.();
       // Same reason: Steam keeps the registration, and an update would
       // otherwise leave the old copy toasting alongside the new one.
       stopWatchingLaunches();

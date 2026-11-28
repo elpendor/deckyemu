@@ -1,7 +1,7 @@
 # Artwork
 
-Where your cover art comes from, how a wrong match gets avoided, and getting a
-SteamGridDB key in without a keyboard.
+Where your cover art comes from, how a wrong match gets avoided, getting a
+SteamGridDB key in without a keyboard, and game details from IGDB.
 
 Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
@@ -58,3 +58,35 @@ tab away.
 > **Note:** your key gets validated against SteamGridDB before it's saved, so a
 > truncated paste is caught immediately. It's never sent back to the UI
 > afterwards.
+
+## Game details from IGDB
+
+Steam leaves a non-Steam game's **Game Info** tab nearly empty. Sign in to IGDB
+under **Settings → Metadata** and each game's tab shows its description,
+developer, publisher, release date and features, the way a Steam game's does.
+
+IGDB signs in through a Twitch application, which you make once on your phone or
+PC. **Sign in to IGDB** shows a QR code. The page it opens walks you through
+making the application and takes its client ID and secret. Twitch asks for
+two-factor sign-in to be turned on first.
+
+A game is looked up the first time you open its Game Info tab, and kept after
+that.
+
+If a game shows the wrong details, often from a remake or a fan mod with the
+same name, open its editor (**DeckyEmu → Edit** on the game's page) and press
+**Change** under **Game details**. Each entry in the list shows its year,
+systems and kind, so the original is easy to find. The game you pick is kept,
+and later lookups never replace it. **Show no details for this game** leaves
+the tab empty.
+
+**Remove IGDB sign-in** clears the details that were looked up automatically.
+Games whose details you chose in their editor keep them.
+
+## Filling in what's missing
+
+The **Missing** section under **Settings → Metadata** counts the games without
+some of their artwork, and, once IGDB is signed in, the games without details.
+**Fill in what's missing** goes through them one at a time. It only fills empty
+artwork slots, so art you picked by hand stays. When it's done, it lists any
+game nothing close enough was found for.

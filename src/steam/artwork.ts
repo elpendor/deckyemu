@@ -167,7 +167,8 @@ async function republish(appId: number, apps: any, written: Ready[]): Promise<vo
  * 165 samples of a details page during six of these runs: not one sample had the
  * app without custom artwork, and not one had `rt_custom_image_mtime` unset.
  */
-export async function applyArtwork(appId: number, art: ResolvedArt): Promise<number> {
+/** With `fillOnly`, slots `art` has nothing for keep what they have. */
+export async function applyArtwork(appId: number, art: ResolvedArt, fillOnly = false): Promise<number> {
   const apps = steamClient()?.Apps;
   if (!apps?.SetCustomArtworkForApp) {
     return 0;
@@ -223,7 +224,7 @@ export async function applyArtwork(appId: number, art: ResolvedArt): Promise<num
    * after the writes means the page is never showing *nothing*, only the slots
    * that are honestly missing.
    */
-  if (apps.ClearCustomArtworkForApp) {
+  if (apps.ClearCustomArtworkForApp && !fillOnly) {
     for (const assetType of abandoned) {
       try {
         await apps.ClearCustomArtworkForApp(appId, assetType);

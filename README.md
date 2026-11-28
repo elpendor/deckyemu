@@ -92,7 +92,7 @@ running: send a ROM, pick what runs it, add it to Steam.
 | [Getting files onto the Deck](docs/transfers.md) | Sending ROMs, BIOS files and keys from another device, and where each one ends up |
 | [RetroArch](docs/retroarch.md) | Installing it and its cores, fullscreen, on-screen chatter, the menu combo, achievements |
 | [Standalone emulators](docs/emulators.md) | The one-press catalog, moving between builds, registering your own |
-| [Artwork](docs/artwork.md) | Where your cover art comes from, and getting a SteamGridDB key in without a keyboard |
+| [Artwork](docs/artwork.md) | Where your cover art comes from, getting a SteamGridDB key in without a keyboard, and game details from IGDB |
 | [Your library](docs/library.md) | Editing a game, ROM hacks and add-ons, collections, and putting things back in order |
 | [Backing up everything](docs/backup.md) | All of DeckyEmu on an SD card or USB drive, and back after a reset or on another Deck |
 | [Save data](docs/saves.md) | Backing saves up, copying them to cloud storage of your own, and putting them back |

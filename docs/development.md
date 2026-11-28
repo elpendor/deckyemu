@@ -337,8 +337,9 @@ py_modules/                 Backend logic. Plain Python, no third-party
   unpack.py                 Extract a zip that arrived in the transfer folder
   libretro_meta.py          Name cleanup and libretro thumbnail resolution
   sgdb.py                   SteamGridDB search, scoring, era filtering
+  igdb.py                   IGDB search and matching, for the Game Info tab
   vendored_difflib.py       CPython 3.11's difflib, pinned so name scores do not
-                            move with the Python; the two above use it
+                            move with the Python; the three above use it
   platforms.py              libretro database -> short name and folder name;
                             and which system a file extension names, for the
                             cores that cover several
@@ -461,6 +462,7 @@ py_modules/                 Backend logic. Plain Python, no third-party
   plugin_discs.py           Games on more than one disc, and their playlists
   plugin_emulators.py       Installing and registering emulators
   plugin_firmware.py        Putting BIOS files and keys where they are read
+  plugin_gameinfo.py        IGDB sign-in, and the details on the Game Info tab
   plugin_library.py         The record of what was added, and taking things out
                             of it. clear_library deletes the games
   plugin_packages.py        Games that arrive as a .pkg

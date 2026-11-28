@@ -93,7 +93,7 @@ everything you configure once:
 | --- | --- |
 | **RetroArch** | What's installed, the installer, cores, launch behaviour, achievements, uninstalling |
 | **Emulators** | One-press installs for Dolphin, PCSX2 and friends, plus any you register yourself |
-| **Artwork** | Artwork source and your SteamGridDB key |
+| **Metadata** | Artwork source, your SteamGridDB key, and IGDB for game descriptions |
 | **Collections** | How your added games get grouped in Big Picture |
 | **Library** | Orphan check, and removing every game DeckyEmu added |
 | **Updates** | Which build you have, what changed, installing a newer one, reporting a problem |

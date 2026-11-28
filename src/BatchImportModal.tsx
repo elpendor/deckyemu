@@ -914,7 +914,7 @@ export function BatchImportModal({ closeModal }: { closeModal?: () => void }) {
                 onClick={() => {
                   hide();
                   closeOpenModals();
-                  openManagePage("artwork");
+                  openManagePage("metadata");
                 }}
                 style={{ ...ICON_BUTTON_WIDE, flexShrink: 0 }}
               >

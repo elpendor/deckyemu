@@ -19,7 +19,7 @@ import {
 import { SiRetroarch } from "react-icons/si";
 
 import { getStatus, refreshRetroArch, type RetroArchStatus } from "./backend";
-import { ArtworkPanel } from "./ArtworkPanel";
+import { MetadataPanel } from "./MetadataPanel";
 import { CollectionsPanel } from "./CollectionsPanel";
 import { DevPanel } from "./DevPanel";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -138,10 +138,10 @@ export function ManagePage() {
       content: <PortsPanel onChanged={rescan} />,
     },
     {
-      title: "Artwork",
+      title: "Metadata",
       icon: <FaImage />,
-      route: tabRoute("artwork"),
-      content: <ArtworkPanel />,
+      route: tabRoute("metadata"),
+      content: <MetadataPanel />,
     },
     {
       title: "Collections",

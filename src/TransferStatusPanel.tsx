@@ -144,7 +144,7 @@ export function TransferStatusPanel() {
             the problem.
 
             `autoFocus` is absent from our ButtonItem typings but reaches the
-            focusable Steam renders; see the same trick in ArtworkPanel for why it
+            focusable Steam renders; see the same trick in MetadataPanel for why it
             has to go through Steam's focus manager rather than a DOM .focus().
             Mount-only by nature, so a poll cannot re-steal the cursor from
             someone already using the panel. */}

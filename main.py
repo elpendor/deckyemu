@@ -27,6 +27,7 @@ import plugin_emulators
 import plugin_firmware
 import plugin_ingame
 import plugin_fullbackup
+import plugin_gameinfo
 import plugin_library
 import plugin_packages
 import plugin_probe
@@ -248,6 +249,7 @@ class Plugin(
     plugin_emulators.Emulators,
     plugin_firmware.Firmware,
     plugin_fullbackup.FullBackup,
+    plugin_gameinfo.GameInfo,
     plugin_ingame.InGame,
     plugin_library.Library,
     plugin_packages.PackagedGames,
@@ -809,6 +811,8 @@ class Plugin(
         # The username is shown; the token is a password and stays here.
         settings["cheevos_token_set"] = bool((settings.pop("cheevos_token", "") or "").strip())
         settings["cheevos_web_key_set"] = bool((settings.pop("cheevos_web_key", "") or "").strip())
+        settings.pop("igdb_token", None)
+        settings["igdb_signed_in"] = bool((settings.pop("igdb_client_secret", "") or "").strip())
         return settings
 
     async def set_settings(self, patch: dict):

@@ -16,6 +16,12 @@ LIBRARY_PATH = os.path.join(appenv.SETTINGS_DIR, "library.json")
 #: Steam library, and the only thing that can say which shelves are ours to
 #: tidy away once no game names them any more.
 COLLECTIONS_PATH = os.path.join(appenv.SETTINGS_DIR, "collections.json")
+#: Artwork slots a fill-in looked for and found nothing for, per app id, so
+#: they stop counting as missing.
+ART_TRIED_PATH = os.path.join(appenv.SETTINGS_DIR, "art_tried.json")
+#: IGDB details per app id, for the Game Info tab. A cache: losing it costs
+#: only a refetch.
+GAME_INFO_PATH = os.path.join(appenv.SETTINGS_DIR, "game_info.json")
 
 #: How a per-system collection is named when nothing says otherwise.
 #:
@@ -53,6 +59,12 @@ DEFAULT_SETTINGS = {
     # The account's web API key, for reading achievement progress (see
     # cheevos.game_progress). A secret like the token, never sent to the UI.
     "cheevos_web_key": "",
+    # IGDB, through a Twitch application. The secret and the token it buys are
+    # secrets like the ones above; the client id alone is not.
+    "igdb_client_id": "",
+    "igdb_client_secret": "",
+    "igdb_token": "",
+    "igdb_token_expires": 0,
     # How much of RetroArch's on-screen chatter to suppress when a game starts.
     # keep | startup | all
     #
@@ -230,6 +242,7 @@ _lock = threading.Lock()
 # Its own lock, and it has to be: the library writes below remember collections
 # as they go, and `_lock` is not reentrant.
 _collections_lock = threading.Lock()
+_game_info_lock = threading.Lock()
 
 
 _read_json = jsonstore.read_json
@@ -542,3 +555,41 @@ def clear_library():
             library = {}
         _write_json(LIBRARY_PATH, {})
         return library
+
+
+def get_game_infos():
+    """{str(app_id): details} for every game looked up on IGDB."""
+    data = _read_json(GAME_INFO_PATH, {})
+    return data if isinstance(data, dict) else {}
+
+
+def remember_game_info(app_id, info):
+    with _game_info_lock:
+        data = _read_json(GAME_INFO_PATH, {})
+        if not isinstance(data, dict):
+            data = {}
+        data[str(app_id)] = info
+        _write_json(GAME_INFO_PATH, data)
+
+
+def clear_game_infos():
+    """Forget every lookup but the ones the user picked by hand."""
+    with _game_info_lock:
+        data = _read_json(GAME_INFO_PATH, {})
+        kept = {k: v for k, v in (data if isinstance(data, dict) else {}).items()
+                if isinstance(v, dict) and v.get("pinned")}
+        _write_json(GAME_INFO_PATH, kept)
+
+
+def get_art_tried():
+    data = _read_json(ART_TRIED_PATH, {})
+    return data if isinstance(data, dict) else {}
+
+
+def remember_art_tried(app_id, slots):
+    with _game_info_lock:
+        data = _read_json(ART_TRIED_PATH, {})
+        if not isinstance(data, dict):
+            data = {}
+        data[str(app_id)] = sorted(set(data.get(str(app_id), [])) | set(slots))
+        _write_json(ART_TRIED_PATH, data)

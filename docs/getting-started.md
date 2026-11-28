@@ -228,7 +228,7 @@ have installed are listed under **Add a game** too.
 | Update an emulator, or go back to an earlier build | **Settings → Emulators**, the branch button on its row |
 | Update RetroArch, or go back | **Settings → RetroArch → RetroArch version** |
 | Change how games are grouped | **Settings → Collections** |
-| Improve artwork | **Settings → Artwork**, which sets up a SteamGridDB key |
+| Improve artwork, or add game descriptions | **Settings → Metadata**, which sets up SteamGridDB and IGDB |
 | Turn on achievements | **Settings → RetroArch → Achievements** |
 | Stop RetroArch's on-screen chatter | **Settings → RetroArch → Launching** |
 | Reach RetroArch's menu with a controller | **Settings → RetroArch → Launching** |

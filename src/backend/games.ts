@@ -449,6 +449,8 @@ export interface PluginSettings {
   last_rom_dir: string;
   last_core_by_ext: Record<string, string>;
   sgdb_api_key_set: boolean;
+  /** IGDB is signed in: our games get descriptions on the Game Info tab. */
+  igdb_signed_in: boolean;
   /**
    * Show the dot on the Quick Access icon when a newer release exists.
    *
