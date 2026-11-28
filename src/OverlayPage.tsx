@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { FaBars, FaForward, FaRedo } from "react-icons/fa";
+import { FaBars, FaForward, FaRedo, FaTrophy } from "react-icons/fa";
 
 import {
   inGameAchievements,
@@ -30,12 +30,16 @@ import { OverlayAchievements } from "./OverlayAchievements";
 import type { OverlayApp, OverlayItem } from "./preload/bridge";
 import { DialogButton, Focusable, Spinner } from "./steamui";
 
-/** Steam's Resume for each game, taken from the menu list it last built. */
+/** Steam's Resume and Achievements for each game, from its last menu list. */
 const resumers = new Map<number, () => void>();
+const achievementLists = new Map<number, () => void>();
 
-export function noteResume(app: OverlayApp, list: OverlayItem[]): void {
+export function noteMenuActions(app: OverlayApp, list: OverlayItem[]): void {
   const resume = list.find((item) => item.strKey === "resume");
   if (resume) resumers.set(app.appid, resume.fnAction);
+  const achievements = list.find((item) => item.strKey === "achievements");
+  if (achievements) achievementLists.set(app.appid, achievements.fnAction);
+  else achievementLists.delete(app.appid);
 }
 
 /** RetroArch cannot say whether fast forward is on, so it is tracked here,
@@ -442,7 +446,18 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
 
       {status && <div style={NOTE}>{status}</div>}
 
-      <OverlayAchievements info={cheevos} />
+      <OverlayAchievements
+        info={cheevos}
+        listRow={
+          achievementLists.has(app.appid) && (
+            <Action
+              icon={<FaTrophy />}
+              label="All achievements"
+              onClick={() => achievementLists.get(app.appid)?.()}
+            />
+          )
+        }
+      />
     </Focusable>
   );
 }

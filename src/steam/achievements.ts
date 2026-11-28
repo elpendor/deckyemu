@@ -10,10 +10,13 @@
  * for a Steam game.
  *
  * The page lists the section only where it expects achievements, so it is
- * added for our games; Steam hides it again when the total is 0.
+ * added for our games; Steam hides it again when the total is 0. The in-game
+ * menu goes by the count in the game's details, so that is laid over too.
  */
 
+import { appDetailsStore } from "./client";
 import { invalidateQueries, rewriteQueries } from "./queryOptions";
+import { onGameLaunch, runningGames } from "./running";
 import { wrapMethod } from "./wrap";
 import { findModuleExport } from "../steamui/webpack";
 
@@ -107,16 +110,61 @@ export function patchAchievements(
 
   // One request per game for all three queries, kept briefly.
   const asked = new Map<number, { at: number; answer: Promise<RaAchievement[] | null> }>();
+  // The last answer's counts, readable synchronously for the details below.
+  const counts = new Map<number, { total: number; achieved: number }>();
   const lookUp = (appid: number) => {
     const kept = asked.get(appid);
     if (kept && Date.now() - kept.at < 30_000) return kept.answer;
-    const answer = fetch(appid).catch((error) => {
-      console.error("[deckyemu] could not fetch achievements", error);
-      return null;
-    });
+    const answer = fetch(appid)
+      .then((list) => {
+        counts.set(appid, { total: list?.length ?? 0, achieved: list?.filter((a) => a.earned).length ?? 0 });
+        return list;
+      })
+      .catch((error) => {
+        console.error("[deckyemu] could not fetch achievements", error);
+        return null;
+      });
     asked.set(appid, { at: Date.now(), answer });
     return answer;
   };
+
+  // Steam's in-game menu offers Achievements only where a game's details
+  // count some. Ours get their own count laid over Steam's details, one
+  // object per details and counts so Steam's observers see it hold still.
+  const counted = new WeakMap<object, { total: number; achieved: number; details: object }>();
+  const stopDetails = wrapMethod(Object.getPrototypeOf(appDetailsStore() ?? {}), "GetAppDetails", (original) =>
+    function (this: unknown, appid: number, ...rest: unknown[]) {
+      const details = original.call(this, appid, ...rest);
+      if (!details || !ours(appid)) return details;
+      const count = counts.get(appid);
+      if (!count) {
+        void lookUp(appid);
+        return details;
+      }
+      if (!count.total) return details;
+      const kept = counted.get(details);
+      if (kept && kept.total === count.total && kept.achieved === count.achieved) return kept.details;
+      const layered = Object.create(details);
+      layered.achievements = {
+        vecHighlight: [], vecUnachieved: [], vecAchievedHidden: [],
+        nTotal: count.total, nAchieved: count.achieved,
+      };
+      counted.set(details, { ...count, details: layered });
+      return layered;
+    },
+  );
+  if (!stopDetails) console.error("[deckyemu] appDetailsStore has moved; no Achievements in the in-game menu");
+
+  // The menu doesn't redraw when a count lands, so one of ours is counted as
+  // it starts, before the menu is first built; again each launch, so it's
+  // current.
+  const countNow = (appid: number) => {
+    if (!ours(appid)) return;
+    asked.delete(appid);
+    void lookUp(appid);
+  };
+  const stopLaunches = onGameLaunch(countNow);
+  for (const game of runningGames()) countNow(game.appId);
 
   const stopQueries = rewriteQueries({
     after(result) {
@@ -157,10 +205,15 @@ export function patchAchievements(
     stop() {
       stopQueries();
       stopSections?.();
+      stopDetails?.();
+      stopLaunches();
       shown = null;
     },
     refresh(appIds) {
-      for (const appid of appIds) asked.delete(appid);
+      for (const appid of appIds) {
+        asked.delete(appid);
+        counts.delete(appid);
+      }
       invalidateQueries((key) => key[0] === "achievements" && appIds.includes(key[1] as number));
       if (appIds.includes(shown?.props?.overview?.appid)) shown?.forceUpdate?.();
     },

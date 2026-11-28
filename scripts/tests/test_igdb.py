@@ -136,4 +136,23 @@ asyncio.run(_batch())
 check("all three, in order, never two at once, past a failure",
       (_Fake.seen, _Fake.peak), ([1, 2, 3], 1))
 
+section("the features Steam's Game Info lists, as they are now")
+
+
+class _Features(plugin_gameinfo.GameInfo):
+    async def _run(self, f, *a):
+        return f(*a)
+
+
+store.remember_game(11, {"title": "Blob Quest", "core_id": "snes9x"})
+store.remember_game(12, {"title": "Pixel Racer", "core_id": "snes9x"})
+store.remember_ra_game(11, 1556)
+store.set_settings({"cloud_saves": False})
+_add = asyncio.run(_Features()._features())
+check("Achievements only where RetroAchievements knows the game, and the rest kept",
+      (_add(11, {"categories": [2, 28, 22]})["categories"], _add(12, {"categories": [2, 28]})["categories"]),
+      ([2, 28, 22], [2, 28]))
+check("no Cloud Saves while cloud saves are off", 23 in _add(11, {"categories": [2]})["categories"], False)
+check("nothing added to a game with no details", _add(11, None), None)
+
 summary()

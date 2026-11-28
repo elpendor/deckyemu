@@ -136,9 +136,9 @@ no button for:
   to the game. Y deletes a slot, after a second
   press, and Y on it again puts the save back until you save something there.
 - **Achievements**, when you are signed in to RetroAchievements: how many you
-  have, in which mode, and what you unlock as you play, all read from
-  RetroArch's own log, and every achievement as its badge, earned ones first,
-  with what each one asks and how many players have it.
+  have, your points, which mode you play in, and what you have unlocked this
+  session, all current the moment it happens. **All achievements** opens
+  Steam's own achievements page for the game.
 
 It is there only for RetroArch games DeckyEmu added, and only in the standalone
 install: a Decky plugin loads too late to add anything to that menu. After the
@@ -209,12 +209,13 @@ achievements instead, with Steam's sound, and turns RetroArch's popup off.
 
 ### The full achievement list
 
-The in-game page lists every achievement for a game, and which you have, from
-the web API key you signed in with.
+The full list comes from the web API key you signed in with.
 
 The game's own page in your library shows them too, the way a Steam game's
 does. **Your Stuff** has the Achievements section, and pressing it opens the
-full list with unlock dates and how many players have each one. A game shows
+full list with unlock dates and how many players have each one. While the game
+runs, the STEAM button's menu has **Achievements** too, as for a Steam game,
+and the DeckyEmu page links to it. A game shows
 them once it has been launched with achievements on, which is when RetroArch
 identifies it.
 

@@ -71,7 +71,9 @@ making the application and takes its client ID and secret. Twitch asks for
 two-factor sign-in to be turned on first.
 
 A game is looked up as soon as it's added, in the background, and kept after
-that. Games added before you signed in are looked up when you open their page,
+that. Next to the details, the tab lists the game's features the way
+Steam does, including **Achievements** once RetroAchievements has identified
+the game, and **Cloud Saves** while DeckyEmu backs its saves up after play. Games added before you signed in are looked up when you open their page,
 or all at once with **Fill in what's missing**.
 
 If a game shows the wrong details, often from a remake or a fan mod with the

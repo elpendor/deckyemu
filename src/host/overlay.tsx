@@ -7,7 +7,7 @@
  */
 
 import { addedGame } from "../addedGames";
-import { OverlayPage, noteResume } from "../OverlayPage";
+import { OverlayPage, noteMenuActions } from "../OverlayPage";
 import type { Bridge } from "../preload/bridge";
 
 /** Register the row and the page. Returns what undoes it. */
@@ -15,7 +15,7 @@ export function registerOverlay(bridge: Bridge): () => void {
   bridge.overlay?.set((app, open, list, active) => {
     const game = addedGame(app.appid);
     if (!game || !game.core_path.endsWith("_libretro.so")) return [];
-    noteResume(app, list);
+    noteMenuActions(app, list);
     return [{ strKey: "deckyemu", strLabel: "DeckyEmu", bDisabled: false, bActive: active, fnAction: open }];
   });
   bridge.overlayPages?.set((app) => <OverlayPage app={app} />);

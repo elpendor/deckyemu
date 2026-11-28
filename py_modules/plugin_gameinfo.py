@@ -12,6 +12,8 @@ import os
 import time
 
 import appenv
+import cloudsync
+import emulators
 import fileserver
 import igdb
 import plugin_base
@@ -20,6 +22,10 @@ import sysenv
 
 # A game IGDB had nothing for is asked about again after this long.
 _RETRY_MISSING_S = 7 * 24 * 3600
+
+# Steam's store category ids for the two features we can vouch for per game.
+_ACHIEVEMENTS = 22
+_CLOUD_SAVES = 23
 
 # Steam's grid file names, by slot: <appid>p.png is the capsule, and so on.
 _GRID_SUFFIXES = {"capsule": "p", "header": "", "hero": "_hero", "logo": "_logo"}
@@ -126,9 +132,44 @@ class GameInfo(plugin_base.PluginContext):
     async def game_infos(self):
         """Every game's details already fetched, keyed by app id."""
         known = await self._run(store.get_game_infos)
-        return {app_id: info for app_id, info in known.items()
+        features = await self._features()
+        return {app_id: features(app_id, info) for app_id, info in known.items()
                 if not info.get("missing")
                 and (info.get("pinned") or info.get("version") == igdb.MATCH_VERSION)}
+
+    async def _features(self):
+        """A function adding the Achievements and Cloud Saves features a game
+        has now to its details, as Steam's Game Info lists them.
+
+        Worked out on every answer rather than kept with the details: a game
+        gets a RetroAchievements id when first played with achievements on,
+        and cloud saves are switched on and off in the panel.
+        """
+        library = await self._run(store.get_library)
+        ra_games = await self._run(store.get_ra_games)
+        settings = await self._run(store.get_settings)
+        cloud = bool(settings.get("cloud_saves") and settings.get("cloud_after_play")
+                     and (settings.get("cloud_remote") or "").strip())
+        sources = set()
+        if cloud:
+            # Installed emulators whose saves a backup copies, saves or not.
+            sources = {source["id"] for source in await self._run(cloudsync._sources, None, True)}
+
+        def add(app_id, info):
+            if not info or info.get("missing"):
+                return info
+            entry = library.get(str(app_id)) or {}
+            core_id = entry.get("core_id") or ""
+            source = emulators.emulator_id(core_id) if emulators.is_emulator_id(core_id) else "retroarch"
+            extra = []
+            if ra_games.get(str(app_id)):
+                extra.append(_ACHIEVEMENTS)
+            if cloud and source in sources:
+                extra.append(_CLOUD_SAVES)
+            base = [c for c in info.get("categories") or [] if c not in (_ACHIEVEMENTS, _CLOUD_SAVES)]
+            return dict(info, categories=base + extra)
+
+        return add
 
     async def _igdb_find(self, body):
         """(IGDB's answer, "") or (None, why): "signed_out" or "unreachable".
@@ -163,7 +204,7 @@ class GameInfo(plugin_base.PluginContext):
         title = entry.get("title") or ""
         kept = (await self._run(store.get_game_infos)).get(str(app_id))
         if _fresh(kept, title):
-            return {"ours": True, "info": None if kept.get("missing") else kept}
+            return {"ours": True, "info": (await self._features())(app_id, None if kept.get("missing") else kept)}
 
         found, why = await self._igdb_find(igdb.search_body(title))
         if found is None:
@@ -176,7 +217,7 @@ class GameInfo(plugin_base.PluginContext):
         await self._run(store.remember_game_info, app_id, info)
         if match:
             appenv.logger.info("IGDB: %r is %r (id %s)", title, info["name"], info["igdb_id"])
-        return {"ours": True, "info": None if info.get("missing") else info}
+        return {"ours": True, "info": (await self._features())(app_id, None if info.get("missing") else info)}
 
     async def missing_metadata(self):
         """What a fill-in would do: games short of artwork, and of details.
@@ -217,7 +258,7 @@ class GameInfo(plugin_base.PluginContext):
         return {
             "signed_in": signed_in,
             "pinned": bool(kept.get("pinned")),
-            "info": None if not kept or kept.get("missing") else kept,
+            "info": (await self._features())(app_id, None if not kept or kept.get("missing") else kept),
         }
 
     async def igdb_candidates(self, app_id: int, term: str = ""):
@@ -248,7 +289,7 @@ class GameInfo(plugin_base.PluginContext):
             info["missing"] = True
         await self._run(store.remember_game_info, app_id, info)
         appenv.logger.info("IGDB: %r pinned to %s", info["title"], igdb_id or "nothing")
-        return {"ok": True, "error": "", "info": None if info.get("missing") else info}
+        return {"ok": True, "error": "", "info": (await self._features())(app_id, None if info.get("missing") else info)}
 
     async def rematch_game_info(self, app_id: int, name: str):
         """Look the details up again by `name`, as after choosing the game's
@@ -260,7 +301,8 @@ class GameInfo(plugin_base.PluginContext):
             return {"ok": False, "kept": False, "info": None, "error": "Nothing to look up."}
         known = (await self._run(store.get_game_infos)).get(str(app_id)) or {}
         if known.get("pinned"):
-            return {"ok": True, "kept": True, "info": None if known.get("missing") else known, "error": ""}
+            info = (await self._features())(app_id, None if known.get("missing") else known)
+            return {"ok": True, "kept": True, "info": info, "error": ""}
         found, why = await self._igdb_find(igdb.search_body(name))
         if found is None:
             return {"ok": False, "kept": False, "info": None, "error": why}
@@ -271,7 +313,8 @@ class GameInfo(plugin_base.PluginContext):
         await self._run(store.remember_game_info, app_id, info)
         appenv.logger.info("IGDB: rematched %r by %r: %s", info["for_title"], name,
                            info.get("igdb_id") or "nothing")
-        return {"ok": True, "kept": False, "info": None if info.get("missing") else info, "error": ""}
+        info = (await self._features())(app_id, None if info.get("missing") else info)
+        return {"ok": True, "kept": False, "info": info, "error": ""}
 
     def _queue_game_details(self, app_id: int) -> None:
         """Fetch a newly added game's details without holding up the add.
