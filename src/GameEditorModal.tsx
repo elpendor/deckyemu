@@ -72,6 +72,7 @@ import { FileName } from "./FileName";
 import { playToggle, SwitchLabel } from "./SwitchLabel";
 import { ICON_BUTTON, ICON_BUTTON_WIDE } from "./iconButton";
 import { showFailure } from "./showFailure";
+import { plural } from "./plural";
 
 interface Props {
   game: AddedGame;
@@ -1038,15 +1039,49 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     </div>
   );
 
+  // What Save would write, by name; Close asks before throwing it away.
+  const initialFixes = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(game.options?.workarounds ?? {}).map(([id, on]) => [id, on ? "on" : "off"]),
+      ),
+    [game.options],
+  );
+  const pending = [
+    title.trim() !== game.title && "name",
+    romPath !== game.rom_path && "ROM file",
+    coreId !== game.core_id && "core",
+    system !== (game.system ?? "") && "system",
+    osd !== (game.options?.hide_osd ?? "") && "RetroArch messages",
+    fullscreen !== (game.options?.fullscreen === undefined ? "" : game.options.fullscreen ? "on" : "off") &&
+      "fullscreen",
+    extraArgs !== (game.options?.extra_args ?? "") && "extra arguments",
+    Object.entries(fixChoices).some(([id, value]) => (initialFixes[id] ?? "") !== value) && "fixes",
+  ].filter((what): what is string => Boolean(what));
+
+  const requestClose = () => {
+    if (pending.length === 0) {
+      closeModal?.();
+      return;
+    }
+    openModal(
+      <ConfirmModal
+        strTitle={`Discard your changes to ${game.title}?`}
+        strDescription={`Unsaved: ${pending.join(", ")}.`}
+        strOKButtonText="Discard"
+        strCancelButtonText="Keep editing"
+        onOK={() => closeModal?.()}
+      />,
+    );
+  };
+
   const nameAndArtwork = (
     <div style={FIELD}>
       <Label
         hint={
           artApplied > 0
-            ? `${artApplied} image(s) applied. Artwork lands immediately; a name change waits for Save.`
-            : `Artwork lands immediately, a name change waits for Save. Looking up by ${
-                byFilename ? "filename" : "name"
-              } also uses the current core, which decides where boxart comes from.`
+            ? `${plural(artApplied, "image")} applied.`
+            : "Artwork changes as soon as you choose it."
         }
       >
         Name and artwork
@@ -1078,7 +1113,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
           hint={
             coreChanged
               ? "Changing this rewrites the launcher and may move the game to another collection."
-              : `Currently ${game.platform || game.system || "unknown system"}.`
+              : `For ${game.platform || game.system || "an unknown system"}.`
           }
         >
           Core or emulator
@@ -1151,8 +1186,8 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
       )}
 
       <div style={FIELD}>
-        <Label hint="Overrides Settings for this one game. Leave on 'follow' to keep tracking it.">
-          Launch options
+        <Label hint="Follows Settings → RetroArch → Launching unless changed here.">
+          {isEmulator ? "Fullscreen" : "RetroArch messages"}
         </Label>
         {isEmulator ? (
           <Dropdown
@@ -1167,15 +1202,13 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
             onChange={(option) => setOsd(String(option.data) as OsdChoice)}
           />
         )}
-        <TextField
-          label="Extra arguments"
-          value={extraArgs}
-          onChange={(event) => setExtraArgs(event.target.value)}
-        />
-        <div style={{ fontSize: "12px", opacity: 0.6 }}>
-          Appended to the command line and split like a shell would. Some emulators expect
-          the ROM last and will ignore anything after it.
-        </div>
+      </div>
+
+      <div style={FIELD}>
+        <Label hint="Added to the command line, split as a shell would. Some emulators ignore anything after the ROM.">
+          Extra arguments
+        </Label>
+        <TextField value={extraArgs} onChange={(event) => setExtraArgs(event.target.value)} />
       </div>
 
       {fixes.length > 0 && (
@@ -1333,7 +1366,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
   );
 
   return (
-    <ModalRoot closeModal={closeModal} bAllowFullSize>
+    <ModalRoot closeModal={requestClose} bAllowFullSize>
       <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "4px" }}>
         Edit {game.title}
       </div>
@@ -1387,6 +1420,9 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
       {note && (
         <div style={{ fontSize: "13px", opacity: 0.8, marginTop: "6px" }}>{note}</div>
       )}
+      {pending.length > 0 && (
+        <div style={{ fontSize: "13px", opacity: 0.8, marginTop: "6px" }}>Unsaved: {pending.join(", ")}.</div>
+      )}
       {error && (
         <div style={{ color: "#e35d5d", fontSize: "13px", marginTop: "6px" }}>{error}</div>
       )}
@@ -1398,7 +1434,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
       <Focusable style={{ display: "flex", gap: "8px", marginTop: "14px" }}>
         <DialogButton
           onClick={() => void save()}
-          disabled={busy || !title.trim()}
+          disabled={busy || !title.trim() || pending.length === 0}
           style={{ flex: 1, minWidth: 0 }}
         >
           {saving ? "Saving..." : "Save"}
@@ -1411,7 +1447,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
           Save and test
         </DialogButton>
         <DialogButton
-          onClick={() => closeModal?.()}
+          onClick={requestClose}
           disabled={busy}
           style={{ flex: 1, minWidth: 0 }}
         >
