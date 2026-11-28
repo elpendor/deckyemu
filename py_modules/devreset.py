@@ -150,6 +150,9 @@ def _state_files():
         # go on claiming shelves for games it no longer has any record of --
         # and offering to delete them.
         (os.path.join(settings, "collections.json"), "Collections this plugin made"),
+        (os.path.join(settings, "game_info.json"), "Game details matched on IGDB"),
+        (os.path.join(settings, "art_tried.json"), "Games artwork was already looked for"),
+        (os.path.join(settings, "ra_games.json"), "RetroAchievements ids of played games"),
         (os.path.join(settings, "settings.json"), "Plugin settings"),
     ]
 

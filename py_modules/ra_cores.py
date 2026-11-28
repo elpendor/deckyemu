@@ -201,20 +201,8 @@ def list_cores(install):
                 "databases": databases,
                 "extensions": extensions,
                 "has_info": bool(info),
-                # Whether achievements are possible with this core: "yes", "no",
-                # or "unknown".
-                #
-                # RetroAchievements reads emulated memory, so a core publishing
-                # no memory map cannot support it -- RetroArch says so at launch
-                # and nothing here can change that. BlastEm declares
-                # `memory_descriptors = "false"` and is exactly this case, while
-                # Genesis Plus GX on the same system declares "true".
-                #
-                # Three values rather than a boolean because the three cases are
-                # genuinely different: a core that says nothing has not said no,
-                # and lumping it in with either answer would state something the
-                # .info file does not. Note that "yes" means the core can take
-                # part, not that RetroAchievements has a set for a given game.
+                # Whether the core's .info says achievements work: "yes" or
+                # "unknown", never "no" (see _cheevos_support).
                 "cheevos": _cheevos_support(info),
                 "firmware": _firmware(info),
             }

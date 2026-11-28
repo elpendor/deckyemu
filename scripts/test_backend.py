@@ -583,11 +583,10 @@ check(
 )
 check("extension filter excludes others", ra_cores.cores_for_extension(cores, "iso"), [])
 
-# Achievements read emulated memory, so a core declaring no memory map cannot
-# support them. Only the "false" direction is knowable: a core that does publish
-# one may still have no achievement sets, so it must never be called supported.
-# BlastEm is the real example -- it ships memory_descriptors = "false" while
-# Genesis Plus GX, for the same system, ships "true".
+# A core declaring no memory map is not unsupported: RetroArch reads system RAM
+# without one, and cores declaring "false" have unlocked achievements on the
+# Deck. So only "true" says anything. BlastEm ships memory_descriptors =
+# "false" and Genesis Plus GX, for the same system, "true".
 open(os.path.join(core_dir, "blastem_libretro.so"), "w").close()
 with open(os.path.join(core_dir, "blastem_libretro.info"), "w", encoding="utf-8") as handle:
     handle.write(
@@ -605,7 +604,7 @@ with open(
 
 cores = ra_cores.list_cores({"core_dirs": [core_dir], "info_dirs": [core_dir]})
 by_id = {core["id"]: core for core in cores}
-check("a core without a memory map says no", by_id["blastem"]["cheevos"], "no")
+check("a core without a memory map is not called unsupported", by_id["blastem"]["cheevos"], "unknown")
 check(
     "the picker still gets the system-qualified name",
     by_id["blastem"]["display_name"],
@@ -6753,7 +6752,7 @@ check(
 # made their own, so somebody who saved anything in Cemu's controller settings
 # keeps their profile and gets no motion. The binary is still on disk, so a
 # check that only looked for the binary called that ready.
-_owned = os.path.join(appenv.USER_HOME, ".var", "app", "info.cemu.Cemu",
+_owned = os.path.join(sysenv.user_home(), ".var", "app", "info.cemu.Cemu",
                       "config", "Cemu", "controllerProfiles")
 os.makedirs(_owned, exist_ok=True)
 with open(os.path.join(_owned, "controller0.xml"), "w", encoding="utf-8") as _fh:

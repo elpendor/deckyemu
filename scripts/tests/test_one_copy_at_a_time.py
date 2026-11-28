@@ -197,7 +197,7 @@ check("and turns the feature off, so nothing is kept for it",
 del _written[:]
 with Swap((store, "get_settings", lambda: {"cloud_saves": True, "cloud_remote": ""}),
           (store, "set_settings", lambda values: _written.append(values)),
-          (cloudsave, "login_cancel", lambda: None),
+          (cloudsave, "login_cancel", lambda *_: None),
           (cloudsave, "remotes", lambda: []),
           (fileserver, "offer_cloud_setup", lambda *args: None),
           (fileserver, "status", lambda: {"running": False})):
@@ -210,7 +210,7 @@ check("closing the setup screen with nothing set up turns the feature off",
 del _written[:]
 with Swap((store, "get_settings", lambda: {"cloud_saves": True, "cloud_remote": "dropbox:"}),
           (store, "set_settings", lambda values: _written.append(values)),
-          (cloudsave, "login_cancel", lambda: None),
+          (cloudsave, "login_cancel", lambda *_: None),
           (cloudsave, "remotes", lambda: ["dropbox"]),
           (fileserver, "offer_cloud_setup", lambda *args: None),
           (fileserver, "status", lambda: {"running": False})):
