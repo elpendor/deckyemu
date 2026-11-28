@@ -15,17 +15,72 @@ import { logError } from "./logError";
  * the last refresh shows no item until the next one, and a game removed since
  * shows an item whose editor then finds nothing. Refreshing on every library
  * change keeps that window short.
+ *
+ * The app ids alone are also kept in this page's localStorage, which Steam
+ * keeps across restarts, so `isAddedGame` is right from the first moment of
+ * start-up rather than once the backend has answered.
  */
 let games: AddedGame[] = [];
+let loaded = false;
+
+const IDS_KEY = "deckyemu.addedAppIds";
+
+/** The app ids as the last run left them, until this run's list arrives. */
+let remembered = new Set<number>(
+  (() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(IDS_KEY) || "[]");
+      return Array.isArray(ids) ? ids.filter((id): id is number => typeof id === "number") : [];
+    } catch {
+      return [];
+    }
+  })(),
+);
+
+const listeners = new Set<(changed: number[]) => void>();
+
+function changed(list: AddedGame[]) {
+  const before = new Set(loaded ? games.map((game) => game.app_id) : remembered);
+  games = list;
+  loaded = true;
+  const ids = games.map((game) => game.app_id);
+  remembered = new Set(ids);
+  try {
+    localStorage.setItem(IDS_KEY, JSON.stringify(ids));
+  } catch {
+    // Without it the next start-up waits for the backend; nothing worse.
+  }
+  const flipped = [...ids.filter((id) => !before.has(id)), ...[...before].filter((id) => !remembered.has(id))];
+  if (flipped.length > 0) {
+    for (const listener of listeners) {
+      try {
+        listener(flipped);
+      } catch (error) {
+        logError("an added-games listener failed", error);
+      }
+    }
+  }
+}
 
 /** Everything the panel already knows, handed over rather than re-fetched. */
 export function rememberAddedGames(list: AddedGame[]) {
-  games = list;
+  changed(list);
 }
 
 /** The game with this Steam app id, or undefined for anything not ours. */
 export function addedGame(appId: number): AddedGame | undefined {
   return games.find((game) => game.app_id === appId);
+}
+
+/** Whether DeckyEmu added this app. Right from start-up; see above. */
+export function isAddedGame(appId: number): boolean {
+  return remembered.has(appId);
+}
+
+/** Call `listener` with the app ids added or removed, when there are any. */
+export function onAddedGamesChange(listener: (changed: number[]) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /**
@@ -37,7 +92,7 @@ export function addedGame(appId: number): AddedGame | undefined {
  */
 export async function refreshAddedGames(): Promise<void> {
   try {
-    games = await listAdded();
+    changed(await listAdded());
   } catch (error) {
     logError("could not refresh the added-games cache", error);
   }

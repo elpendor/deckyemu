@@ -110,7 +110,12 @@ describe("the steam package's boundaries", () => {
        * place that patches Steam's own components.
        */
       // `achievementToast` and `gameInfo` too, for contextMenu's reason.
-      if (["index", "client", "contextMenu", "achievementToast", "gameInfo"].includes(stem)) continue;
+      const unexported = [
+        "index", "client", "contextMenu", "achievementToast", "gameInfo", "achievements", "notes", "queryOptions",
+        // A helper for the patches above, not a subject of its own.
+        "wrap",
+      ];
+      if (unexported.includes(stem)) continue;
       expect(index, `steam/index.ts does not re-export ${name}`).toContain(
         `export * from "./${stem}"`,
       );

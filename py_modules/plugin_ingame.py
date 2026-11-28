@@ -11,6 +11,7 @@ instantiated alone.
 
 import asyncio
 import base64
+import calendar
 import os
 import stat
 import time
@@ -287,6 +288,47 @@ class InGame(plugin_base.PluginContext):
                         badge=known["badge"].replace("_lock.png", ".png"),
                     )
         return {"enabled": True, "cursor": cursor, "unlocks": unlocks}
+
+    async def library_achievements(self, appid: int):
+        """A game's RetroAchievements for its Your Stuff tab.
+
+        {"ok": False} when there's nothing to show: achievements off, no web
+        API key, or a game never identified by RetroArch. The game id is kept
+        from the last run that named it.
+        """
+        settings = await self._run(store.get_settings)
+        username = (settings.get("cheevos_username") or "").strip()
+        key = (settings.get("cheevos_web_key") or "").strip()
+        if not (settings.get("cheevos_enable") and username and key):
+            return {"ok": False}
+        game = await self._run(self._ingame_game, int(appid))
+        if not game:
+            return {"ok": False}
+        log = await self._run(
+            ingame.cheevos_from_log, launchers.launch_log_path(game[0].get("launcher_path", "")))
+        game_id = log["game_id"] or (await self._run(store.get_ra_games)).get(str(appid), 0)
+        if not game_id:
+            return {"ok": False}
+        if log["game_id"]:
+            await self._run(store.remember_ra_game, appid, log["game_id"])
+        progress = await self._ingame_progress(username, key, game_id)
+        if progress is None:
+            return {"ok": False, "error": "unreachable"}
+        unlocked_now = {achievement_id for achievement_id, _ in log["session"]}
+        now = int(time.time())
+        achievements = []
+        for item in progress["achievements"]:
+            earned_at = 0
+            if item["earned_at"]:
+                try:
+                    earned_at = calendar.timegm(time.strptime(item["earned_at"], "%Y-%m-%d %H:%M:%S"))
+                except ValueError:
+                    earned_at = 0
+            earned = item["earned"] or item["id"] in unlocked_now
+            achievements.append(dict(
+                item, earned=earned, earned_at=earned_at or (now if earned else 0),
+                badge=item["badge"].replace("_lock.png", ".png")))
+        return {"ok": True, "achievements": achievements}
 
     async def _ingame_progress(self, username, key, game_id):
         cached = self._cheevos_cache.get((game_id, key))

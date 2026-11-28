@@ -1,3 +1,4 @@
+import { refreshAddedGames } from "./addedGames";
 import { gameIcon, registerGame, type ArtImage } from "./backend";
 import { createOrReuseShortcut } from "./reuseShortcut";
 import {
@@ -126,6 +127,8 @@ export async function addPreparedGame(args: AddGameArgs): Promise<AddGameResult>
       args.rememberCore ?? true,
       collection,
     );
+    // So its page counts it as ours (Game Info, achievements, notes) at once.
+    void refreshAddedGames();
 
     return { appId, reused, artApplied, collection };
   } catch (error) {

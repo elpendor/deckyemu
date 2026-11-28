@@ -212,6 +212,12 @@ achievements instead, with Steam's sound, and turns RetroArch's popup off.
 The in-game page lists every achievement for a game, and which you have, from
 the web API key you signed in with.
 
+The game's own page in your library shows them too, the way a Steam game's
+does. **Your Stuff** has the Achievements section, and pressing it opens the
+full list with unlock dates and how many players have each one. A game shows
+them once it has been launched with achievements on, which is when RetroArch
+identifies it.
+
 ### Why some of my cores can't do achievements
 
 Achievements work by watching emulated memory. Most cores allow it; if one

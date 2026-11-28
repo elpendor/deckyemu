@@ -112,6 +112,46 @@ export function findExport<T = unknown>(
   return null;
 }
 
+/**
+ * The first export that `test` accepts, in any module whose factory contains
+ * every needle. Unlike findModule + findExport, a needle that also matches
+ * some other module can't hide the right one: which matches first depends on
+ * the chunks Steam has loaded so far.
+ */
+export function findModuleExport<T = unknown>(
+  name: string,
+  needles: string[],
+  test: (value: unknown, source: string) => boolean,
+): T | null {
+  const r = webpackRequire();
+  if (r) {
+    for (const [id, factory] of Object.entries(r.m)) {
+      const src = factorySource(id, factory);
+      if (!needles.every((needle) => src.includes(needle))) continue;
+      let exported: Record<string, unknown>;
+      try {
+        exported = r(id);
+      } catch {
+        continue;
+      }
+      for (const key of Object.keys(exported ?? {})) {
+        try {
+          // Exports are getters, and one that throws must not end the search.
+          const value = exported[key];
+          if (test(value, sourceOf(value))) {
+            results.set(name, true);
+            return value as T;
+          }
+        } catch {
+          // Keep looking.
+        }
+      }
+    }
+  }
+  results.set(name, false);
+  return null;
+}
+
 /** Note the outcome of a lookup made some other way. */
 export function noteLookup(name: string, found: boolean) {
   results.set(name, found);

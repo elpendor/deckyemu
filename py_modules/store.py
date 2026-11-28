@@ -16,6 +16,9 @@ LIBRARY_PATH = os.path.join(appenv.SETTINGS_DIR, "library.json")
 #: Steam library, and the only thing that can say which shelves are ours to
 #: tidy away once no game names them any more.
 COLLECTIONS_PATH = os.path.join(appenv.SETTINGS_DIR, "collections.json")
+#: Each game's RetroAchievements game id, kept once a launch log named it, so
+#: a later run with achievements off doesn't lose it.
+RA_GAMES_PATH = os.path.join(appenv.SETTINGS_DIR, "ra_games.json")
 #: Artwork slots a fill-in looked for and found nothing for, per app id, so
 #: they stop counting as missing.
 ART_TRIED_PATH = os.path.join(appenv.SETTINGS_DIR, "art_tried.json")
@@ -593,3 +596,18 @@ def remember_art_tried(app_id, slots):
             data = {}
         data[str(app_id)] = sorted(set(data.get(str(app_id), [])) | set(slots))
         _write_json(ART_TRIED_PATH, data)
+
+
+def get_ra_games():
+    data = _read_json(RA_GAMES_PATH, {})
+    return data if isinstance(data, dict) else {}
+
+
+def remember_ra_game(app_id, game_id):
+    with _game_info_lock:
+        data = _read_json(RA_GAMES_PATH, {})
+        if not isinstance(data, dict):
+            data = {}
+        if data.get(str(app_id)) != game_id:
+            data[str(app_id)] = game_id
+            _write_json(RA_GAMES_PATH, data)

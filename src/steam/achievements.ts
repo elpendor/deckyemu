@@ -1,0 +1,168 @@
+/**
+ * Our games' RetroAchievements in Steam's own Achievements section and page.
+ *
+ * Steam reads both through three React Query queries -- the schema, global
+ * percentages and the user's unlocks, keyed ["achievements", appid, kind] --
+ * fetched from Steam's servers, which answer a shortcut with empty lists.
+ * Every query's options pass through QueryClient.defaultQueryOptions (see
+ * queryOptions.ts), so that is where ours get a queryFn of their own. Steam
+ * then draws everything, counts, rarity and unlock dates included, exactly as
+ * for a Steam game.
+ *
+ * The page lists the section only where it expects achievements, so it is
+ * added for our games; Steam hides it again when the total is 0.
+ */
+
+import { invalidateQueries, rewriteQueries } from "./queryOptions";
+import { wrapMethod } from "./wrap";
+import { findModuleExport } from "../steamui/webpack";
+
+export interface RaAchievement {
+  id: number;
+  title: string;
+  description: string;
+  earned: boolean;
+  earned_at: number;
+  badge: string;
+  rarity: number;
+}
+
+type Fetch = (appId: number) => Promise<RaAchievement[] | null>;
+
+const KINDS = new Set(["schema", "globalpercentages", "user_achievements"]);
+const GROUP = 0;
+
+/** What Steam's servers answer for a game without achievements. */
+function empty(kind: string, appid: number, steamid: string) {
+  if (kind === "schema") return { appid, language: "english", groups: [], schema_hash: 0, schema_version: 0 };
+  if (kind === "globalpercentages") return { percentages: {} };
+  return { appid, steamid, achievements: {}, groups: {}, schema_hash: 0 };
+}
+
+/** Steam's shapes, from RetroAchievements'. RA's ids are the internal keys. */
+export function steamShape(kind: string, appid: number, steamid: string, list: RaAchievement[] | null) {
+  if (!list?.length) return empty(kind, appid, steamid);
+  if (kind === "schema") {
+    return {
+      appid,
+      language: "english",
+      schema_hash: 1,
+      schema_version: 1,
+      groups: [
+        {
+          id: GROUP,
+          name: "",
+          archived: false,
+          ispublic: true,
+          developeronly: false,
+          dlcappid: 0,
+          order: 0,
+          achievements: list.map((a) => ({
+            internal_key: a.id,
+            api_name: String(a.id),
+            name: a.title,
+            description: a.description,
+            hidden: false,
+            archived: false,
+            icon_achieved: a.badge,
+            icon_unachieved: a.badge.replace(/\.png$/, "_lock.png"),
+            groupid: GROUP,
+          })),
+        },
+      ],
+    };
+  }
+  if (kind === "globalpercentages") {
+    return { percentages: Object.fromEntries(list.map((a) => [String(a.id), a.rarity])) };
+  }
+  const earned = list.filter((a) => a.earned);
+  return {
+    appid,
+    steamid,
+    schema_hash: 1,
+    // Steam reads `internal_key` from inside each entry, not from its key.
+    achievements: Object.fromEntries(
+      earned.map((a) => [String(a.id), { internal_key: a.id, unlocked: true, unlock_time: a.earned_at }]),
+    ),
+    groups: {
+      [String(GROUP)]: {
+        groupid: GROUP,
+        is_achievable: true,
+        completed_achievements: earned.length,
+        is_completed: earned.length === list.length,
+      },
+    },
+  };
+}
+
+/**
+ * Patch Steam until the returned function is called. Only DeckyEmu games, as
+ * `isOurs` says, are answered or given the section; the rest stay Steam's.
+ */
+export function patchAchievements(
+  isOurs: (appId: number) => boolean,
+  fetch: Fetch,
+): { stop(): void; refresh(appIds: number[]): void } {
+  const ours = (appid: unknown): appid is number => typeof appid === "number" && isOurs(appid);
+
+  // One request per game for all three queries, kept briefly.
+  const asked = new Map<number, { at: number; answer: Promise<RaAchievement[] | null> }>();
+  const lookUp = (appid: number) => {
+    const kept = asked.get(appid);
+    if (kept && Date.now() - kept.at < 30_000) return kept.answer;
+    const answer = fetch(appid).catch((error) => {
+      console.error("[deckyemu] could not fetch achievements", error);
+      return null;
+    });
+    asked.set(appid, { at: Date.now(), answer });
+    return answer;
+  };
+
+  const stopQueries = rewriteQueries({
+    after(result) {
+      const key = result?.queryKey;
+      if (Array.isArray(key) && key[0] === "achievements" && KINDS.has(key[2]) && ours(key[1])) {
+        const [, appid, kind, steamid = ""] = key;
+        result.queryFn = async () => steamShape(kind, appid, steamid, await lookUp(appid));
+        // Ours change when the game is played, not once a day.
+        result.staleTime = 60_000;
+      }
+    },
+  });
+
+  const page = findModuleExport<{ prototype: any }>(
+    "Game page",
+    ["GetSections", '"nonsteam"', '"achievements"'],
+    (value) => typeof value === "function" && typeof (value as any).prototype?.GetSections === "function",
+  );
+  // The page on screen, so a game that became ours (or stopped being) can
+  // have its sections counted again.
+  let shown: { props?: any; forceUpdate?: () => void } | null = null;
+  const stopSections = wrapMethod(page?.prototype, "GetSections", (original) =>
+    function (this: any, overview: any, details: any) {
+      shown = this;
+      const sections: Set<string> = original.call(this, overview, details);
+      if (sections.has("achievements") || !ours(overview?.appid)) return sections;
+      const next = new Set([...sections, "achievements"]);
+      // The same set, the same object: Steam's own memo compares by identity.
+      const kept: Set<string> | undefined = this.__deckyemuSections;
+      if (kept && kept.size === next.size && [...next].every((s) => kept.has(s))) return kept;
+      this.__deckyemuSections = next;
+      return next;
+    },
+  );
+  if (!stopSections) console.error("[deckyemu] the game page has moved; no achievements section");
+
+  return {
+    stop() {
+      stopQueries();
+      stopSections?.();
+      shown = null;
+    },
+    refresh(appIds) {
+      for (const appid of appIds) asked.delete(appid);
+      invalidateQueries((key) => key[0] === "achievements" && appIds.includes(key[1] as number));
+      if (appIds.includes(shown?.props?.overview?.appid)) shown?.forceUpdate?.();
+    },
+  };
+}

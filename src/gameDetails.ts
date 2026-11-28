@@ -1,27 +1,50 @@
-import { gameInfo, gameInfos } from "./backend";
+import { isAddedGame, onAddedGamesChange } from "./addedGames";
+import { gameInfo, gameInfos, libraryAchievements } from "./backend";
+import { patchAchievements } from "./steam/achievements";
+import { patchNotes } from "./steam/notes";
 import { patchGameInfo, type GameDetails, type GameInfoPatch } from "./steam/gameInfo";
 
 /**
- * IGDB's details on our games' Game Info tab. Started with the plugin; the
- * panel calls `retryGameDetails` after an IGDB sign-in, so a page already
- * looked at asks again.
+ * Our games' Steam pages: IGDB details on Game Info; RetroAchievements, and
+ * saved notes that open, on Your Stuff. Started with the plugin; the panel
+ * calls `retryGameDetails` after an IGDB sign-in, so a page already looked at
+ * asks again.
  */
 
 let patch: GameInfoPatch | null = null;
 
+/** Only DeckyEmu games are ever touched; every other app stays Steam's. */
+const isOurs = isAddedGame;
+
 export function startGameDetails(): () => void {
-  let stopped = false;
+  // All three at once, from the app ids the last run left (see addedGames),
+  // so nothing waits for the backend before treating our games as ours.
+  patch = patchGameInfo(isOurs, async (appId) => (await gameInfo(appId)).info, {});
+  // Saved notes on a non-Steam game open again, rather than a blank one.
+  const notes = patchNotes(isOurs);
+  // RetroAchievements in Steam's own Achievements section and page.
+  const achievements = patchAchievements(isOurs, async (appId) => {
+    const answer = await libraryAchievements(appId);
+    return answer.ok ? (answer.achievements ?? []) : null;
+  });
+
+  // The details already looked up, taken in once the backend has them.
   void gameInfos()
-    .catch((error) => {
-      console.error("[deckyemu] could not read kept game details", error);
-      return {};
-    })
-    .then((known) => {
-      if (stopped) return;
-      patch = patchGameInfo(async (appId) => (await gameInfo(appId)).info, known);
-    });
+    .then((known) => patch?.seed(known))
+    .catch((error) => console.error("[deckyemu] could not read kept game details", error));
+
+  // A game that became ours, or stopped being, while its page was open: its
+  // tabs are redrawn rather than left as they were.
+  const stopListening = onAddedGamesChange((changed) => {
+    patch?.refresh(changed);
+    achievements.refresh(changed);
+    notes.refresh(changed);
+  });
+
   return () => {
-    stopped = true;
+    stopListening();
+    achievements.stop();
+    notes.stop();
     patch?.stop();
     patch = null;
   };

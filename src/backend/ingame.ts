@@ -101,3 +101,21 @@ export interface InGameUnlocks {
 }
 
 export const inGameUnlocks = callable<[appid: number, cursor: string], InGameUnlocks>("ingame_unlocks");
+
+/** One of a game's RetroAchievements, for its Your Stuff tab. */
+export interface LibraryAchievement {
+  id: number;
+  title: string;
+  description: string;
+  earned: boolean;
+  /** Unix seconds; 0 when locked. */
+  earned_at: number;
+  /** The unlocked badge; the locked one adds `_lock` to its name. */
+  badge: string;
+  /** Percent of the game's players who have it. */
+  rarity: number;
+}
+export const libraryAchievements = callable<
+  [appid: number],
+  { ok: boolean; achievements?: LibraryAchievement[] }
+>("library_achievements");
