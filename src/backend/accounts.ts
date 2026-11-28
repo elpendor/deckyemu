@@ -105,3 +105,8 @@ export const pickGameInfo = callable<
   [appId: number, igdbId: number],
   { ok: boolean; error: string; info: KeptGameInfo | null }
 >("pick_game_info");
+/** Re-match a game's details by another name, as after choosing its artwork. */
+export const rematchGameInfo = callable<
+  [appId: number, name: string],
+  { ok: boolean; kept: boolean; info: KeptGameInfo | null; error: string }
+>("rematch_game_info");

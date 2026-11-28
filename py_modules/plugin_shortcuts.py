@@ -268,6 +268,8 @@ class Shortcuts(plugin_base.PluginContext):
         if collection is not None:
             entry["collection"] = collection
         await self._run(store.remember_game, app_id, entry)
+        # Its Game Info details, in the background, so the add isn't slowed.
+        self._queue_game_details(app_id)
         await self._share_firmware([core_id])
 
         # By content extension, so a zipped ROM counts as a loose one. Callers

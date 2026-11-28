@@ -29,7 +29,8 @@ def _fresh(kept, title):
     """Whether a kept lookup still answers for `title`. A pick always does."""
     if kept and kept.get("pinned"):
         return True
-    return bool(kept) and kept.get("title") == title and kept.get("version") == igdb.MATCH_VERSION and (
+    # `for_title`: matched by another name, chosen while the game had this one.
+    return bool(kept) and title in (kept.get("title"), kept.get("for_title")) and kept.get("version") == igdb.MATCH_VERSION and (
         not kept.get("missing") or time.time() - kept.get("fetched", 0) < _RETRY_MISSING_S)
 
 
@@ -248,3 +249,45 @@ class GameInfo(plugin_base.PluginContext):
         await self._run(store.remember_game_info, app_id, info)
         appenv.logger.info("IGDB: %r pinned to %s", info["title"], igdb_id or "nothing")
         return {"ok": True, "error": "", "info": None if info.get("missing") else info}
+
+    async def rematch_game_info(self, app_id: int, name: str):
+        """Look the details up again by `name`, as after choosing the game's
+        artwork; details picked by hand are kept. "kept" says that happened.
+        """
+        entry = (await self._run(store.get_library)).get(str(app_id))
+        name = (name or "").strip()
+        if not entry or not name:
+            return {"ok": False, "kept": False, "info": None, "error": "Nothing to look up."}
+        known = (await self._run(store.get_game_infos)).get(str(app_id)) or {}
+        if known.get("pinned"):
+            return {"ok": True, "kept": True, "info": None if known.get("missing") else known, "error": ""}
+        found, why = await self._igdb_find(igdb.search_body(name))
+        if found is None:
+            return {"ok": False, "kept": False, "info": None, "error": why}
+        match = igdb.best_match(found, name, entry.get("system") or "")
+        info = {"title": name, "for_title": entry.get("title") or "",
+                "fetched": int(time.time()), "version": igdb.MATCH_VERSION}
+        info.update(igdb.details(match) if match else {"missing": True})
+        await self._run(store.remember_game_info, app_id, info)
+        appenv.logger.info("IGDB: rematched %r by %r: %s", info["for_title"], name,
+                           info.get("igdb_id") or "nothing")
+        return {"ok": True, "kept": False, "info": None if info.get("missing") else info, "error": ""}
+
+    def _queue_game_details(self, app_id: int) -> None:
+        """Fetch a newly added game's details without holding up the add.
+
+        One lookup at a time, so a batch add asks IGDB for one game after
+        another rather than all at once. Nothing happens while signed out.
+        """
+        lock = getattr(self, "_details_lock", None)
+        if lock is None:
+            lock = self._details_lock = asyncio.Lock()
+
+        async def fetch():
+            async with lock:
+                try:
+                    await self.game_info(app_id)
+                except Exception as problem:  # background work: log, never raise
+                    appenv.logger.warning("IGDB lookup for new game %s failed: %s", app_id, problem)
+
+        self.loop.create_task(fetch())

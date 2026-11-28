@@ -86,6 +86,10 @@ check("a kept lookup counts only for its own title and rule",
           {"title": "Blob Quest 2", "version": igdb.MATCH_VERSION},
           {"title": "Blob Quest", "version": igdb.MATCH_VERSION, "missing": True, "fetched": 0})],
       [True, False, False, False])
+check("a match made by the artwork's name holds before and after the rename is saved",
+      [plugin_gameinfo._fresh({"title": "Blob Quest", "for_title": "blob_quest_v2",
+                               "version": igdb.MATCH_VERSION}, t) for t in ("blob_quest_v2", "Blob Quest")],
+      [True, True])
 check("a pick answers whatever the game is called now",
       plugin_gameinfo._fresh({"title": "Old Name", "version": 0, "pinned": True, "missing": True}, "New"), True)
 check("the picker describes what sets namesakes apart",
@@ -102,5 +106,34 @@ check("a picker row leads with the game's own system",
       igdb.describe(game(8, "Blob Quest", "Satellaview", "Super Nintendo Entertainment System"),
                     "Nintendo - Super Nintendo Entertainment System")["platforms"],
       ["Super Nintendo Entertainment System", "Satellaview"])
+
+section("a batch of adds is looked up one game at a time")
+import asyncio  # noqa: E402
+
+
+class _Fake(plugin_gameinfo.GameInfo):
+    running = peak = 0
+    seen = []
+
+    async def game_info(self, app_id):
+        _Fake.running += 1
+        _Fake.peak = max(_Fake.peak, _Fake.running)
+        await asyncio.sleep(0.01)
+        _Fake.seen.append(app_id)
+        _Fake.running -= 1
+        if app_id == 2:
+            raise RuntimeError("IGDB fell over")
+
+
+async def _batch():
+    fake = _Fake()
+    fake.loop = asyncio.get_running_loop()
+    for app_id in (1, 2, 3):
+        fake._queue_game_details(app_id)
+    await asyncio.sleep(0.2)
+
+asyncio.run(_batch())
+check("all three, in order, never two at once, past a failure",
+      (_Fake.seen, _Fake.peak), ([1, 2, 3], 1))
 
 summary()

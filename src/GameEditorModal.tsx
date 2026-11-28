@@ -35,8 +35,10 @@ import {
   type GameOptions,
   type Workaround,
   gameDetailsSource,
+  rematchGameInfo,
   type KeptGameInfo,
 } from "./backend";
+import { setGameDetails } from "./gameDetails";
 import { IgdbPickerModal } from "./IgdbPickerModal";
 import {
   addAppsToCollection,
@@ -712,6 +714,39 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     }
   }, [game.app_id]);
 
+  // Which IGDB game the Game Info tab's details come from.
+  const [details, setDetails] = useState<{ signed_in: boolean; pinned: boolean; info: KeptGameInfo | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    let live = true;
+    gameDetailsSource(game.app_id)
+      .then((source) => live && setDetails(source))
+      .catch((sourceError) => logError("could not read where the details come from", sourceError));
+    return () => {
+      live = false;
+    };
+  }, [game.app_id]);
+
+  /** Re-match IGDB by `name`; a sentence for the toast, or "" for none. */
+  const rematchDetails = useCallback(
+    async (name: string): Promise<string> => {
+      if (!name || !details?.signed_in) return "";
+      try {
+        const result = await rematchGameInfo(game.app_id, name);
+        if (!result.ok) return result.error === "unreachable" ? "IGDB couldn't be reached for details" : "";
+        if (result.kept) return "Details kept, as you chose them";
+        setDetails({ signed_in: true, pinned: false, info: result.info });
+        setGameDetails(game.app_id, result.info);
+        return result.info ? `Details now from ${result.info.name}` : "No details found for that game";
+      } catch (rematchError) {
+        logError("could not re-match the details", rematchError);
+        return "";
+      }
+    },
+    [details, game.app_id],
+  );
+
   const pickArtwork = useCallback(() => {
     openModal(
       <ArtPickerModal
@@ -749,10 +784,14 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
                 );
               }
 
+              // The details follow the game the artwork is from, unless they
+              // were picked by hand. Said in the same toast.
+              const detailsLine = await rematchDetails(result.art_game_name || result.suggested_title);
+
               if (applied > 0) {
                 toaster.toast({
                   title: "Artwork updated",
-                  body: result.art_game_name || `${applied} image(s)`,
+                  body: [result.art_game_name || `${applied} image(s)`, detailsLine].filter(Boolean).join(". "),
                 });
               } else {
                 showFailure(
@@ -774,8 +813,9 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     // `title` is in here because the rule above reads it. Without it the
     // callback keeps the name the field had when the editor opened, so typing
     // a name and *then* picking a game threw the typed name away -- the one
-    // case the rule exists to protect.
-  }, [romPath, game.app_id, coreId, game.title, title, byFilename, applyIcon]);
+    // case the rule exists to protect. `rematchDetails` likewise: the details
+    // load after the editor opens, and the first one always skips IGDB.
+  }, [romPath, game.app_id, coreId, game.title, title, byFilename, applyIcon, rematchDetails]);
 
   /**
    * Re-run the normal name and artwork lookup for the current core.
@@ -998,19 +1038,6 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     </>
   );
 
-  // Which IGDB game the Game Info tab's details come from.
-  const [details, setDetails] = useState<{ signed_in: boolean; pinned: boolean; info: KeptGameInfo | null } | null>(
-    null,
-  );
-  useEffect(() => {
-    let live = true;
-    gameDetailsSource(game.app_id)
-      .then((source) => live && setDetails(source))
-      .catch((sourceError) => logError("could not read where the details come from", sourceError));
-    return () => {
-      live = false;
-    };
-  }, [game.app_id]);
   const pickDetails = useCallback(
     () =>
       openModal(

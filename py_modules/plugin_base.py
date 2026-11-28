@@ -90,6 +90,12 @@ class PluginContext:
         """Answer launchers waiting for their saves. Started as a task by _main."""
         raise NotImplementedError
 
+    def _queue_game_details(self, app_id: int) -> None:
+        """Fetch a newly added game's IGDB details in the background, one
+        game at a time. Called by `plugin_shortcuts`, done in `plugin_gameinfo`.
+        """
+        raise NotImplementedError
+
     def _note_cloud_state(self) -> None:
         """Tell the launcher whether waiting for cloud saves is worth it.
 

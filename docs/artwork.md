@@ -70,8 +70,9 @@ PC. **Sign in to IGDB** shows a QR code. The page it opens walks you through
 making the application and takes its client ID and secret. Twitch asks for
 two-factor sign-in to be turned on first.
 
-A game is looked up the first time you open its Game Info tab, and kept after
-that.
+A game is looked up as soon as it's added, in the background, and kept after
+that. Games added before you signed in are looked up when you open their page,
+or all at once with **Fill in what's missing**.
 
 If a game shows the wrong details, often from a remake or a fan mod with the
 same name, open its editor (**DeckyEmu → Edit** on the game's page) and press
@@ -79,6 +80,10 @@ same name, open its editor (**DeckyEmu → Edit** on the game's page) and press
 systems and kind, so the original is easy to find. The game you pick is kept,
 and later lookups never replace it. **Show no details for this game** leaves
 the tab empty.
+
+Choosing a game's artwork with **Choose the right game** looks its details up
+again by that game's name, so fixing a wrong match there fixes both. Details
+you picked by hand stay as they are.
 
 **Remove IGDB sign-in** clears the details that were looked up automatically.
 Games whose details you chose in their editor keep them.
