@@ -136,13 +136,17 @@ export interface ConfirmModalProps extends ModalRootProps {
   bOKDisabled?: boolean;
   bCancelDisabled?: boolean;
   bMiddleDisabled?: boolean;
-  /** Focus Cancel first, for an OK that cannot be undone, like a restart. */
+  /**
+   * Focus Cancel first, for an OK that cannot be undone. Defaults to on for a
+   * destructive one: a stray A must not delete anything.
+   */
   bFocusCancel?: boolean;
 }
 
 /**
  * Title, text and buttons, laid out with the same global classes as Steam's.
- * OK first and focused, as Steam has it; an alert has OK alone.
+ * OK first and focused, as Steam has it, unless destructive; an alert has OK
+ * alone.
  */
 export function ConfirmModal(props: ConfirmModalProps) {
   const {
@@ -195,7 +199,7 @@ export function ConfirmModal(props: ConfirmModalProps) {
           </DialogButtonSecondary>
         )}
         <DialogButtonSecondary onClick={cancel} disabled={bCancelDisabled}
-          autoFocus={bFocusCancel}>
+          autoFocus={bFocusCancel ?? Boolean(rest.bDestructiveWarning)}>
           {strCancelButtonText ?? "Cancel"}
         </DialogButtonSecondary>
       </Focusable>
