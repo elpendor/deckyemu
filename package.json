@@ -12,6 +12,7 @@
     "test": "python scripts/test_backend.py",
     "test:offline": "python scripts/test_backend.py --offline",
     "test:ui": "vitest run",
+    "check:steam": "bash scripts/check-steam-patches.sh",
     "typecheck:py": "python -m mypy py_modules main.py",
     "watch": "rollup -c -w"
   },

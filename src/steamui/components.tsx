@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { findExport, findModule, noteLookup } from "./webpack";
+import { findExport, findModule, noteLookup, sourceOf } from "./webpack";
 
 type Any = Record<string, any>;
 
@@ -229,6 +229,24 @@ export const quickAccessMenuClasses = new Proxy({} as Record<string, string>, {
   },
 });
 
-const qamClasses = lazy(() =>
-  findModule("quick access classes", ['QuickAccessMenuEmbeddedContainer:"', 'TabGroupPanel:"', 'Title:"']),
-);
+const qamClasses = lazy(() => {
+  const map = findModule("quick access classes", ['QuickAccessMenuEmbeddedContainer:"', 'TabGroupPanel:"', 'Title:"']);
+  if (map) return map;
+  const vite = viteTitleClass();
+  if (vite) noteLookup("quick access classes", true);
+  return vite;
+});
+
+/**
+ * Vite inlines class names, so there is no map to find. The Title class is
+ * read off the component Steam's own tabs render their titles with.
+ */
+function viteTitleClass(): Record<string, string> | null {
+  const scope = findModule("quick access title", ["#QuickAccess_Tab_Help_Title", "locId"]);
+  for (const value of Object.values(scope ?? {})) {
+    const name = /\{className:([\w$]+),children:[\w$]+\([\w$]+\.locId\)\}/.exec(sourceOf(value))?.[1];
+    const title = name && scope?.[name];
+    if (typeof title === "string") return { Title: title };
+  }
+  return null;
+}

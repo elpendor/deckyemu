@@ -74,7 +74,9 @@ Then go back to Game Mode. Nothing else is needed first: RetroArch and its cores
 install from DeckyEmu, and an existing RetroArch is found on its own.
 
 Already use Decky Loader? DeckyEmu also comes as a plugin for it, and you can
-switch between the two from either one's tab.
+switch between the two from either one's tab. The standalone version is the one
+to use: the plugin gets minimal support, can't add DeckyEmu's page to the in-game
+menu, and doesn't work on Steam's beta channel.
 
 [Installing](docs/installing.md) has the rest — what the script does before you
 run it, the plugin version, the install for a Deck that can't reach GitHub, and

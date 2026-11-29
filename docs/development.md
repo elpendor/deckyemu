@@ -14,16 +14,30 @@ which starts the installed version's `service.py` on SteamOS's own Python. The
 service runs the backend (`main.py` and `py_modules/`), and keeps the panel
 inside Steam's UI over Steam's remote-debugging port:
 
-- `dist/preload.js` is registered to run before Steam's own UI code. It rewrites
-  three of Steam's webpack module factories as they load -- the Quick Access tab
-  list, the Game Mode route list and the game context menu -- each anchored on
-  string literals and localization keys, never on minified names. Any doubt
-  leaves Steam's code as it was.
+- `dist/preload.js` is registered to run before Steam's own UI code. It makes
+  six edits to Steam's code (`src/preload/patches.ts`): the Quick Access tab
+  list, the tab's Up handler, the Game Mode route list, the game context menu,
+  and the in-game menu and its page. Each is anchored on string literals and
+  localization keys, never on minified names, and any doubt leaves Steam's code
+  as it was. How it edits depends on Steam's build. On webpack (the stable
+  client) it rewrites module factories as their chunks are pushed. On Vite (the
+  beta since Nov 2026, `src/preload/vite.ts`) it reads the chunks holding the
+  anchors before Steam loads anything, patches them, and swaps the copies in
+  with an import map. An ES module can't be changed once loaded, so a service
+  that starts after Steam reloads Steam's UI once.
+- After a Steam update, on either channel, `npm run check:steam` runs every
+  edit against the Deck's current Steam files without reloading Steam, and
+  says which edits still find their place and why any doesn't. When one
+  breaks, add the new shape to `src/preload/patches.test.ts` (or
+  `overlay.test.ts`) beside the old one, then fix the edit until both pass.
 - `dist/deckyemu.js` is the panel. It is evaluated once our Quick Access tab has
   rendered. Its fields, sections, dialogs, tabs, dropdowns and settings sidebar
   are our own (`src/ui/`); only the controls that have never broken across
   Steam updates -- `Focusable`, buttons, text fields, toggles and the modal
   manager -- are Steam's, found in its build by anchors (`src/steamui/`).
+  On Vite, whose chunks export little, the service hands the page each loaded
+  chunk's module scope, read over the debugging port, and the same lookups
+  search those instead (`__deckyemu.vite`).
   Our controls request Steam's navigation sounds where its own would
   (`playNavSound`): Steam keeps the more specific of two sounds requested
   together, so a switch's sound wins over the plain OK its button plays.
@@ -495,8 +509,10 @@ src/                        Frontend (React + TypeScript, bundled by rollup).
                             fills the preload's tab, page and menu placeholders
   index.tsx                 Quick Access panel root; start() returns what
                             main.tsx registers
-  preload/                  The script Steam runs before its own UI code, and
-                            bridge.ts, the contract it shares with the bundle
+  preload/                  The script Steam runs before its own UI code:
+                            patches.ts (the edits), vite.ts (applying them to
+                            Vite's build) and bridge.ts, the contract it
+                            shares with the bundle
   ui/                       Our own fields, sections, dialogs, tabs, dropdowns
                             and settings sidebar, styled with Steam's measured
                             values; both builds use them
@@ -608,6 +624,6 @@ recording:
   `src/steamui/components.tsx` defaults to `below`.
 - A Quick Access tab's title is rendered beside its focusable panel, not inside
   it, and the panel's Up handler always consumes the move. The `title focus`
-  patch in `src/preload/index.ts` lets Up through for our tab, so the cog is
+  patch in `src/preload/patches.ts` lets Up through for our tab, so the cog is
   reachable by pad; the title only accepts focus from inside the tab, so
   entering the tab still lands on the panel.

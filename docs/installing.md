@@ -117,11 +117,38 @@ Uninstalling DeckyEmu doesn't touch any of it.
 
 DeckyEmu also comes as a plugin for
 [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader), built from
-the same code and released alongside the standalone version. The two do the
-same things with the same games and settings, and both keep themselves up to
-date. What differs is how they get into Steam. The standalone version needs
-nothing else, and keeps working when a Steam update breaks Decky. The plugin
-suits you if you already use Decky and want DeckyEmu in its menu with the rest.
+the same code and released alongside the standalone version. Both share your
+games and settings and keep themselves up to date. What differs is how they get
+into Steam, and that decides what each can do:
+
+| | Standalone | Plugin |
+| --- | --- | --- |
+| The DeckyEmu tab: adding games, emulators, firmware, saves, settings | Yes | Yes |
+| DeckyEmu in a game's context menu | Yes | Yes |
+| Game Info details, Your Stuff achievements and notes, Achievements in the STEAM button's menu | Yes | Yes, on Steam's stable channel |
+| The DeckyEmu page in the STEAM button's menu during a game | Yes | No: Decky loads too late to add to that menu |
+| Steam's beta channel | Yes | No |
+| Keeps working when a Steam update breaks Decky | Yes | No |
+
+**The standalone version is the one DeckyEmu is built around.** It needs nothing
+else installed, it's followed on both of Steam's channels, stable and beta, and
+when a Steam update breaks something it's fixed there first. New features that
+reach into Steam's own screens are made for it.
+
+> **Note:** on Steam's beta channel, the screen goes black for about six
+> seconds each time Steam starts, and when the standalone version is first
+> installed or switched on while Steam is running. That's DeckyEmu reloading
+> Steam's screens once: the beta only lets it in before they load, and Steam
+> loads them before DeckyEmu can reach them. Updates to DeckyEmu don't do it,
+> and neither does anything during normal use. On the stable channel it never
+> happens.
+
+**The plugin version gets minimal support.** It keeps being built and released
+from the same code, so it gets every fix to the shared parts. But it gets no
+features of its own, DeckyEmu doesn't follow Decky's own pre-releases, and on
+Steam's beta channel it isn't supported at all. If a Steam or Decky update
+breaks the plugin's tab, the fix is to switch to the standalone version, which is
+one button (see below). Your games and settings come with you.
 
 To install the plugin, open the **Decky** menu in Quick Access, go to its
 settings, find **Install from URL** and give it `https://get.deckyemu.xyz`. That

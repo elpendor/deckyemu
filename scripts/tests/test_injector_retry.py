@@ -151,6 +151,44 @@ check("the bundle waits for the new document's tab, and goes in once",
       _page.loaded_into, [(2, True)])
 _page.closed.set()
 
+section("Steam's Vite build, reached after its modules loaded")
+
+
+class _LatePage:
+    """A Vite page whose modules loaded without our import map."""
+
+    def __init__(self):
+        self.closed = threading.Event()
+        self.reloads = 0
+
+    def evaluate(self, expression, timeout=5):
+        if expression.startswith("JSON.stringify"):
+            return '{"rendered": false}'
+        if expression.startswith("document.querySelector('script[type=module]')"):
+            return "unmapped"
+        return True
+
+    def send(self, method, **params):
+        if params.get("expression") == "location.reload()":
+            self.reloads += 1
+
+
+_vite = injector.Injector(".", lambda *_: None)
+_late = _LatePage()
+_vite.state["page"] = "first start"
+_vite._load_bundle(_late)
+# Held back from reloading again, it waits for the tab: until the page goes.
+_waiting = threading.Thread(target=_vite._load_bundle, args=(_late,))
+_waiting.start()
+time.sleep(1.2)
+_late.closed.set()
+_waiting.join(5)
+check("it reloads Steam's UI once, not again for the same page", _late.reloads, 1)
+_late.closed.clear()
+_vite.state["page"] = "after a Steam restart"
+_vite._load_bundle(_late)
+check("and once more for the page of the next Steam start", _late.reloads, 2)
+
 
 if __name__ == "__main__":
     summary()

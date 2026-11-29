@@ -66,6 +66,8 @@ class Injector:
         # Counts asks to load the bundle; one that comes mid-load loads again.
         self._bundle_lock = threading.Lock()
         self._bundle_asked = 0
+        # The Steam UI page (target id) last reloaded for the preload.
+        self._vite_reloaded = None
         self.state = {
             "steam": "not running",
             "page": None,
@@ -246,6 +248,64 @@ class Injector:
 
         threading.Thread(target=load, name="bundle", daemon=True).start()
 
+    def _expose_vite_scopes(self, page):
+        """Hand the page every loaded Vite chunk's module scope and source.
+
+        A chunk's exports are the few names other chunks import; what our
+        lookups need (a store class, a page component) is private to it. V8
+        keeps a function's module scope in its `[[Scopes]]`, which only the
+        debugging protocol can read: one function exported by a chunk leads to
+        that chunk's every top-level name. The page keeps them, with each
+        chunk's source for the needles, at `__deckyemu.vite`.
+        """
+        group = "deckyemu-vite"
+        files = page.evaluate(
+            "(()=>{const o=location.origin+'/';const v=(window.__deckyemu.vite??={scopes:{},sources:{},modules:{}});"
+            "return JSON.stringify([...new Set(performance.getEntriesByType('resource').map(e=>e.name)"
+            ".filter(n=>n.startsWith(o)&&/\\/(chunk~[^/]+|library)\\.js\\?/.test(n)))]"
+            ".map(n=>n.slice(o.length)).filter(f=>!(f in v.scopes)))})()")
+        found = 0
+        for name in json.loads(files or "[]"):
+            try:
+                keys = page.evaluate(
+                    "(async()=>{const f=%s,v=window.__deckyemu.vite,m=await import(location.origin+'/'+f);"
+                    "v.modules[f]=m;v.sources[f]=await (await fetch(location.origin+'/'+f)).text();"
+                    "return JSON.stringify(Object.keys(m).filter(k=>typeof m[k]==='function'"
+                    "&&Function.prototype.toString.call(m[k]).length>15).slice(0,6))})()" % _js(name),
+                    timeout=30, await_promise=True)
+                for key in json.loads(keys or "[]"):
+                    if self._scope_of(page, group, name, key):
+                        found += 1
+                        break
+            except (RuntimeError, TimeoutError, ValueError, KeyError, StopIteration) as error:
+                appenv.logger.info("No scope for %s: %s", name, error)
+        try:
+            page.call("Runtime.releaseObjectGroup", objectGroup=group)
+        except (RuntimeError, TimeoutError, cdp.Closed):
+            pass
+        appenv.logger.info("Vite: %d chunk scopes exposed", found)
+
+    @staticmethod
+    def _scope_of(page, group, name, key):
+        """Keep `name`'s module scope, reached through its export `key`, if
+        that export is the chunk's own rather than one it re-exports."""
+        fn = page.call("Runtime.evaluate", objectGroup=group, expression=(
+            "window.__deckyemu.vite.modules[%s][%s]" % (_js(name), _js(key))))["result"]["result"]["objectId"]
+        internal = page.call("Runtime.getProperties", objectId=fn, objectGroup=group)["result"]
+        scopes = next(p for p in internal.get("internalProperties", []) if p["name"] == "[[Scopes]]")
+        listed = page.call("Runtime.getProperties", objectId=scopes["value"]["objectId"],
+                           objectGroup=group)["result"]["result"]
+        module = next((s for s in listed if s["value"].get("description") == "Module"), None)
+        if not module:
+            return False
+        kept = page.call("Runtime.callFunctionOn", objectId=fn, returnByValue=True, functionDeclaration=(
+            "function(w,f){const s=w&&w.object;if(!s)return false;const v=window.__deckyemu.vite;"
+            "const own=Object.values(v.modules[f]).filter(x=>x&&(typeof x==='function'||typeof x==='object'));"
+            "const vals=new Set(Object.values(s));"
+            "if(own.filter(x=>vals.has(x)).length*2<own.length)return false;v.scopes[f]=s;return true}"),
+            arguments=[{"objectId": module["value"]["objectId"]}, {"value": name}])
+        return bool(kept["result"]["result"].get("value"))
+
     def _load_bundle(self, page, stale=lambda: False):
         deadline = time.time() + RENDER_WAIT_SECONDS
         late = False
@@ -253,12 +313,29 @@ class Injector:
             try:
                 raw = page.evaluate("JSON.stringify((window.__deckyemu||{}).status||null)")
                 status = json.loads(raw) if raw else None
+                # Vite's build loads ES modules; "mapped" once our import map
+                # is in ahead of them.
+                build = page.evaluate(
+                    "document.querySelector('script[type=module]')?"
+                    "(document.querySelector('script[type=importmap]')?'mapped':'unmapped'):''")
             except (RuntimeError, TimeoutError, cdp.Closed, ValueError):
-                status = None
+                status, build = None, ""
+            self.state["vite"] = build in ("mapped", "unmapped")
             if status:
                 self.state["patches"] = status.get("patches", {})
                 if status.get("rendered"):
                     break
+            target = self.state.get("page")
+            if build == "unmapped" and self._vite_reloaded != target:
+                # Steam's modules loaded without our preload ahead of them
+                # (we attached late, or an older preload ran), and an ES
+                # module can't be patched once loaded: load them again.
+                # Once per page: a reload keeps the page, so a preload that
+                # patches nothing can't loop; a Steam restart is a new page.
+                self._vite_reloaded = target
+                appenv.logger.info("Reloading Steam's UI so the preload runs first")
+                page.send("Runtime.evaluate", expression="location.reload()")
+                return
             if not late and time.time() >= deadline:
                 late = True
                 self.state["bundle"] = "waiting for Steam to show our tab"
@@ -278,6 +355,8 @@ class Injector:
             # The document that rendered is gone; the caller starts over.
             self.state["rendered"] = False
             return
+        if self.state.get("vite"):
+            self._expose_vite_scopes(page)
         try:
             bundle = self._read("deckyemu.js")
             page.evaluate("window.__deckyemu.service=%s;true" % _js({"version": appenv.VERSION}))

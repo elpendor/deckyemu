@@ -47,6 +47,12 @@ const messageClass = once(() =>
  */
 const achievementType = once((): number | null => {
   const table = findSource("notification types", ['strTest:"Achievement"']);
+  // Vite's build (beta) writes the number itself: `5:{proto:...}`.
+  const literal = table?.match(/[,{](\d+):\{[^{}]*strTest:[`"]Achievement[`"]/)?.[1];
+  if (literal) {
+    noteLookup("achievement notification type", true);
+    return Number(literal);
+  }
   const key = table?.match(/\[\w+\.\w+\.(\w+)\]:\{[^{}]*strTest:"Achievement"/)?.[1];
   const messages = findModule("achievement notification message", [`"${CLASS}"`]);
   for (const value of Object.values(messages ?? {})) {

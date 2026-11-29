@@ -1,13 +1,16 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { PATCHES } from "./patches";
 
 /*
  * The two patches that put DeckyEmu into Steam's in-game menu, run against a
  * module written here in the shape of Steam's: the menu builder that returns
  * `[...].filter(Boolean)`, the Notes page every overlay page copies, and
- * the list of pages beside the menu. The names are minified-looking on purpose:
- * the patches must capture them, never assume them.
+ * the list of pages beside the menu. Once as webpack built Steam (stable) and
+ * once as Vite does (beta). The names are minified-looking on purpose: the
+ * patches must capture them, never assume them.
  */
-const STEAM = `(n)=>{
+const WEBPACK = `(n)=>{
 let currentPath="";
 const calls=[];
 const le={BV:{GamepadUI:{AppOverlay:{Root:a=>"/overlay/"+a,Notes:a=>"/overlay/"+a+"/notes"}}}};
@@ -28,7 +31,28 @@ function Ue(De){const{app:He}=De;return (0,e.jsxs)(Et,{onCancel:0,children:[(0,e
 n.it=it;n.Ue=Ue;n.calls=calls;n.go=p=>{currentPath=p};
 }`;
 
-type Patch = { name: string; anchors: string[]; apply(src: string): string | { refused: string } };
+const VITE = `(n)=>{
+let currentPath=\`\`;
+const calls=[];
+const Z={GamepadUI:{AppOverlay:{Root:a=>\`/overlay/\`+a,Notes:a=>\`/overlay/\`+a+\`/notes\`}}};
+const k$=(e,path)=>()=>calls.push(path);
+const Zii=()=>({});
+const Uue=()=>({pathname:currentPath});
+const Vo=path=>currentPath===path;
+const A=s=>s;
+const q={useRef:()=>({}),useCallback:f=>f};
+const A$=()=>{};
+const Y={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
+const B=\`Panel\`;
+const U=(...c)=>c.filter(Boolean).join(\` \`);
+const O$=\`column\`;
+const Et=\`Pages\`,ft=\`Other\`;
+function Kii(e,t){let n=e?.IsVRGamepadUIOverlayWindow(),r=t?.appid??0,a=()=>0,l=k$(e,Z.GamepadUI.AppOverlay.Notes(r));let y=Zii(e),b=Uue(y)?.pathname;return[!n&&{strKey:\`resume\`,strLabel:A(\`#AppOverlay_Resume\`),fnAction:a},{strKey:\`notes\`,strLabel:\`Notes\`,fnAction:l},{strKey:\`exit\`,strLabel:A(\`#AppOverlay_ExitGame\`),fnAction:a}].filter(Boolean)}
+function aai(e){let{app:t}=e,n=q.useRef(void 0),r=Vo(Z.GamepadUI.AppOverlay.Notes(t.appid)),i=q.useCallback(()=>r,[r]);A$(r,n);return r?(0,Y.jsx)(B,{className:U(r&&\`rtqzV-\${t.appid}\`,O$),navRef:n,fnCanTakeFocus:i,children:\`notes\`}):null}
+function Ue(e){let{app:t}=e;return (0,Y.jsxs)(Et,{onCancel:0,children:[(0,Y.jsx)(aai,{app:t}),(0,Y.jsx)(ft,{app:t})]})}
+n.it=Kii;n.Ue=Ue;n.calls=calls;n.go=p=>{currentPath=p};
+}`;
+
 type Item = { strKey: string; fnAction: () => void; bActive?: boolean };
 type Element = { type: unknown; props: { children?: unknown } };
 type Steam = {
@@ -38,20 +62,11 @@ type Steam = {
   go(path: string): void;
 };
 
-let PATCHES: Patch[];
-
-beforeAll(async () => {
-  // The preload installs itself only inside Steam's UI document.
-  vi.stubGlobal("window", globalThis);
-  vi.stubGlobal("location", { host: "elsewhere" });
-  ({ PATCHES } = (await import("./index")) as unknown as { PATCHES: Patch[] });
-});
-
 afterEach(() => {
   delete (globalThis as { __deckyemu?: unknown }).__deckyemu;
 });
 
-function patched(src = STEAM): string {
+function patched(src: string): string {
   let out = src;
   for (const name of ["overlay menu", "overlay page"]) {
     const patch = PATCHES.find((p) => p.name === name)!;
@@ -72,57 +87,61 @@ function load(src: string): Steam {
 const game = { appid: 7 };
 const overlayWindow = { IsVRGamepadUIOverlayWindow: () => false };
 
-describe("the in-game menu row", () => {
-  it("is offered to the bundle just above Exit, with a way to open our page", () => {
-    const steam = load(patched());
-    let opened: () => void = () => {};
-    (globalThis as { __deckyemu?: unknown }).__deckyemu = {
-      overlayMenu: (_app: unknown, list: Item[], open: () => void, active: boolean) => {
-        opened = open;
-        const ours = { strKey: "deckyemu", fnAction: open, bActive: active };
-        return [...list.slice(0, -1), ours, ...list.slice(-1)];
-      },
-    };
+describe.each([
+  ["webpack", WEBPACK, "fnCanTakeFocus:fe"],
+  ["Vite", VITE, "fnCanTakeFocus:i"],
+])("in Steam built by %s", (_build, STEAM, focusProp) => {
+  describe("the in-game menu row", () => {
+    it("is offered to the bundle just above Exit, with a way to open our page", () => {
+      const steam = load(patched(STEAM));
+      let opened: () => void = () => {};
+      (globalThis as { __deckyemu?: unknown }).__deckyemu = {
+        overlayMenu: (_app: unknown, list: Item[], open: () => void, active: boolean) => {
+          opened = open;
+          const ours = { strKey: "deckyemu", fnAction: open, bActive: active };
+          return [...list.slice(0, -1), ours, ...list.slice(-1)];
+        },
+      };
 
-    const rows = steam.it(overlayWindow, game);
-    expect(rows.map((row) => row.strKey)).toEqual(["resume", "notes", "deckyemu", "exit"]);
-    expect(rows[2].bActive).toBe(false);
+      const rows = steam.it(overlayWindow, game);
+      expect(rows.map((row) => row.strKey)).toEqual(["resume", "notes", "deckyemu", "exit"]);
+      expect(rows[2].bActive).toBe(false);
 
-    opened();
-    expect(steam.calls).toEqual(["/overlay/7/deckyemu"]);
-    steam.go("/overlay/7/deckyemu");
-    expect(steam.it(overlayWindow, game)[2].bActive).toBe(true);
+      opened();
+      expect(steam.calls).toEqual(["/overlay/7/deckyemu"]);
+      steam.go("/overlay/7/deckyemu");
+      expect(steam.it(overlayWindow, game)[2].bActive).toBe(true);
+    });
+
+    it("leaves Steam's list alone when no bundle is there to add to it", () => {
+      const steam = load(patched(STEAM));
+      expect(steam.it(overlayWindow, game).map((row) => row.strKey)).toEqual(["resume", "notes", "exit"]);
+    });
+
+    it("is refused, leaving the module as it was, when Exit is not where it was", () => {
+      const menu = PATCHES.find((p) => p.name === "overlay menu")!;
+      const moved = STEAM.replace(/strKey:(["`])exit\1/, "strKey:$1leave$1");
+      expect(menu.apply(moved)).toEqual({ refused: "Exit is not in the list" });
+    });
   });
 
-  it("leaves Steam's list alone when no bundle is there to add to it", () => {
-    const steam = load(patched());
-    expect(steam.it(overlayWindow, game).map((row) => row.strKey)).toEqual(["resume", "notes", "exit"]);
-  });
+  describe("the page beside the menu", () => {
+    it("is listed after Notes and shows only on its own route", () => {
+      const steam = load(patched(STEAM));
+      (globalThis as { __deckyemu?: unknown }).__deckyemu = { overlayPage: () => "our page" };
+      const pages = steam.Ue({ app: game }).props.children as Element[];
+      const ours = pages[1].type as (props: { app: unknown }) => Element | null;
+      expect(pages.length).toBe(3);
 
-  it("is refused, leaving the module as it was, when Exit is not where it was", () => {
-    const menu = PATCHES.find((p) => p.name === "overlay menu")!;
-    const moved = STEAM.replace('{strKey:"exit"', '{strKey:"leave"');
-    expect(menu.anchors.every((anchor) => moved.includes(anchor))).toBe(false);
-  });
-});
+      expect(ours({ app: game })).toBeNull();
+      steam.go("/overlay/7/deckyemu");
+      expect(ours({ app: game })?.props.children).toBe("our page");
+    });
 
-describe("the page beside the menu", () => {
-  it("is listed after Notes and shows only on its own route", () => {
-    const steam = load(patched());
-    (globalThis as { __deckyemu?: unknown }).__deckyemu = { overlayPage: () => "our page" };
-    const pages = steam.Ue({ app: game }).props.children as Element[];
-    const ours = pages[1].type as (props: { app: unknown }) => Element | null;
-    expect(pages.length).toBe(3);
-
-    expect(ours({ app: game })).toBeNull();
-    steam.go("/overlay/7/deckyemu");
-    expect(ours({ app: game })?.props.children).toBe("our page");
-  });
-
-  it("is refused when Notes no longer looks the way the page copies it", () => {
-    const page = PATCHES.find((p) => p.name === "overlay page")!;
-    const changed = STEAM.replace("fnCanTakeFocus:fe", "fnCanFocus:fe");
-    const result = page.apply(changed);
-    expect(typeof result).not.toBe("string");
+    it("is refused when Notes no longer looks the way the page copies it", () => {
+      const page = PATCHES.find((p) => p.name === "overlay page")!;
+      const result = page.apply(STEAM.replace(focusProp, focusProp.replace("TakeFocus", "Focus")));
+      expect(typeof result).not.toBe("string");
+    });
   });
 });

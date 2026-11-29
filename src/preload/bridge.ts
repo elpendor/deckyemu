@@ -55,6 +55,8 @@ export interface Bridge {
     revision?: number;
     /** The preload arrived after Steam's chunks had started loading. */
     late: boolean;
+    /** Steam's UI is Vite's ES modules rather than webpack's chunks. */
+    vite?: boolean;
     /** Per patch: "waiting", "patched <module>", or "refused: <why>". */
     patches: Record<string, string>;
     /** Steam has called our tab placeholder: the Quick Access patch is live. */

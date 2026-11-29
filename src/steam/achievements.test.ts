@@ -31,8 +31,13 @@ describe("steamShape", () => {
     expect(steamShape("globalpercentages", 7, "765", list)).toEqual({ percentages: { "1": 12.5, "2": 12.5 } });
   });
 
+  it("answers the newer client's schema_v2 with the same schema", () => {
+    expect(steamShape("schema_v2", 7, "765", list)).toEqual(steamShape("schema", 7, "765", list));
+  });
+
   it("answers as Steam does for a game with none, so the section stays hidden", () => {
     expect((steamShape("schema", 7, "765", null) as any).groups).toEqual([]);
+    expect((steamShape("schema_v2", 7, "765", null) as any).groups).toEqual([]);
     expect((steamShape("user_achievements", 7, "765", []) as any).achievements).toEqual({});
   });
 });

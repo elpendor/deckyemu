@@ -22,12 +22,17 @@ let restore: (() => void) | null = null;
 
 function install(): boolean {
   if (restore) return true;
-  const clientClass = findModuleExport<{ prototype: any }>(
+  // The class under webpack; under Vite only Steam's instance of it is
+  // reachable, and the methods are on its prototype all the same.
+  const found = findModuleExport<any>(
     "Query client",
     ["defaultQueryOptions", "setQueryDefaults", "getQueryCache"],
-    (value) => typeof value === "function" && typeof (value as any).prototype?.defaultQueryOptions === "function",
+    (value: any) =>
+      typeof value?.prototype?.defaultQueryOptions === "function" ||
+      (typeof value === "object" && typeof value?.defaultQueryOptions === "function"),
   );
-  const undo = wrapMethod(clientClass?.prototype, "defaultQueryOptions", (original) =>
+  const proto = typeof found === "function" ? found.prototype : found && Object.getPrototypeOf(found);
+  const undo = wrapMethod(proto, "defaultQueryOptions", (original) =>
     function (this: unknown, options: any) {
       client = this;
       // Every query in Steam passes here: a rewrite that throws is skipped,

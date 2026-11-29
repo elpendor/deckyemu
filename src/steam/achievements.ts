@@ -18,7 +18,7 @@ import { appDetailsStore } from "./client";
 import { invalidateQueries, rewriteQueries } from "./queryOptions";
 import { onGameLaunch, runningGames } from "./running";
 import { wrapMethod } from "./wrap";
-import { findModuleExport } from "../steamui/webpack";
+import { findModuleExport, forgetLookup } from "../steamui/webpack";
 
 export interface RaAchievement {
   id: number;
@@ -32,7 +32,8 @@ export interface RaAchievement {
 
 type Fetch = (appId: number) => Promise<RaAchievement[] | null>;
 
-const KINDS = new Set(["schema", "globalpercentages", "user_achievements"]);
+// "schema_v2" is the beta's name for the schema, in the same shape.
+const KINDS = new Set(["schema", "schema_v2", "globalpercentages", "user_achievements"]);
 const GROUP = 0;
 
 /** What Steam's servers answer for a game without achievements. */
@@ -43,7 +44,8 @@ function empty(kind: string, appid: number, steamid: string) {
 }
 
 /** Steam's shapes, from RetroAchievements'. RA's ids are the internal keys. */
-export function steamShape(kind: string, appid: number, steamid: string, list: RaAchievement[] | null) {
+export function steamShape(asked: string, appid: number, steamid: string, list: RaAchievement[] | null) {
+  const kind = asked === "schema_v2" ? "schema" : asked;
   if (!list?.length) return empty(kind, appid, steamid);
   if (kind === "schema") {
     return {
@@ -201,11 +203,33 @@ export function patchAchievements(
   );
   if (!stopSections) console.error("[deckyemu] the game page has moved; no achievements section");
 
+  // Newer clients take an icon as a file in Steam's own cache and build its
+  // address; ours are RetroAchievements URLs already, so they pass through.
+  // Older clients use the icon as given and have no such method.
+  const urls = findModuleExport<any>(
+    "Achievement icon URLs",
+    ["BuildCachedAchievementIconURL"],
+    (value: any) =>
+      typeof value?.prototype?.BuildCachedAchievementIconURL === "function" ||
+      (typeof value === "object" && typeof value?.BuildCachedAchievementIconURL === "function"),
+  );
+  if (!urls) forgetLookup("Achievement icon URLs");
+  const stopIcons = wrapMethod(
+    typeof urls === "function" ? urls.prototype : urls && Object.getPrototypeOf(urls),
+    "BuildCachedAchievementIconURL",
+    (original) =>
+      function (this: unknown, appid: number, icon: unknown, ...rest: unknown[]) {
+        if (ours(appid) && typeof icon === "string" && /^https?:\/\//.test(icon)) return icon;
+        return original.call(this, appid, icon, ...rest);
+      },
+  );
+
   return {
     stop() {
       stopQueries();
       stopSections?.();
       stopDetails?.();
+      stopIcons?.();
       stopLaunches();
       shown = null;
     },
