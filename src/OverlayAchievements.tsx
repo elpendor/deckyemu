@@ -60,6 +60,17 @@ export function OverlayAchievements({ info, listRow }: { info: InGameAchievement
     );
   }
 
+  // Identified, with none to earn: RetroAchievements has a set for another
+  // version of the game, or for none at all.
+  if (!info.total) {
+    return (
+      <Readable>
+        <div style={HEADING}>ACHIEVEMENTS</div>
+        <div style={NOTE}>RetroAchievements has no achievements for this version of the game.</div>
+      </Readable>
+    );
+  }
+
   const session = info.session ?? [];
   const body = (
     <>

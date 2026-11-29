@@ -222,6 +222,10 @@ class InGame(plugin_base.PluginContext):
         if not game:
             return {"state": "off"}
         log = await self._run(ingame.cheevos_from_log, launchers.launch_log_path(game[0].get("launcher_path", "")))
+        # Named but not loaded: the set is still being fetched, and the count
+        # follows the "loaded" line.
+        if log["game_id"] and not log["loaded"]:
+            return {"state": "loading"}
         if not log["game_id"]:
             # Starting the core, hashing the ROM, signing in and fetching the
             # set take seconds, more for a large ROM: soon after launch it is

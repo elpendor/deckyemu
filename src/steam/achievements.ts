@@ -114,12 +114,22 @@ export function patchAchievements(
   const asked = new Map<number, { at: number; answer: Promise<RaAchievement[] | null> }>();
   // The last answer's counts, readable synchronously for the details below.
   const counts = new Map<number, { total: number; achieved: number }>();
+  /** Make Steam fetch a game's achievements again, and redraw its page. */
+  const refreshQueries = (appid: number) => {
+    invalidateQueries((key) => key[0] === "achievements" && key[1] === appid);
+    if (shown?.props?.overview?.appid === appid) shown?.forceUpdate?.();
+  };
   const lookUp = (appid: number) => {
     const kept = asked.get(appid);
     if (kept && Date.now() - kept.at < 30_000) return kept.answer;
     const answer = fetch(appid)
       .then((list) => {
+        const before = counts.get(appid)?.total ?? 0;
         counts.set(appid, { total: list?.length ?? 0, achieved: list?.filter((a) => a.earned).length ?? 0 });
+        // A first launch is answered before RetroArch has named the game,
+        // and Steam keeps that empty answer: once there is a list, it asks
+        // again.
+        if (!before && list?.length) refreshQueries(appid);
         return list;
       })
       .catch((error) => {
@@ -139,11 +149,12 @@ export function patchAchievements(
       const details = original.call(this, appid, ...rest);
       if (!details || !ours(appid)) return details;
       const count = counts.get(appid);
-      if (!count) {
+      // None yet, or none while RetroArch may still be naming the game:
+      // asked again, no more than lookUp's 30 seconds allow.
+      if (!count?.total) {
         void lookUp(appid);
         return details;
       }
-      if (!count.total) return details;
       const kept = counted.get(details);
       if (kept && kept.total === count.total && kept.achieved === count.achieved) return kept.details;
       const layered = Object.create(details);
@@ -238,8 +249,7 @@ export function patchAchievements(
         asked.delete(appid);
         counts.delete(appid);
       }
-      invalidateQueries((key) => key[0] === "achievements" && appIds.includes(key[1] as number));
-      if (appIds.includes(shown?.props?.overview?.appid)) shown?.forceUpdate?.();
+      for (const appid of appIds) refreshQueries(appid);
     },
   };
 }

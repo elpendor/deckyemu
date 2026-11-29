@@ -306,12 +306,13 @@ _USER = re.compile(r"\[RCHEEVOS\] (\S+) logged in successfully")
 def cheevos_from_log(path):
     """What RetroArch said about achievements in this run's log.
 
-    {"game_id", "hardcore", "earned", "total", "user", "session"}, where
+    {"game_id", "loaded", "hardcore", "earned", "total", "user", "session"}, where
     `session` is [(id, title)] unlocked this run. game_id is 0 when the game
     was not identified: achievements off, a core without them, a dump no set
     matches, or RetroArch still loading.
     """
-    found = {"game_id": 0, "hardcore": False, "earned": 0, "total": 0, "user": "", "session": []}
+    found = {"game_id": 0, "loaded": False, "hardcore": False, "earned": 0, "total": 0, "user": "",
+             "session": []}
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             lines = handle.read().splitlines()
@@ -323,6 +324,7 @@ def cheevos_from_log(path):
             found["game_id"] = int(match.group(1))
         match = _LOADED.search(line)
         if match:
+            found["loaded"] = True
             found["hardcore"] = match.group(1) == "enabled"
         match = _COUNT.search(line)
         if match:

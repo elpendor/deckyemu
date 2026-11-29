@@ -32,6 +32,9 @@ function install(): boolean {
       (typeof value === "object" && typeof value?.defaultQueryOptions === "function"),
   );
   const proto = typeof found === "function" ? found.prototype : found && Object.getPrototypeOf(found);
+  // Steam's own client, when that is what was found: a refresh asked for
+  // before any query has passed would otherwise go nowhere.
+  if (found && typeof found === "object") client = found;
   const undo = wrapMethod(proto, "defaultQueryOptions", (original) =>
     function (this: unknown, options: any) {
       client = this;

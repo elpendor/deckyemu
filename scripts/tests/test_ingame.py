@@ -177,6 +177,12 @@ check("a launch that has not reached RetroArch has no command pipe to write to",
       ingame.started(424242), False)
 check("a run where nothing was identified says so",
       ingame.cheevos_from_log(os.path.join(TMP, "no-such.log"))["game_id"], 0)
+check("a game is ready once its set has loaded", _found["loaded"], True)
+_fetching = os.path.join(TMP, "fetching.log")
+with open(_fetching, "w", encoding="utf-8") as handle:
+    handle.write('[INFO] [RCHEEVOS] Identified game: 4242 "Made Up Quest" (0123abcd)\n')
+check("and not while its set is still being fetched, so 0 of 0 is never shown early",
+      ingame.cheevos_from_log(_fetching)["loaded"], False)
 
 section("unlocks as they happen")
 _live = os.path.join(TMP, "live.log")
