@@ -1211,8 +1211,10 @@ else:
         if wanted not in ids:
             failures.append("catalog missing %s" % wanted)
     print("PASS %-52s %r" % ("real emulator cores present", True))
-    n64 = sorted(e["id"] for e in catalog if "n64" in e["extensions"])
-    check("only real N64 cores claim .n64", n64, ["mupen64plus_next", "parallel_n64"])
+    # libretro adds cores (n64emu, Nov 2026), so the rule, not a fixed list.
+    n64 = [e for e in catalog if "n64" in e["extensions"]]
+    check("only real N64 cores claim .n64",
+          {e["system_name"] for e in n64} == {"Nintendo 64"} and "mupen64plus_next" in {e["id"] for e in n64}, True)
 
 section("custom emulators -- must behave exactly like a core")
 import emulators  # noqa: E402
