@@ -130,11 +130,12 @@ no button for:
 - **Reset game** asks for a second press, since anything unsaved is lost.
 - **RetroArch menu** opens RetroArch's own menu, for when the menu shortcut is
   one your game needs.
-- **Save slots 0 to 3**, each with the screenshot RetroArch took. A loads a
-  slot, or saves into an empty one; X saves over one, after a second press.
-  Saving keeps the menu open so you see the slot change. Loading takes you back
-  to the game. Y deletes a slot, after a second
-  press, and Y on it again puts the save back until you save something there.
+- **Save slots 0 to 3**, each with the screenshot RetroArch took. A saves into
+  a slot, after a second press when that would replace a save, and keeps the
+  menu open so you see the slot change. X loads one and takes you back to the
+  game. A never loses progress: loading, which drops anything unsaved, is only
+  ever X. Y deletes a slot, after a second press, and Y on it again puts the
+  save back until you save something there.
 - **Achievements**, when you are signed in to RetroAchievements: how many you
   have, your points, which mode you play in, and what you have unlocked this
   session, all current the moment it happens. **All achievements** opens

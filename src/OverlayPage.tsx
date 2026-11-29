@@ -189,24 +189,26 @@ interface SlotProps {
   onRestore: () => void;
 }
 
-/** A on a slot loads it, or saves into it when empty; X saves over it; Y
- * deletes it, or puts back the save last deleted from it. */
+/** A saves into a slot, asking again before saving over one; X loads it;
+ * Y deletes it, or puts back the save last deleted from it. A never loses
+ * progress: loading, which drops what isn't saved, is on X alone. */
 function Slot({ slot, confirming, working, error, onLoad, onSave, onDelete, onRestore }: SlotProps) {
   const full = slot.saved_at > 0;
   return (
     <DialogButton
       style={SLOT}
-      onClick={full ? onLoad : onSave}
-      onOKActionDescription={full ? "Load" : "Save here"}
-      // An empty slot's A already saves; a second "Save here" says nothing new.
-      onSecondaryButton={full ? onSave : undefined}
-      onSecondaryActionDescription={full ? (confirming === "save" ? "Overwrite" : "Save here") : undefined}
+      onClick={onSave}
+      onOKActionDescription={confirming === "save" ? "Overwrite" : "Save here"}
+      onSecondaryButton={full ? onLoad : undefined}
+      onSecondaryActionDescription={full ? "Load" : undefined}
       onOptionsButton={full ? onDelete : slot.restorable ? onRestore : undefined}
       onOptionsActionDescription={full ? "Delete" : slot.restorable ? "Undo delete" : undefined}
     >
       <div style={{ position: "relative", width: "100%" }}>
         {slot.thumbnail ? <img src={slot.thumbnail} alt={`Slot ${slot.slot}`} style={SHOT} /> : <div style={EMPTY}>
-            <span style={{ opacity: 0.4 }}>Empty</span>
+            {/* A fixed grey: focus turns the slot's text dark, which on the
+                black box would hide it. */}
+            <span style={{ color: "rgba(255, 255, 255, 0.4)" }}>Empty</span>
           </div>}
         {working && (
           <div style={WORKING}>
@@ -223,7 +225,7 @@ function Slot({ slot, confirming, working, error, onLoad, onSave, onDelete, onRe
           {/* An empty slot's picture already says so; the blank keeps the
               slots' heights equal. */}
           {confirming === "save"
-            ? "Press X again to overwrite"
+            ? "Press A again to overwrite"
             : confirming === "delete"
               ? "Press Y again to delete"
               : full
@@ -422,7 +424,13 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
       </Focusable>
 
       <div style={HEADING}>SAVE SLOTS</div>
-      {info?.hardcore ? (
+      {!info ? (
+        // Soon after a launch the service can take a moment to answer.
+        <div style={{ ...NOTE, display: "flex", alignItems: "center", gap: "10px" }}>
+          <Spinner style={{ height: "20px" }} />
+          Loading save slots...
+        </div>
+      ) : info.hardcore ? (
         <div style={NOTE}>Save states are off in RetroAchievements hardcore mode.</div>
       ) : (
         <Focusable flow-children="grid" style={SLOTS}>
