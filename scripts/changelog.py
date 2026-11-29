@@ -49,6 +49,10 @@ SECTIONS = (
     ("docs", "Under the hood"),
     ("chore", "Under the hood"),
     ("refactor", "Under the hood"),
+    # Written too, and reached the v0.22.0 notes as "test: ..." under "Other".
+    ("test", "Under the hood"),
+    ("ci", "Under the hood"),
+    ("build", "Under the hood"),
 )
 
 # Where an unprefixed subject goes. Last, so it reads as the leftovers it is.

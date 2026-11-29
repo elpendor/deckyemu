@@ -5914,6 +5914,9 @@ check("a documentation commit is grouped, not printed raw",
       changelog.classify("docs: rewrite the README"), ("Under the hood", "Rewrite the README"))
 check("so is a chore", changelog.classify("chore: quieten a log line")[0], "Under the hood")
 check("so is a refactor", changelog.classify("refactor: split the panel")[0], "Under the hood")
+check("and a test, a CI and a build commit",
+      [changelog.classify("%s: a thing" % name) for name in ("test", "ci", "build")],
+      [("Under the hood", "A thing")] * 3)
 # The failure this prevents, stated as the thing a user would have seen.
 check("no accepted prefix survives into the entry text",
       [changelog.classify("%s: a thing" % name)[1] for name, _title in changelog.SECTIONS],
