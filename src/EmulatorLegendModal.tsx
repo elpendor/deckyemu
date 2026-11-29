@@ -12,6 +12,7 @@ import {
 } from "react-icons/fa";
 
 import { EMULATOR_LEGEND } from "./emulatorLegend";
+import { ScrollList, ScrollRow } from "./ScrollList";
 
 /**
  * What every button in the emulator list means.
@@ -44,7 +45,7 @@ interface Props {
 
 export function EmulatorLegendModal({ closeModal }: Props) {
   return (
-    <ModalRoot closeModal={closeModal}>
+    <ModalRoot closeModal={closeModal} bAllowFullSize>
       <h1 style={{ marginTop: 0, marginBottom: "4px", fontSize: "23px" }}>
         The buttons in this list
       </h1>
@@ -53,9 +54,13 @@ export function EmulatorLegendModal({ closeModal }: Props) {
         row has all of them.
       </div>
 
+      {/* Rows that take focus, in a scroller: a dialog of text alone gives
+          the D-pad nothing to move through and B nothing to close from, and
+          nine of these are taller than the screen. */}
+      <ScrollList style={{ maxHeight: "52vh" }}>
       {EMULATOR_LEGEND.map((entry) => (
+        <ScrollRow key={entry.icon}>
         <div
-          key={entry.icon}
           style={{
             display: "flex",
             gap: "14px",
@@ -84,7 +89,9 @@ export function EmulatorLegendModal({ closeModal }: Props) {
             <div style={{ opacity: 0.75, fontSize: "13px", lineHeight: 1.4 }}>{entry.detail}</div>
           </div>
         </div>
+        </ScrollRow>
       ))}
+      </ScrollList>
     </ModalRoot>
   );
 }

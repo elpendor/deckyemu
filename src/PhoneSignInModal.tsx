@@ -5,7 +5,7 @@ import { COLUMN, MUTED } from "./dialogStyle";
 import { HandoffCode } from "./HandoffCode";
 import { toaster } from "./host";
 import { logError } from "./logError";
-import { ModalRoot, Spinner } from "./steamui";
+import { DialogButton, ModalRoot, Spinner } from "./steamui";
 
 /**
  * Signing in to a service on a phone or PC.
@@ -111,6 +111,9 @@ export function PhoneSignInModal({ signIn, onChanged, closeModal }: Props) {
           This closes by itself once you are signed in. The page goes over your home network without
           encryption, so use it on a network you trust.
         </div>
+        {/* A way out that can be seen, and something for focus to sit on:
+            with none, B has nothing to close the dialog from. */}
+        <DialogButton onClick={() => closeModal?.()}>Cancel</DialogButton>
       </div>
     </ModalRoot>
   );
