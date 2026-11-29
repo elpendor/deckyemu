@@ -49,7 +49,9 @@ describe("the Quick Access tab", () => {
     ["webpack", QAM.webpack, "l,c.A,n,d"],
     ["Vite", QAM.vite, "Y,B,q,Of"],
   ])("joins the end of Steam's tab list (%s)", (_build, src, args) => {
-    expect(apply("quick access tab", src)).toContain(`,...(${CALL}qamTabs(${args})||[])].filter(Boolean)`);
+    const out = apply("quick access tab", src);
+    expect(out).toContain(`{try{return ${CALL}qamTabs(${args})}catch(__dkeError){`);
+    expect(out).toContain("??[])].filter(Boolean)");
   });
 });
 
@@ -67,7 +69,8 @@ describe("the /deckyemu route", () => {
     ["webpack", ROUTES.webpack, "l,r.Route"],
     ["Vite", ROUTES.vite, "Y,FA"],
   ])("goes first in Steam's route list (%s)", (_build, src, args) => {
-    expect(apply("route", src)).toContain(`{children:[...(${CALL}routes(${args})||[]),`);
+    const out = apply("route", src);
+    expect(out).toContain("{children:[...((()=>{try{return " + `${CALL}routes(${args})}catch(__dkeError){`);
   });
 });
 
@@ -76,13 +79,36 @@ describe("the game context menu", () => {
     ["webpack", MENU.webpack, "e,l,m,"],
     ["Vite", MENU.vite, "e,Y,{aa,H,zi},"],
   ])("hands its items and Steam's menu parts over (%s)", (_build, src, args) => {
-    expect(apply("game menu", src)).toContain(`(${CALL}gameMenu(${args}[`);
+    expect(apply("game menu", src)).toContain(`{try{return ${CALL}gameMenu(${args}[`);
   });
 
   it("is refused when Properties has left the menu", () => {
     const patch = PATCHES.find((p) => p.name === "game menu")!;
     const moved = MENU.vite.replace("#GameAction_GameProperties", "#GameAction_Other") + "`#GameAction_GameProperties`";
     expect(patch.apply(moved)).toEqual({ refused: "Properties is not in the menu" });
+  });
+});
+
+describe("a hook that throws in Steam's code", () => {
+  it("leaves Steam's list as it was, and notes the patch", () => {
+    const out = apply("route", ROUTES.vite);
+    const faults: string[] = [];
+    const g = globalThis as { __deckyemu?: unknown };
+    g.__deckyemu = {
+      routes: () => {
+        throw new Error("no Route");
+      },
+      fault: (name: string) => faults.push(name),
+    };
+    try {
+      const children = (_type: unknown, props: { children: unknown }) => props.children;
+      const paths = { GamepadUI: { Oobe: { Root: () => 0 }, Login: () => 0 } };
+      const R = new Function("Y", "S5r", "FA", "Z", `${out};return R`)({ jsx: children, jsxs: children }, 0, 0, paths);
+      expect(R()).toEqual([1, 2]);
+      expect(faults).toEqual(["route"]);
+    } finally {
+      delete g.__deckyemu;
+    }
   });
 });
 

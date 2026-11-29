@@ -22,6 +22,15 @@ export interface Patch {
 const CALL = "globalThis.__deckyemu";
 
 /**
+ * `body` (statements ending in a return) run where anything it throws -- a
+ * capture that names the wrong thing after a Steam update -- is noted and
+ * `fallback` stands in, so Steam's own list is never the one that breaks.
+ */
+function guarded(name: string, body: string, fallback: string): string {
+  return `((()=>{try{${body}}catch(__dkeError){${CALL}?.fault?.(${JSON.stringify(name)},__dkeError)}})()??${fallback})`;
+}
+
+/**
  * The index of the bracket closing the one at `open`, skipping string and
  * template literals (and the code inside a template's `${}`), or -1.
  * Minified code has no comments, and a regex literal containing a bracket is
@@ -85,7 +94,11 @@ export const PATCHES: Patch[] = [
       const react = /return ([\w$]+)\.useMemo\(\(\)=>\{let [\w$]+=\[/.exec(src.slice(before, end));
       const dom = /([\w$]+)\.createPortal\(/.exec(src);
       if (!jsx || !focusable || !react || !dom) return { refused: "a capture is missing" };
-      const add = `,...(${CALL}?.qamTabs(${jsx[1]},${focusable[1]},${react[1]},${dom[1]})||[])`;
+      const add = `,...${guarded(
+        "quick access tab",
+        `return ${CALL}?.qamTabs(${jsx[1]},${focusable[1]},${react[1]},${dom[1]})`,
+        "[]",
+      )}`;
       return src.slice(0, end) + add + src.slice(end);
     },
   },
@@ -117,7 +130,7 @@ export const PATCHES: Patch[] = [
       if (!list) return { refused: "no route list" };
       const at = list.index + "{children:[".length;
       if (src.indexOf(list[0], list.index + 1) >= 0) return { refused: "route list is not unique" };
-      return src.slice(0, at) + `...(${CALL}?.routes(${list[1]},${list[2]})||[]),` + src.slice(at);
+      return src.slice(0, at) + `...${guarded("route", `return ${CALL}?.routes(${list[1]},${list[2]})`, "[]")},` + src.slice(at);
     },
   },
   {
@@ -153,11 +166,8 @@ export const PATCHES: Patch[] = [
       const hook =
         `const __dkePath=${nav[3]}GamepadUI.AppOverlay.Root(${head[3]})+"/deckyemu",` +
         `__dkeOpen=${nav[1]}(${head[1]},__dkePath);`;
-      return (
-        src.slice(0, at) + hook + "return" +
-        `(${CALL}?.overlayMenu(${head[2]},${list},__dkeOpen,!!${here[1]}?.startsWith(__dkePath))??${list})` +
-        src.slice(close + 1 + tail.length)
-      );
+      const call = `return ${CALL}?.overlayMenu(${head[2]},${list},__dkeOpen,!!${here[1]}?.startsWith(__dkePath))`;
+      return src.slice(0, at) + "return" + guarded("overlay menu", hook + call, list) + src.slice(close + 1 + tail.length);
     },
   },
   {
@@ -231,7 +241,7 @@ export const PATCHES: Patch[] = [
       }
       return (
         src.slice(0, open) +
-        `(${CALL}?.gameMenu(${menu[1]},${menu[2]},${parts},${items})??${items})` +
+        guarded("game menu", `return ${CALL}?.gameMenu(${menu[1]},${menu[2]},${parts},${items})`, items) +
         src.slice(close + 1)
       );
     },

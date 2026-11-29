@@ -166,6 +166,10 @@ function store<T>(): Store<T> {
         return list;
       }
     },
+    fault(patch, error) {
+      console.error(`[deckyemu] ${patch} failed in Steam's code`, error);
+      status.patches[patch] = `faulted: ${String(error)}`;
+    },
     overlayPages,
     overlayPage(app) {
       const page = overlayPages.get();

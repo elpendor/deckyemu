@@ -46,7 +46,7 @@ export interface OverlayItem {
  * the preload only when it starts, so a bundle newer than the preload it finds
  * compares this to know a Steam restart is needed. See src/preloadCheck.ts.
  */
-export const PRELOAD_REVISION = 2;
+export const PRELOAD_REVISION = 3;
 
 export interface Bridge {
   status: {
@@ -57,7 +57,10 @@ export interface Bridge {
     late: boolean;
     /** Steam's UI is Vite's ES modules rather than webpack's chunks. */
     vite?: boolean;
-    /** Per patch: "waiting", "patched <module>", or "refused: <why>". */
+    /**
+     * Per patch: "waiting", "patched <module>", "refused: <why>", or, once it
+     * threw in Steam's code, "faulted: <error>".
+     */
     patches: Record<string, string>;
     /** Steam has called our tab placeholder: the Quick Access patch is live. */
     rendered: boolean;
@@ -86,6 +89,8 @@ export interface Bridge {
   /** What our page beside the in-game menu shows. */
   overlayPages: Store<(app: OverlayApp) => unknown>;
   overlayPage(app: unknown): unknown;
+  /** A patched place threw; Steam's own list was kept. */
+  fault?(patch: string, error: unknown): void;
   /** Set by the service, before it evaluates the bundle. */
   service?: { version: string };
   /** Set by the bundle: undoes what it registered, before a newer one loads. */
