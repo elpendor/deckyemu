@@ -24,6 +24,7 @@ ENTRY = {
     "databases": ["Nintendo - Nintendo 64"],
     "needs": {
         "what": "your own ROM of the game, US 1.0 or 1.1, Japanese or PAL",
+        "short": "Your ROM: US 1.0 or 1.1, Japanese or PAL",
         "extensions": ["z64"],
         "id": {
             "at": 60,

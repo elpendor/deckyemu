@@ -24,6 +24,7 @@ ENTRY = {
     "needs": {
         "what": "DIABDAT.MPQ from your own copy, or the free shareware "
                 "spawn.mpq",
+        "short": "Your game data: DIABDAT.MPQ or spawn.mpq",
         "extensions": ["mpq"],
     },
     "game_beside": True,

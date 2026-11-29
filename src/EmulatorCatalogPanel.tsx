@@ -3,6 +3,8 @@ import {
   ConfirmModal,
   DialogButton,
   Field,
+  Focusable,
+  ModalRoot,
   PanelSection,
   PanelSectionRow,
 } from "./steamui";
@@ -14,13 +16,16 @@ import {
   toaster,
 } from "./host";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FaDownload,
   FaFolderOpen,
   FaLink,
   FaEraser,
+  FaCheckCircle,
   FaCodeBranch,
+  FaExclamationTriangle,
+  FaMicrochip,
   FaPen,
   FaQuestion,
   FaTrash,
@@ -32,6 +37,7 @@ import { EmulatorLegendModal } from "./EmulatorLegendModal";
 import {
   checkEmulatorUpdates,
   emulatorBuilds,
+  firmwareStatus,
   getStatus,
   importedEmulators,
   installEmulator,
@@ -46,7 +52,13 @@ import {
   type CatalogEmulator,
   type CustomEmulator,
   type EmulatorBuild,
+  type FirmwareReport,
+  type FirmwareState,
 } from "./backend";
+import { FirmwareModal } from "./FirmwareModal";
+import { firmwareState, STATE_COLOR, type FirmwareRowState } from "./firmwareState";
+import { ImportDefinitionModal } from "./ImportDefinitionModal";
+import { ScrollList } from "./ScrollList";
 import { EmulatorEditorModal } from "./EmulatorEditorModal";
 import { EmulatorVersionModal } from "./EmulatorVersionModal";
 import { RemoveEmulatorModal } from "./RemoveEmulatorModal";
@@ -61,7 +73,7 @@ import { logError } from "./logError";
 import { runningId } from "./runningWork";
 import { openModal } from "./modalStack";
 import { importProblems } from "./importProblems";
-import { ICON_BUTTON } from "./iconButton";
+import { ICON_BUTTON, ICON_BUTTON_NARROW } from "./iconButton";
 import { showFailure } from "./showFailure";
 
 interface Props {
@@ -72,119 +84,168 @@ interface Props {
    * a catalog entry installed and launched the same way.
    */
   ports?: boolean;
+  /**
+   * "installed" is the tab: what is on the Deck, with Install and the update
+   * check above it. "available" is the install dialog's list: the rest.
+   */
+  view?: "installed" | "available";
 }
 
 const MUTED = { fontSize: "12px", opacity: 0.6 };
 
 /**
- * The emulator's name with where its build comes from beside it.
+ * The line under an emulator's name: what it runs, where it came from, and
+ * anything that wants acting on.
  *
- * Small and parenthesised rather than another word in the description, because
- * it belongs to the name -- it is what distinguishes this listing of an
- * emulator from the same emulator obtained some other way -- and the
- * description is already three facts long on an installed row.
+ * A port says which game it plays first, because that is what identifies it;
+ * its source is left out, since every port comes from its project's releases.
+ * File types are not listed: they are only interesting when something will not
+ * open, and the emulator's editor has them.
  */
-function nameWithSource(entry: CatalogEmulator) {
-  const source = sourceLabel(entry.kind);
-  if (!source) return entry.name;
-  /*
-   * One element, with the gap inside the small half.
-   *
-   * Steam's `FieldLabelRow` is a flex container, and that breaks the obvious
-   * version of this in two ways at once. A fragment of `{name} <span>` puts
-   * three children in that flex box, and the whitespace one between them is an
-   * anonymous flex item, which the spec drops -- so the name ran straight into
-   * the bracket. The remaining two are then laid out by `align-items: center`,
-   * which centres a 12px box against a 19px one instead of sitting them on a
-   * shared baseline, so the source rode high or low depending on the row.
-   *
-   * Wrapped in one span, the label is a single flex item and everything inside
-   * it is ordinary inline text again: the space survives and the baseline is
-   * the one the name is on.
-   */
-  return (
-    <span>
-      {entry.name}
-      <span style={MUTED}>{` (${source})`}</span>
-    </span>
-  );
-}
-
-/**
- * What the row says under the emulator's name.
- *
- * The extension list is the interesting part -- it is derived from libretro's
- * metadata rather than typed, so showing it is what makes it checkable.
- */
-function describe(entry: CatalogEmulator, build?: EmulatorBuild): ReactNode {
+function details(entry: CatalogEmulator, build?: EmulatorBuild): ReactNode {
   // A bring-your-own entry with nothing located yet: the plugin knows how to
-  // run this emulator but will not obtain it, and the row would otherwise look
-  // like an install that has not happened.
+  // run this emulator but will not obtain it.
   if (entry.kind === "byo" && !entry.present) {
     return `${entry.system} · you supply the emulator, this sets it up`;
   }
-  // Present but not registered is a real state, not an edge case: Discover and
-  // the usual emulation setups install these same flatpaks, and one that arrived
-  // that way has no extensions and never shows up when adding a game. Saying so
-  // is the only clue the user gets about why their ROM matches nothing.
+  // Present but not registered: installed by Discover or another setup, so it
+  // has no extensions here and a ROM matches nothing until it is linked.
   if (entry.present && !entry.registered) {
-    // Names the button as well as the state. Saying only what is wrong leaves
-    // the fix to be inferred from a chain icon sitting next to it, which is the
-    // one row where the thing to do is not obvious from the row.
     return `${entry.system} · installed elsewhere · press the link button to set it up`;
   }
-  // The version state goes here rather than only inside the dialog, because
-  // nothing would otherwise prompt anybody to open it. "Held" is the one that
-  // most needs saying: a pinned emulator stops receiving updates indefinitely,
-  // and an invisible pin is a trap rather than a feature.
-  // Only when there is an update. "Up to date" on every other row would be a
-  // line of text per emulator saying nothing happened, and `unknown` -- an
-  // AppImage nobody has checked yet -- has nothing to say at all. What the
-  // check found is reported where the check was asked for, on the button.
+  // Only when there is something to say. "Held" most of all: a pinned
+  // emulator stops receiving updates, and an invisible pin is a trap.
   const version = build?.held
     ? "held at this build"
     : build?.update_state === "available"
       ? "update available"
       : "";
-
-  // A port plays one game, so it says which file it wants. Its extensions are
-  // that game's format, which on their own read as every disc of the system.
-  const extensions = entry.needs_what
-    ? `needs ${entry.needs_what}`
-    : entry.extensions.map((extension) => `.${extension}`).join(" ");
-  const parts = [entry.system, extensions, motion(entry)].filter(Boolean);
-  // A port's game on its own line: the one fact that identifies the row, and
-  // joining it into the run below would bury it.
-  const plays = entry.plays ? <div>{entry.plays}</div> : null;
-  // **First and bold, or it is not read.** Everything else on this line is
-  // what the emulator *is* -- the system, the file types -- and those never
-  // change, so a reader skims them. An update is the one thing on the row that
-  // is news and the one thing that wants acting on, and joined into the middle
-  // of that run in the same grey it disappeared.
-  if (!version) {
-    return plays ? <>{plays}<div>{parts.join(" · ")}</div></> : parts.join(" · ");
-  }
-  return (
+  const parts = entry.port
+    ? [entry.plays, entry.system]
+    : [entry.system, sourceLabel(entry.kind), motion(entry)];
+  const text = parts.filter(Boolean).join(" · ");
+  // First and bold: the one thing on the line that is news.
+  return version ? (
     <>
-      {plays}
-      <div>
-        <span style={{ fontWeight: 700 }}>{version}</span>
-        {parts.length ? ` · ${parts.join(" · ")}` : ""}
-      </div>
+      <span style={{ fontWeight: 700 }}>{version}</span>
+      {text ? ` · ${text}` : ""}
     </>
+  ) : (
+    text
   );
 }
 
+/** One thing a row needs from the user, and whether it is there. */
+interface Need {
+  name: string;
+  /** "unknown" names what to bring; "unread" is a status read that failed. */
+  state: FirmwareRowState | "unknown" | "unread";
+}
 
+/**
+ * What only the user can supply, for the row's last line.
+ *
+ * An emulator's files are checked, so each says whether it is in place. A
+ * port's game cannot be, since it is only needed when the game is added, so
+ * that line names what to bring.
+ */
+function needs(entry: CatalogEmulator, firmware?: FirmwareState[], unread = false): Need[] {
+  if (entry.port) {
+    const what = entry.needs_short || (entry.needs_what ? `Needs ${entry.needs_what}` : "");
+    return what ? [{ name: what, state: "unknown" }] : [];
+  }
+  // Nothing read is not nothing needed: one that declares files says so.
+  if (!firmware && unread && entry.firmware.length > 0) {
+    return [{ name: "Couldn't read whether its files are in place", state: "unread" }];
+  }
+  return (firmware ?? [])
+    .filter((requirement) => !requirement.optional)
+    .map((requirement) => ({ name: requirement.name, state: firmwareState(requirement) }));
+}
 
-export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
+function NeedsLine({ items }: { items: Need[] }) {
+  if (!items.length) return null;
+  return (
+    <div style={{ fontSize: "13px", display: "flex", flexWrap: "wrap", gap: "2px 12px", paddingTop: "2px" }}>
+      {items.map((item) => (
+        // Warnings at full strength: the faintest text on the row was the
+        // one asking for something.
+        <span
+          key={item.name}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "5px",
+            opacity: item.state === "installed" || item.state === "unknown" ? 0.7 : 1,
+          }}
+        >
+          {item.state !== "unknown" && (
+            item.state === "installed" ? (
+              <FaCheckCircle style={{ color: STATE_COLOR.installed, flexShrink: 0 }} />
+            ) : (
+              <FaExclamationTriangle
+                style={{ color: STATE_COLOR[item.state === "unread" ? "missing" : item.state], flexShrink: 0 }}
+              />
+            )
+          )}
+          {item.state === "missing"
+            ? `${item.name} missing`
+            : item.state === "waiting"
+              ? `${item.name} ready to install`
+              : item.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** What isn't installed yet, with Import a definition under it. */
+export function CatalogInstallModal({
+  ports = false,
+  onChanged,
+  closeModal,
+}: {
+  ports?: boolean;
+  onChanged: () => void;
+  closeModal?: () => void;
+}) {
+  return (
+    <ModalRoot closeModal={closeModal} bAllowFullSize>
+      <h1 style={{ marginTop: 0, marginBottom: "4px", fontSize: "23px" }}>
+        {ports ? "Install a port" : "Install an emulator"}
+      </h1>
+      <div style={{ opacity: 0.7, fontSize: "13px", marginBottom: "12px" }}>
+        {ports
+          ? "Native versions of single games. You add your own copy of the game afterwards."
+          : "For the systems RetroArch does not cover, set up for you."}
+      </div>
+      <EmulatorCatalogPanel view="available" ports={ports} onChanged={onChanged} />
+    </ModalRoot>
+  );
+}
+
+export function EmulatorCatalogPanel({ onChanged, ports = false, view = "installed" }: Props) {
   const [entries, setEntries] = useState<CatalogEmulator[]>([]);
+  // Each installed emulator's own files, for its row's last line.
+  const [firmware, setFirmware] = useState<Record<string, FirmwareState[]>>({});
+  // Installed from the dialog while it is open: they stay listed, marked so.
+  const [justInstalled, setJustInstalled] = useState<string[]>([]);
+  // The firmware status could not be read: rows say so rather than nothing.
+  const [firmwareUnread, setFirmwareUnread] = useState(false);
+  // The dialog row to put focus on next, after an install from it finishes.
+  const [focusNext, setFocusNext] = useState<{ id: string; tick: number } | null>(null);
   const [registered, setRegistered] = useState<Record<string, CustomEmulator>>({});
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   // Which entry is installing, and how far along. Only one at a time: two
   // concurrent flatpak transactions block on each other's lock anyway.
   const [busyId, setBusyId] = useState("");
+  // Read by the install-finished handler: the tab and the dialog both hear it,
+  // and only the one that started the install reports on it.
+  const busyRef = useRef("");
+  useEffect(() => {
+    busyRef.current = busyId;
+  }, [busyId]);
   /*
    * What the busy row is busy doing, e.g. "Removing PCSX2".
    *
@@ -270,14 +331,18 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
         parts.push(
           ports
             ? "Every port is up to date."
-            : "Everything marked (GitHub) is up to date.",
+            : "Every emulator from GitHub is up to date.",
         );
       } else if (!result.error) {
         // Nothing to check is not a failure and not a success. It is the state
         // of a Deck whose emulators all came from Flathub, which is most of
         // them, and saying "up to date" there would answer about emulators this
         // button never looked at.
-        parts.push("Nothing here is marked (GitHub), so there was nothing to ask about.");
+        parts.push(
+          ports
+            ? "None of these come from GitHub, so there was nothing to ask about."
+            : "None of these emulators come from GitHub, so there was nothing to ask about.",
+        );
       }
       if (result.error) {
         parts.push(result.error);
@@ -290,6 +355,24 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
       setChecking(false);
     }
   }, [loadBuilds, ports]);
+  const takeReport = useCallback((report: FirmwareReport) => {
+    setFirmwareUnread(false);
+    setFirmware(
+      Object.fromEntries(report.emulators.map((emulator) => [emulator.id, emulator.requirements])),
+    );
+  }, []);
+  // A failure costs the rows' last line, not the list.
+  const loadFirmware = useCallback(
+    () =>
+      callWithRetry(firmwareStatus)
+        .then(takeReport)
+        .catch((firmwareError) => {
+          logError("could not read firmware status", firmwareError);
+          setFirmwareUnread(true);
+        }),
+    [takeReport],
+  );
+
   // Why any definition file was refused. Empty is the ordinary case.
   const [problems, setProblems] = useState<string[]>([]);
 
@@ -328,7 +411,8 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
         .finally(() => setLoading(false));
     })();
     void loadBuilds();
-  }, [loadBuilds, ports]);
+    if (view === "installed" && !ports) void loadFirmware();
+  }, [loadBuilds, loadFirmware, ports, view]);
 
   // Where the "locate" picker starts. Read from the backend rather than
   // hardcoded, because the real home is not /home/deck on every install.
@@ -364,6 +448,13 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
       if (pct >= 0) setPercent(Math.max(0, Math.min(100, pct)));
     };
     const onDone = (id: string, ok: boolean, message: string) => {
+      // Started by the other view: catch up, and leave the telling to it.
+      if (busyRef.current !== id) {
+        if (ok) {
+          load();
+        }
+        return;
+      }
       setBusyId("");
       setPercent(0);
       setStatus("");
@@ -375,6 +466,18 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
           // is the one case where "installed" alone would be misleading.
           body: message || "It is ready to pick when you add a game.",
         });
+        setJustInstalled((ids) => [...ids, id]);
+        // The row just installed loses its button, and with it the focus.
+        // The next one still to install takes it, so several can be
+        // installed in a row without going back to the top each time.
+        if (view === "available") {
+          const left = [...entries]
+            .filter((item) => !item.present && item.id !== id && !justInstalled.includes(item.id))
+            .sort(byName);
+          const done = entry ? left.findIndex((item) => byName(item, entry) > 0) : -1;
+          const next = done >= 0 ? left[done] : left[left.length - 1];
+          if (next) setFocusNext((before) => ({ id: next.id, tick: (before?.tick ?? 0) + 1 }));
+        }
         load();
         onChanged();
       } else {
@@ -403,7 +506,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
       removeEventListener("emulator_install_done", doneListener);
       removeEventListener("emulator_catalog_changed", catalogListener);
     };
-  }, [entries, load, onChanged]);
+  }, [entries, justInstalled, load, onChanged, view]);
 
   const start = useCallback(async (entry: CatalogEmulator) => {
     setBusyId(entry.id);
@@ -711,190 +814,89 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
 
   const refused = importProblems(problems);
 
-  // Nothing installed from a release means nothing for the check to ask about,
-  // and a button whose only possible answer is "there was nothing to do" is a
-  // row explaining an absence. Most Decks are in exactly this state.
-  //
-  // This list's rows, not every row there is. `builds` covers the whole
-  // catalog, so an emulator installed from a release put the button under an
-  // empty ports list -- where pressing it then reported on the emulators.
+  // Nothing installed from a release means nothing for the check to ask about.
+  // This list's rows only: `builds` covers the whole catalog.
   const hasReleaseBuilds = entries.some(
     (entry) => builds[entry.id]?.channel === "github",
   );
 
-  return (
-    // Untitled section: SidebarNavigation already renders the tab's heading
-    // above it. The name goes on the intro row instead, which had to exist
-    // anyway -- and is needed there, because "Custom emulators" further down is
-    // labelled, which left the larger list above it looking like the unnamed
-    // preamble to it rather than the main thing on the tab.
-    <PanelSection>
-      <PanelSectionRow>
+  const installed = view === "installed";
+  const shown = [...entries]
+    .filter((entry) => (installed ? entry.present : !entry.present || justInstalled.includes(entry.id)))
+    .sort(byName);
+
+  const firstToInstall = shown.find((entry) => !entry.present)?.id;
+  const focusId = focusNext?.id ?? firstToInstall;
+  // The chip button on a failed read too: the dialog reads again, and is the
+  // way to the files whether or not this list could tell.
+  const hasFirmware = (entry: CatalogEmulator) =>
+    (firmware[entry.id]?.length ?? 0) > 0 || (firmwareUnread && !firmware[entry.id] && entry.firmware.length > 0);
+
+  const row = (entry: CatalogEmulator) => {
+    const actions = emulatorRowActions(entry);
+    // Five full-size icons run past the card's edge, so a row that has five
+    // gets narrower ones. Counted the way the buttons below decide.
+    const buttonCount = [
+      actions.register,
+      builds[entry.id] && !builds[entry.id].reason,
+      actions.gui,
+      installed && hasFirmware(entry),
+      actions.locate,
+      registered[entry.id],
+      actions.install || actions.remove,
+      actions.forget,
+    ].filter(Boolean).length;
+    const iconStyle = buttonCount >= 5 ? ICON_BUTTON_NARROW : ICON_BUTTON;
+    if (busyId === entry.id) {
+      // The same Field as every other row, with the bar in the description,
+      // so an installing row keeps its name's size and inset.
+      return (
         <Field
-          label={ports ? "Ready-made ports" : "Ready-made emulators"}
-          // Ends by pointing down the page. Somebody looking for an emulator
-          // that is not here has no reason to expect a second list further
-          // down, and finding it by accident is how the two came to look like
-          // rival lists rather than one leading into the other.
+          label={entry.name}
           description={
-            ports
-              ? "Native versions of single games, each naming the game it plays. Install one, then add your own copy of that game the usual way and pick it under Run with."
-              : "For the systems RetroArch does not cover. The system, file types and launch arguments are all set up for you. Not here? Add your own below."
-          }
-          childrenContainerWidth="min"
-        >
-          {/* Every button in the rows below is an icon on its own. On a desktop
-              these would be tooltips; Game Mode has no pointer to hover with, so
-              the meanings need a place a thumbstick can reach. Here, next to the
-              heading, rather than a legend row per section -- one press for all
-              of them, and no permanent block of text explaining buttons to
-              somebody who already knows them. */}
-          <DialogButton
-            onClick={() => openModal(<EmulatorLegendModal />)}
-            style={ICON_BUTTON}
-          >
-            <FaQuestion />
-          </DialogButton>
-        </Field>
-      </PanelSectionRow>
-
-      {/* Under the heading, not below a list of twenty-odd rows: updating is
-          half of what this tab is for. Only for emulators installed from a
-          release; flatpaks are already checked when the tab opens. */}
-      {hasReleaseBuilds && (
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            disabled={checking}
-            onClick={() => void runCheck()}
-            description={
-              checkNote ||
-              (ports
-                ? "Ports are not checked automatically — this asks each project directly, so it happens when you press it."
-                : "Emulators marked (GitHub) are not checked automatically — this asks each project directly, so it happens when you press it.")
-            }
-          >
-            {checking
-              ? "Checking..."
-              : ports
-                ? "Check for port updates"
-                : "Check for emulator updates"}
-          </ButtonItem>
-        </PanelSectionRow>
-      )}
-
-      {loading && (
-        <PanelSectionRow>
-          <Field label="Loading..." />
-        </PanelSectionRow>
-      )}
-
-      {!loading && loadFailed && (
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            description={`DeckyEmu didn't answer, so the list of ${ports ? "ports" : "emulators"} couldn't load.`}
-            onClick={load}
-          >
-            Try again
-          </ButtonItem>
-        </PanelSectionRow>
-      )}
-
-      {!loading && !loadFailed && entries.length === 0 && (
-        <PanelSectionRow>
-          <Field
-            description={
-              ports
-                ? "No ports to install here."
-                : "No emulators to install here."
-            }
-          />
-        </PanelSectionRow>
-      )}
-
-      {/* Above the list, because the emulator a refused definition describes is
-          the row that is *not* below -- reported after the catalog it is absent
-          from would be answering a question the reader has stopped asking. */}
-      {refused && (
-        <PanelSectionRow>
-          <Field
-            label={refused.label}
-            description={
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {refused.refusals.map((item) => (
-                  /* Wrapped rather than truncated, unlike a filename in a
-                     status row: this is the whole of what the user gets to act
-                     on, and half a reason is no reason. `anywhere` because the
-                     sentence carries a filename with no spaces in it. */
-                  <div key={item.headline} style={{ overflowWrap: "anywhere" }}>
-                    <div>{item.headline}</div>
-                    {/* A line per fault, indented under the file that has them.
-                        Run together they read as one broken thought instead of
-                        three separate things to fix, and the list of what is
-                        missing is exactly what gets lost. */}
-                    {item.details.map((detail) => (
-                      <div key={detail} style={{ paddingLeft: "12px" }}>
-                        {detail}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-                <div style={MUTED}>
-                  Fix the file and send it again, or remove it. Everything else
-                  below is unaffected.
-                </div>
-              </div>
-            }
-          />
-        </PanelSectionRow>
-      )}
-
-      {/* By name. The catalog's own order is the order entries were written
-          into the file, which is no order at all to read down — and it is the
-          list the firmware section below is compared against. */}
-      {[...entries].sort(byName).map((entry) => {
-        const actions = emulatorRowActions(entry);
-        return (
-        <PanelSectionRow key={entry.id}>
-          {busyId === entry.id ? (
-            /* The same Field as every other row, with the bar in the
-               description. Replacing the row outright made the emulator's name
-               jump to a different size and lose its inset, so an installing row
-               read as a different kind of thing wedged into the list. */
-            <Field
-              label={nameWithSource(entry)}
-              description={
-                <InstallProgress
-                  inline
-                  label={busyLabel || `Working on ${entry.name}`}
-                  percent={percent}
-                  status={status}
-                />
-              }
+            <InstallProgress
+              inline
+              label={busyLabel || `Working on ${entry.name}`}
+              percent={percent}
+              status={status}
             />
-          ) : (
-            <Field
-              label={nameWithSource(entry)}
-              description={
-                <>
-                  {describe(entry, builds[entry.id])}
-                  {/* The thing to do about either notice is update the
-                      emulator, and this row is where that happens. */}
-                  {(registered[entry.id]?.fix_notices ?? []).map((notice) => (
-                    <div key={notice.id} style={{ paddingTop: "4px", opacity: 0.9 }}>
-                      {notice.name}: {notice.note}
-                    </div>
-                  ))}
-                  {registered[entry.id]?.source_notice && (
-                    <div style={{ paddingTop: "4px", opacity: 0.9 }}>
-                      {registered[entry.id].source_notice}
-                    </div>
-                  )}
-                </>
-              }
-              childrenContainerWidth="min"
-            >
+          }
+        />
+      );
+    }
+    if (!installed && entry.present) {
+      return (
+        <Field label={entry.name} description={details(entry, builds[entry.id])} childrenContainerWidth="min">
+          <div style={{ fontSize: "13px", opacity: 0.8, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "6px" }}>
+            <FaCheckCircle style={{ color: STATE_COLOR.installed }} />
+            Installed
+          </div>
+        </Field>
+      );
+    }
+    return (
+      <Field
+        label={entry.name}
+        description={
+          <>
+            <div>{details(entry, builds[entry.id])}</div>
+            {installed && <NeedsLine items={needs(entry, firmware[entry.id], firmwareUnread)} />}
+            {/* The thing to do about either notice is update the emulator,
+                and this row is where that happens. */}
+            {(registered[entry.id]?.fix_notices ?? []).map((notice) => (
+              <div key={notice.id} style={{ paddingTop: "4px", opacity: 0.9 }}>
+                {notice.name}: {notice.note}
+              </div>
+            ))}
+            {registered[entry.id]?.source_notice && (
+              <div style={{ paddingTop: "4px", opacity: 0.9 }}>
+                {registered[entry.id].source_notice}
+              </div>
+            )}
+          </>
+        }
+        childrenContainerWidth="min"
+      >
               <div style={{ display: "flex", gap: "6px" }}>
                 {/* Installed elsewhere and never registered here: the only row
                     that would otherwise offer nothing but Remove, leaving no
@@ -903,7 +905,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                   <DialogButton
                     disabled={Boolean(busyId)}
                     onClick={() => register(entry)}
-                    style={ICON_BUTTON}
+                    style={iconStyle}
                     // Each icon's legend word goes in Steam's footer.
                     onOKActionDescription="Set up for adding games"
                   >
@@ -934,7 +936,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                         />,
                       )
                     }
-                    style={ICON_BUTTON}
+                    style={iconStyle}
                     onOKActionDescription="Version"
                   >
                     <FaCodeBranch />
@@ -947,7 +949,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                   <DialogButton
                     disabled={Boolean(busyId)}
                     onClick={() => openGui(entry)}
-                    style={ICON_BUTTON}
+                    style={iconStyle}
                     onOKActionDescription="Open the emulator"
                   >
                     <FaWindowMaximize />
@@ -961,10 +963,30 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                   <DialogButton
                     disabled={Boolean(busyId)}
                     onClick={() => locate(entry)}
-                    style={ICON_BUTTON}
+                    style={iconStyle}
                     onOKActionDescription="Point at the file"
                   >
                     <FaFolderOpen />
+                  </DialogButton>
+                )}
+                {/* The emulator's own files: what the last line says, and
+                    where they are sent, installed and removed. */}
+                {installed && hasFirmware(entry) && (
+                  <DialogButton
+                    disabled={Boolean(busyId)}
+                    onClick={() =>
+                      openModal(
+                        <FirmwareModal
+                          emulatorId={entry.id}
+                          emulatorName={entry.name}
+                          onReport={takeReport}
+                        />,
+                      )
+                    }
+                    style={iconStyle}
+                    onOKActionDescription="BIOS and firmware"
+                  >
+                    <FaMicrochip />
                   </DialogButton>
                 )}
                 {/* The registration's own details, on the row it came from
@@ -983,7 +1005,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                         />,
                       )
                     }
-                    style={ICON_BUTTON}
+                    style={iconStyle}
                     onOKActionDescription="Edit"
                   >
                     <FaPen />
@@ -1008,7 +1030,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                       // hit a password prompt nothing here can answer.
                       disabled={Boolean(busyId) || entry.scope === "system"}
                       onClick={() => confirmRemove(entry)}
-                      style={ICON_BUTTON}
+                      style={iconStyle}
                       onOKActionDescription="Uninstall"
                     >
                       <FaTrash />
@@ -1017,7 +1039,12 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                     <DialogButton
                       disabled={Boolean(busyId)}
                       onClick={() => confirmInstall(entry)}
-                      style={ICON_BUTTON}
+                      // The dialog opens on its first row, not on Import below.
+                      autoFocus={!installed && entry.id === focusId}
+                      // A new key remounts it, which is what lets autoFocus
+                      // move focus here again after an install.
+                      key={entry.id === focusNext?.id ? `focus-${focusNext.tick}` : "install"}
+                      style={iconStyle}
                       onOKActionDescription="Install"
                     >
                       <FaDownload />
@@ -1027,25 +1054,157 @@ export function EmulatorCatalogPanel({ onChanged, ports = false }: Props) {
                   <DialogButton
                     disabled={Boolean(busyId)}
                     onClick={() => confirmForget(entry)}
-                    style={ICON_BUTTON}
+                    style={iconStyle}
                     onOKActionDescription="Forget"
                   >
                     <FaEraser />
                   </DialogButton>
                 )}
               </div>
-            </Field>
-          )}
-        </PanelSectionRow>
-        );
-      })}
+      </Field>
+    );
+  };
 
+  const problemsRow = refused && (
+    <Field
+      label={refused.label}
+      description={
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {refused.refusals.map((item) => (
+            /* Wrapped rather than truncated: this is all the user gets to act
+               on. `anywhere` because it carries a filename without spaces. */
+            <div key={item.headline} style={{ overflowWrap: "anywhere" }}>
+              <div>{item.headline}</div>
+              {item.details.map((detail) => (
+                <div key={detail} style={{ paddingLeft: "12px" }}>
+                  {detail}
+                </div>
+              ))}
+            </div>
+          ))}
+          <div style={MUTED}>Fix the file and send it again, or remove it.</div>
+        </div>
+      }
+    />
+  );
 
-      {error && (
+  const loadingRow = loading ? (
+    <Field label="Loading..." />
+  ) : loadFailed ? (
+    <ButtonItem
+      layout="below"
+      description={`DeckyEmu didn't answer, so the list of ${ports ? "ports" : "emulators"} couldn't load.`}
+      onClick={load}
+    >
+      Try again
+    </ButtonItem>
+  ) : null;
+
+  const errorRow = error && (
+    <div style={{ color: "#e35d5d", fontSize: "13px", padding: "4px 0" }}>{error}</div>
+  );
+
+  if (!installed) {
+    return (
+      <>
+        {problemsRow}
+        {loadingRow}
+        {!loading && !loadFailed && shown.length === 0 && (
+          <Field
+            description={ports ? "Every port in the list is installed." : "Every emulator in the list is installed."}
+          />
+        )}
+        {shown.length > 0 && (
+          <ScrollList style={{ maxHeight: "44vh" }}>
+            {shown.map((entry) => (
+              <div key={entry.id}>{row(entry)}</div>
+            ))}
+          </ScrollList>
+        )}
+        {errorRow}
+        <div style={{ marginTop: "12px" }}>
+          <ButtonItem
+            layout="below"
+            description="A .deckyemu.json sent with Transfer to Deck. You see what it installs first."
+            onClick={() =>
+              openModal(
+                <ImportDefinitionModal
+                  onImported={() => {
+                    load();
+                    onChanged();
+                  }}
+                />,
+              )
+            }
+          >
+            Import a definition
+          </ButtonItem>
+        </div>
+      </>
+    );
+  }
+
+  const openInstall = () =>
+    openModal(
+      <CatalogInstallModal
+        ports={ports}
+        onChanged={() => {
+          load();
+          onChanged();
+        }}
+      />,
+    );
+
+  return (
+    // Untitled: SidebarNavigation already renders the tab's heading.
+    <PanelSection>
+      {!loading && !loadFailed && shown.length === 0 && (
         <PanelSectionRow>
-          <div style={{ color: "#e35d5d", fontSize: "13px", padding: "4px 0" }}>{error}</div>
+          <Field
+            description={
+              ports
+                ? "Native versions of single games. Install one, then add your own copy of the game the usual way."
+                : "For the systems RetroArch does not cover. Install one and the system, file types and launch arguments are set up for you."
+            }
+          />
         </PanelSectionRow>
       )}
+
+      {/* Getting another one and checking these for updates are what this
+          tab is for, so they lead it. The icons below have no labels, so
+          their meanings sit one press away. */}
+      <PanelSectionRow>
+        <Focusable style={{ display: "flex", gap: "8px", padding: "8px 0" }} flow-children="row">
+          <DialogButton style={{ flex: 1, minWidth: 0 }} onClick={openInstall}>
+            {ports ? "Install a port" : "Install an emulator"}
+          </DialogButton>
+          {hasReleaseBuilds && (
+            <DialogButton style={{ flex: 1, minWidth: 0 }} disabled={checking} onClick={() => void runCheck()}>
+              {checking ? "Checking..." : "Check for updates"}
+            </DialogButton>
+          )}
+          <DialogButton
+            onClick={() => openModal(<EmulatorLegendModal />)}
+            style={ICON_BUTTON}
+            onOKActionDescription="What the buttons mean"
+          >
+            <FaQuestion />
+          </DialogButton>
+        </Focusable>
+      </PanelSectionRow>
+      {checkNote && (
+        <PanelSectionRow>
+          <Field description={checkNote} />
+        </PanelSectionRow>
+      )}
+
+      {loadingRow && <PanelSectionRow>{loadingRow}</PanelSectionRow>}
+
+      {shown.map((entry) => (
+        <PanelSectionRow key={entry.id}>{row(entry)}</PanelSectionRow>
+      ))}
+
+      {errorRow && <PanelSectionRow>{errorRow}</PanelSectionRow>}
     </PanelSection>
   );
 }

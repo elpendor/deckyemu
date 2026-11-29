@@ -68,6 +68,9 @@ export const ICON_BUTTON: CSSProperties = {
  * Named for where it is used rather than for what it is, which is a wart: it
  * sits beside icon buttons in the same rows.
  */
+/** For a row of five or more, which run past the card at full width. */
+export const ICON_BUTTON_NARROW: CSSProperties = { ...ICON_BUTTON, width: "40px" };
+
 export const ICON_BUTTON_WIDE: CSSProperties = {
   ...ICON_BUTTON,
   width: "auto",

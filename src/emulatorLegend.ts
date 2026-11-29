@@ -57,6 +57,13 @@ export const EMULATOR_LEGEND: LegendEntry[] = [
       "It opens as a game, so the Steam button closes it.",
   },
   {
+    icon: "FaMicrochip",
+    label: "BIOS and firmware",
+    detail:
+      "The files only you can supply for this emulator, which its last line lists " +
+      "with a tick or a warning. Send, install or remove them here.",
+  },
+  {
     icon: "FaPen",
     label: "Edit",
     detail:

@@ -1,10 +1,7 @@
-import { ButtonItem, PanelSection, PanelSectionRow } from "./steamui";
 import { useCallback, useState } from "react";
 
 import { EmulatorCatalogPanel } from "./EmulatorCatalogPanel";
-import { ImportDefinitionModal } from "./ImportDefinitionModal";
 import { RegisteredEmulatorsPanel } from "./RegisteredEmulatorsPanel";
-import { openModal } from "./modalStack";
 
 interface Props {
   /** Re-read status/cores after a change, so a new port becomes selectable. */
@@ -16,8 +13,8 @@ interface Props {
  *
  * The list is the catalog filtered to ports, so installing, updating and
  * removing one are the rows and buttons that tab already has. Ports ship with
- * the plugin like every other entry; the import button below is for one that
- * does not.
+ * the plugin like every other entry; the install dialog imports one that does
+ * not.
  */
 export function PortsPanel({ onChanged }: Props) {
   // As on the emulators tab: installing above registers a port below.
@@ -31,17 +28,6 @@ export function PortsPanel({ onChanged }: Props) {
     <>
       <EmulatorCatalogPanel onChanged={afterChange} ports />
       <RegisteredEmulatorsPanel onChanged={afterChange} ports reloadKey={changes} />
-      <PanelSection>
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            description="A .deckyemu.json somebody gave you, sent with Transfer to Deck. One file can hold several. You are shown what each one installs before anything happens."
-            onClick={() => openModal(<ImportDefinitionModal onImported={afterChange} />)}
-          >
-            Import a definition
-          </ButtonItem>
-        </PanelSectionRow>
-      </PanelSection>
     </>
   );
 }

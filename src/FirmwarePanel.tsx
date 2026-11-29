@@ -6,7 +6,7 @@ import {
   PanelSectionRow,
 } from "./steamui";
 import { toaster } from "./host";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   FaCheckCircle,
   FaDownload,
@@ -87,9 +87,13 @@ interface Props {
   reloadKey?: number;
   /** RetroArch's BIOS files alone, for its own tab; otherwise every other. */
   retroarch?: boolean;
+  /** One emulator's requirements alone, without the section, for its dialog. */
+  only?: string;
+  /** Told each time the report is read, so a summary elsewhere keeps up. */
+  onReport?: (report: FirmwareReport) => void;
 }
 
-export function FirmwarePanel({ reloadKey = 0, retroarch = false }: Props) {
+export function FirmwarePanel({ reloadKey = 0, retroarch = false, only, onReport }: Props) {
   const [report, setReport] = useState<FirmwareReport | null>(null);
   const [busy, setBusy] = useState("");
 
@@ -123,12 +127,15 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false }: Props) {
       .catch((error) => console.error("[deckyemu] could not tidy firmware", error))
       .finally(() => {
         callWithRetry(firmwareStatus)
-          .then(setReport)
+          .then((read) => {
+            setReport(read);
+            onReport?.(read);
+          })
           .catch((error) =>
             console.error("[deckyemu] could not read firmware status", error),
           );
       });
-  }, []);
+  }, [onReport]);
 
   useEffect(load, [load, reloadKey]);
 
@@ -388,8 +395,8 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false }: Props) {
 
   // Nothing installed that wants firmware: say nothing at all rather than
   // showing an empty section.
-  const groups = (report?.emulators ?? []).filter(
-    (emulator) => (emulator.id === "retroarch") === retroarch,
+  const groups = (report?.emulators ?? []).filter((emulator) =>
+    only ? emulator.id === only : (emulator.id === "retroarch") === retroarch,
   );
   if (groups.length === 0) return null;
 
@@ -398,11 +405,14 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false }: Props) {
      two it is and what to press. A third symbol would be a thing to learn for a
      distinction already spelled out an inch to the right. */
 
+  const Frame = only ? Fragment : PanelSection;
   return (
-    <PanelSection title={retroarch ? "BIOS" : "BIOS and firmware"}>
-      <PanelSectionRow>
-        <Field description="Some systems need files only you can supply. They are never downloaded by this plugin — send one from another device and it is put where the emulator reads it." />
-      </PanelSectionRow>
+    <Frame {...(only ? {} : { title: retroarch ? "BIOS" : "BIOS and firmware" })}>
+      {!only && (
+        <PanelSectionRow>
+          <Field description="Some systems need files only you can supply. They are never downloaded by this plugin — send one from another device and it is put where the emulator reads it." />
+        </PanelSectionRow>
+      )}
 
       {/* Grouped under the emulator, and in the same order as every other list
           of emulators in the plugin. Three of these ask for more than one file
@@ -411,8 +421,9 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false }: Props) {
           already said. */}
       {[...groups].sort(byName).map((emulator) => (
         <div key={emulator.id}>
-          {/* On RetroArch's own tab the tab already names it. */}
-          {!retroarch && (
+          {/* On RetroArch's own tab the tab already names it, and in an
+              emulator's own dialog the title does. */}
+          {!retroarch && !only && (
             <PanelSectionRow>
               <div style={{ fontWeight: 600, padding: "10px 0 2px" }}>{emulator.name}</div>
             </PanelSectionRow>
@@ -628,6 +639,6 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false }: Props) {
 
         </div>
       ))}
-    </PanelSection>
+    </Frame>
   );
 }

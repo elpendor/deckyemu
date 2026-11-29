@@ -7,12 +7,17 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
 ## Installing an emulator
 
-![The Emulators tab, listing ready-made emulators with the system and file types
-each one handles.](images/installing-an-emulator.jpg)
+![The Emulators tab, listing the installed emulators with each one's system and
+source, and a tick beside each BIOS or key file in place.](images/installing-an-emulator.jpg)
 
-The **Emulators** tab lists emulators for the systems RetroArch doesn't cover.
-Press install and you get the emulator downloaded and set up — the system, the
-file types it accepts and its launch arguments all filled in.
+The **Emulators** tab lists the emulators you have installed. **Install an
+emulator** at the top opens the rest: emulators for the systems RetroArch doesn't
+cover. Press install on one and you get it downloaded and set up — the system,
+the file types it accepts and its launch arguments all filled in.
+
+Each row says the system, where the build comes from, and whether an update is
+waiting. Its last line lists the files only you can supply, with a tick for each
+one in place and a warning for each one missing.
 
 | Emulator | System | Installed from |
 | --- | --- | --- |
@@ -86,10 +91,9 @@ files, keys or firmware that are yours to dump and that DeckyEmu will never
 download. PCSX2 and xemu won't boot without them. The install prompt tells you
 which ones before it starts.
 
-A **BIOS and firmware** section appears under the emulator list once you've
-installed something that needs files. Send them from another device and they're
-recognised by name and put where the emulator reads them. Press **Install** and
-that's the whole step.
+The chip button on an emulator's row opens its **BIOS and firmware**. Send the
+files from another device and they're recognised by name and put where the
+emulator reads them. Press **Install** and that's the whole step.
 
 > **Anything already in place is never overwritten.** A dump you put there by
 > hand is left alone, and only a placeholder the emulator wrote for you to fill
@@ -291,10 +295,10 @@ To use it, add a motion source to the emulator's own controller settings, all at
 | Ryujinx | Motion backend set to **CemuHook** |
 | Azahar | Motion device set to the **UDP** engine |
 
-> **Tools are a separate list from BIOS and firmware on purpose.** Everything
-> under BIOS and firmware is yours, and none of it is ever downloaded. Everything
-> under Tools is fetched from the project that publishes it, and each row says
-> which. Installing Ryujinx or Cemu tells you the motion server is coming before
+> **Tools are kept apart from BIOS and firmware on purpose.** Everything an
+> emulator's BIOS and firmware lists is yours, and none of it is ever
+> downloaded. Everything under Tools is fetched from the project that publishes
+> it, and each row says which. Installing Ryujinx or Cemu tells you the motion server is coming before
 > it's downloaded.
 
 ### My game still ignores the Deck's tilt
@@ -509,7 +513,7 @@ Anything else can still be set up for you by importing a small JSON file that
 describes it:
 
 1. Send the `.deckyemu.json` over **Transfer**, or press **Import a definition**
-   at the bottom of this tab to reach one already on your Deck.
+   at the bottom of **Install an emulator** to reach one already on your Deck.
 2. Press **Import**.
 
 It then behaves like any other entry — right system, right file extensions,
@@ -558,7 +562,7 @@ the system, and its saves get backed up with the rest.
 
 **A port that isn't in the table can still be added.** Import a definition,
 exactly as you would for an emulator: send a `.deckyemu.json` over **Transfer**
-and press **Import**. One file can hold several, and each is checked on its own,
+and press **Import**, or find it under **Install a port → Import a definition**. One file can hold several, and each is checked on its own,
 so one bad entry costs only itself. An imported one then behaves exactly like
 the nine above, except that it's never marked as verified — nobody here has run
 it.
@@ -629,11 +633,11 @@ RetroArch is around 400MB.
 
 Nothing updates on its own. An emulator moves when you ask it to.
 
-### The ones marked (GitHub)
+### The ones from GitHub
 
 RPCS3, Azahar, Vita3K and Xenia Canary publish no Flatpak, so DeckyEmu
-downloads them from the projects' own release pages. That's what the
-**(GitHub)** next to their names means. They move between builds like the rest,
+downloads them from the projects' own release pages. That's what **GitHub** on
+their rows means. They move between builds like the rest,
 with two differences.
 
 **Whether an update exists isn't checked when the tab opens.** Finding out means
@@ -641,9 +645,8 @@ asking each project's repository directly, one request per emulator, and a tab
 that did that every time you walked past it would be spending your connection on
 a question nobody asked.
 
-So there's a **Check for emulator updates** button at the foot of the Emulators
-tab, and a **Check for port updates** at the foot of the Ports tab. Each asks
-about the list it sits under and counts only that list. Press it and the rows
+So there's a **Check for updates** button at the top of the Emulators tab and
+of the Ports tab. Each asks about its own tab's list and counts only that list. Press it and the rows
 say *update available* where there is one, and the button tells you what it
 found.
 
@@ -688,7 +691,7 @@ The Emulators tab has two lists:
 
 | List | What it is |
 | --- | --- |
-| **Ready-made emulators** | The catalog — what DeckyEmu knows how to install and set up. Once one is set up, the pencil on its row edits its system, file types and launch arguments |
+| **Installed emulators** | The ones from the catalog — what DeckyEmu knows how to install and set up. The pencil on a row edits its system, file types and launch arguments |
 | **Your own emulators** | Emulators you added by hand, edited the same way |
 
 For anything the catalog doesn't cover, register a standalone emulator by hand

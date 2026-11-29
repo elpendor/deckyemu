@@ -709,6 +709,8 @@ def listing(database_extensions, installed_ids=()):
                 # so its extensions are not a useful description of what it
                 # takes -- ".iso .gcm" is every disc the user owns.
                 "needs_what": (entry.get("needs") or {}).get("what", ""),
+                # The same in a few words, under the installed port.
+                "needs_short": (entry.get("needs") or {}).get("short", ""),
                 # And which game, which is what identifies a port.
                 "plays": entry.get("plays", ""),
                 "source_file": entry.get("source_file", ""),

@@ -124,7 +124,9 @@ OPTIONAL = {
             "system. Listed under Ports instead of Emulators; everything else "
             "about it -- install, setup, launching -- is the same.",
     "needs": "The one file a port wants, as {'what': <a line naming it>, "
-             "'extensions': [...], 'id': {'at': <offset>, 'is': [...]}}. A port "
+             "'short': <the same in a few words, e.g. 'Your ROM: US'>, "
+             "'extensions': [...], 'id': {'at': <offset>, 'is': [...]}}. "
+             "`short` is optional and shown under the installed port. A port "
              "plays a single game, so it is offered for a file that answers to "
              "this rather than for everything its system covers. `id` is "
              "optional and reads bytes at `at`: a file that reads as something "
@@ -921,6 +923,8 @@ COMPRESSED_EXTENSIONS = frozenset({
 #: How many bytes of a file `needs.id` may look at. A disc's id sits in its
 #: first sector; anything further in is a different kind of check.
 MAX_ID_OFFSET = 4096
+#: `needs.short` sits on one line under an installed port.
+MAX_NEEDS_SHORT = 60
 
 
 #: A SHA-1 as the ports publish theirs, in either case.
@@ -1029,6 +1033,10 @@ def _validate_needs(entry_id, entry):
     what = spec.get("what")
     if not isinstance(what, str) or not what.strip():
         bad("'what' must be a line naming the file, shown wherever the port is")
+    short = spec.get("short")
+    if short is not None and (not isinstance(short, str) or not short.strip()
+                              or len(short) > MAX_NEEDS_SHORT):
+        bad("'short' must be a few words, at most %d characters" % MAX_NEEDS_SHORT)
     extensions = spec.get("extensions")
     if not isinstance(extensions, list) or not extensions:
         bad("'extensions' must be a non-empty list of file extensions")
@@ -1081,7 +1089,7 @@ def _validate_needs(entry_id, entry):
                 "such file would be refused. Drop the hashes, or drop those "
                 "extensions." % ", ".join(repr(one) for one in packed))
 
-    unknown = sorted(set(spec) - {"what", "extensions", "id", "sha1"})
+    unknown = sorted(set(spec) - {"what", "short", "extensions", "id", "sha1"})
     if unknown:
         bad("unknown key(s) %s" % ", ".join(repr(name) for name in unknown))
     return problems

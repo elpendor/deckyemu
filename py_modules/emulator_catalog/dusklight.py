@@ -20,6 +20,7 @@ ENTRY = {
     "needs": {
         "what": "a GameCube disc image of the game (.iso, not a compressed "
                 ".rvz)",
+        "short": "Your disc image: .iso, not .rvz",
         "extensions": ["iso", "gcm"],
         "id": {
             "at": 0,

@@ -25,6 +25,7 @@ ENTRY = {
     "databases": ["Nintendo - Nintendo 64"],
     "needs": {
         "what": "your own ROM of the game, US 1.0 or 1.1",
+        "short": "Your ROM: US 1.0 or 1.1",
         "extensions": ["z64", "n64", "v64"],
         "id": {
             "at": 60,

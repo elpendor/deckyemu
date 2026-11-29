@@ -19,8 +19,8 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 3. Read it, then confirm.
 4. The emulator appears under **Emulators**, alongside the built-in ones.
 
-You can get there from the other end too. **Emulators → Import a definition**
-lists every `.deckyemu.json` waiting in your transfer folder, including one you
+You can get there from the other end too. **Emulators → Install an emulator →
+Import a definition** lists every `.deckyemu.json` waiting in your transfer folder, including one you
 sent in an earlier session. That dialog has its own **Transfer to Deck** button,
 so you can send and import a definition without leaving it.
 

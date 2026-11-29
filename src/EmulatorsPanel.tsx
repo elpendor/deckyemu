@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 
 import { EmulatorCatalogPanel } from "./EmulatorCatalogPanel";
 import { RegisteredEmulatorsPanel } from "./RegisteredEmulatorsPanel";
-import { FirmwarePanel } from "./FirmwarePanel";
 import { ToolsPanel } from "./ToolsPanel";
 
 interface Props {
@@ -11,11 +10,8 @@ interface Props {
 }
 
 export function EmulatorsPanel({ onChanged }: Props) {
-  // Bumped whenever an emulator is installed, removed or registered, and read
-  // by the firmware section below. It loads once on mount, so installing RPCS3
-  // from the list above left the firmware it needs missing from a panel three
-  // rows further down — and the only way to see it was to leave the settings
-  // page and come back.
+  // Bumped whenever an emulator is installed, removed or registered, so the
+  // sections below, which load once on mount, read again.
   const [changes, setChanges] = useState(0);
 
   const afterChange = useCallback(() => {
@@ -26,11 +22,8 @@ export function EmulatorsPanel({ onChanged }: Props) {
   return (
     <>
       <EmulatorCatalogPanel onChanged={afterChange} />
-      <FirmwarePanel reloadKey={changes} />
-      {/* Under firmware, and separate from it: one section is the user's own
-          dumps and promises nothing on it is downloaded, the other is what
-          this plugin fetches. Neither can say that plainly if they are
-          merged. */}
+      {/* Each emulator's BIOS and firmware are on its own row now. Tools are
+          what this plugin fetches, said apart from the user's own dumps. */}
       <ToolsPanel reloadKey={changes} />
 
       <RegisteredEmulatorsPanel onChanged={afterChange} reloadKey={changes} />

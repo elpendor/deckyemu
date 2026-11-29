@@ -12,7 +12,6 @@ import { FaPen, FaTrash } from "react-icons/fa";
 
 import { listEmulatorCatalog, listEmulators, removeEmulator, type CustomEmulator } from "./backend";
 import { EmulatorEditorModal } from "./EmulatorEditorModal";
-import { ImportDefinitionModal } from "./ImportDefinitionModal";
 import { byName } from "./order";
 import { registeredDescription } from "./registeredEmulator";
 import { callWithRetry } from "./timeout";
@@ -122,7 +121,7 @@ export function RegisteredEmulatorsPanel({
             ports
               ? "Ports set up for adding games that the list above does not show."
               : emulators.length === 0
-                ? "Not in the list above? Point the plugin at a Flatpak or executable of your own and tell it which system it runs."
+                ? "Not under Install an emulator? Point the plugin at a Flatpak or executable of your own and tell it which system it runs."
                 : "Emulators you added by hand. Edit one to change its system, file types or launch arguments."
           }
         />
@@ -172,32 +171,14 @@ export function RegisteredEmulatorsPanel({
       ))}
 
       {/* Only for emulators. A port is a recipe for one game from a list
-          somebody wrote; there is nothing to describe by hand, and the way to
-          get another is to import a list. */}
+          somebody wrote; there is nothing to describe by hand. Importing a
+          definition, for either, is in the install dialog. */}
       {!ports && (
-        <>
-          <PanelSectionRow>
-            <ButtonItem layout="below" onClick={() => edit()}>
-              Add an emulator
-            </ButtonItem>
-          </PanelSectionRow>
-
-          {/* Beside adding one by hand, because it is the same errand reached a
-              different way: an emulator this plugin does not ship, made usable.
-              The only route in used to be the transfer dialog's received list,
-              which holds what this session took delivery of -- so a definition
-              sent before a reload sat in the folder with nothing able to open
-              it. */}
-          <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              description="A .deckyemu.json somebody gave you, sent with Transfer to Deck. You are shown what it installs before anything happens."
-              onClick={() => openModal(<ImportDefinitionModal onImported={afterChange} />)}
-            >
-              Import a definition
-            </ButtonItem>
-          </PanelSectionRow>
-        </>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={() => edit()}>
+            Add an emulator
+          </ButtonItem>
+        </PanelSectionRow>
       )}
     </PanelSection>
   );

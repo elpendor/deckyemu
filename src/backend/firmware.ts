@@ -143,6 +143,8 @@ export interface CatalogEmulator {
   port?: boolean;
   /** The file a port wants, in its own words. Empty for an emulator. */
   needs_what?: string;
+  /** `needs_what` in a few words, shown under the installed port. */
+  needs_short?: string;
   /** The game a port plays, which is what identifies it. Empty otherwise. */
   plays?: string;
   /** Full system name, e.g. "PlayStation 2". */

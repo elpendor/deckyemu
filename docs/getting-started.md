@@ -53,7 +53,7 @@ Worth knowing:
   offered to the emulator that needs them — see
   [step 2](#2-get-something-to-run-it). xemu's two files are the exception:
   they're told apart by size rather than name, so send those from their own row
-  under **BIOS and firmware**.
+  in xemu's **BIOS and firmware** (the chip button on its row).
 - **Send whole games.** For a multi-disc or `.cue`/`.bin` game, send every file.
   DeckyEmu won't file a game it can't account for in full.
 
@@ -116,9 +116,9 @@ Two things to expect:
 
 - **Installing isn't always enough to play.** Some systems need BIOS files, keys
   or firmware that are yours to dump and that DeckyEmu will never download.
-  You're told which before the download starts, and a **BIOS and firmware**
-  section appears under the emulator list showing what's still missing. Send
-  those files the same way as a ROM and press **Install** on the row.
+  You're told which before the download starts, and the emulator's row then
+  lists them, with a warning on each one still missing. Send those files the
+  same way as a ROM, open the row's **BIOS and firmware** and press **Install**.
 - **Controller bindings and fullscreen get written for you**, because several of
   these emulators bind a keyboard and start windowed as they ship.
 
@@ -329,7 +329,7 @@ and a set missing a disc isn't offered at all.
 | An emulator closes immediately | For a hand-supplied AppImage, the execute bit is usually missing. Re-saving it in the editor repairs that |
 | A game worked and stopped after an emulator update | Open that emulator's version dialog and pick an earlier build. Choosing one also holds it, so nothing moves it back |
 | An emulator you held updated anyway | The hold was released, or it isn't the one you held — a held row says *held* under its name |
-| A game won't boot and the system needs firmware | Check **BIOS and firmware**. A missing file looks exactly like a game failing |
+| A game won't boot and the system needs firmware | Check the emulator's row on the Emulators tab for a warning. A missing file looks exactly like a game failing |
 | A bookmarked transfer link stopped working | Either **Trusted devices** is set to a new link each session, or **Reset link** was pressed |
 | A ROM stayed in `transfer/` after adding | Something was unaccounted for: a disc the playlist names, or a different dump of the same name already filed |
 | The cover or the name is wrong | The pencil on its row in **Add games**, then pick the right match; or the pencil on an added game |
