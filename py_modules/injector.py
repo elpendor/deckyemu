@@ -44,9 +44,76 @@ RETRY_MAX_SECONDS = 60
 
 BINDING = "__deckyemuHost"
 
+#: A Steam UI page that goes away this soon after we attach, before our tab has
+#: rendered, and is replaced by a new one, may be a boot we broke.
+EARLY_LOSS_SECONDS = 60
+#: That many in a row on one Steam UI build with one DeckyEmu version, and the
+#: injector stands aside until either changes or the rescue page restarts it.
+GUARD_AFTER = 3
+
+RUN_DIR = os.path.join(appenv.ROOT, "run")
+BOOT_LOSSES = "boot-losses.json"
+RENDERED_ON = "rendered-on.json"
+#: Rewritten by every Steam client update, so its size and time name the UI
+#: build before a page exists to ask.
+STEAMUI_LIBRARY = os.path.join(appenv.USER_HOME, ".local", "share", "Steam", "steamui", "library.js")
+
 
 def _js(value):
     return json.dumps(value, default=str)
+
+
+def steam_ui_build():
+    """The installed Steam UI build, as "size-mtime", or "" if unknown."""
+    try:
+        stat = os.stat(STEAMUI_LIBRARY)
+    except OSError:
+        return ""
+    return "%d-%d" % (stat.st_size, int(stat.st_mtime))
+
+
+def _read_run(name):
+    try:
+        with open(os.path.join(RUN_DIR, name), encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_run(name, data):
+    try:
+        os.makedirs(RUN_DIR, exist_ok=True)
+        path = os.path.join(RUN_DIR, name)
+        with open(path + ".tmp", "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+        os.replace(path + ".tmp", path)
+    except OSError:
+        appenv.logger.exception("Could not write %s", name)
+
+
+def _this_boot():
+    return {"build": steam_ui_build(), "version": appenv.VERSION}
+
+
+def standing_aside():
+    """Whether early losses on this Steam build and version reached GUARD_AFTER."""
+    losses = _read_run(BOOT_LOSSES)
+    same = all(losses.get(key) == value for key, value in _this_boot().items())
+    return same and int(losses.get("losses") or 0) >= GUARD_AFTER
+
+
+def clear_boot_losses():
+    """Forget the early losses, so the next page is attached again."""
+    try:
+        os.remove(os.path.join(RUN_DIR, BOOT_LOSSES))
+    except OSError:
+        pass
+
+
+def last_rendered():
+    """{"build", "version"} of the last boot our tab rendered in, or {}."""
+    return _read_run(RENDERED_ON)
 
 
 class Injector:
@@ -78,6 +145,9 @@ class Injector:
             "late": None,
         }
         self.on_bundle_started = None
+        #: Called when the wait for our tab runs out with the preload in.
+        self.on_tab_missing = None
+        self._rendered_here = False
 
     # --- the outside world
     # -----------------------------------------------------
@@ -113,6 +183,9 @@ class Injector:
 
     def _run(self):
         lost, again_at, retry = None, 0.0, RETRY_SECONDS
+        # A page lost early, counted once Steam lists a new one: our connection
+        # dropping while the page stays is not a lost boot.
+        early = None
         while not self._stop.is_set():
             try:
                 target = cdp.ui_page(cdp.targets())
@@ -120,11 +193,25 @@ class Injector:
             except (OSError, ValueError, http.client.HTTPException):
                 target = None
                 self.state["steam"] = "not running"
+            if target and early and target.get("id") != early:
+                self._note_early_loss()
+            if target and early:
+                early = None
             # A new page is attached at once: its boot is the race to win. The
             # page we just lost is still listed only when our connection went
             # and the page did not; it is attached again, as a service restart
             # would, after a pause that doubles while attaching keeps failing.
             if target and (target.get("id") != lost or time.monotonic() >= again_at):
+                if standing_aside():
+                    if self.state.get("steam") != "standing aside":
+                        appenv.logger.error(
+                            "Standing aside: Steam's UI closed soon after we attached %d times in a"
+                            " row on this Steam build. A Steam or DeckyEmu update, or Restart on the"
+                            " rescue page, tries again.", GUARD_AFTER)
+                    self.state["steam"] = "standing aside"
+                    lost, again_at = target.get("id"), time.monotonic() + 5
+                    self._stop.wait(POLL_SECONDS)
+                    continue
                 try:
                     self._tend(target)
                 except Exception:  # noqa: BLE001 - the loop must outlive any one page
@@ -135,12 +222,29 @@ class Injector:
                     self.state["page"] = None
                     self.state["bundle"] = "not loaded"
                 attached = self.state.get("attached_at")
+                if attached and not self._rendered_here and time.time() - attached < EARLY_LOSS_SECONDS:
+                    early = target.get("id")
                 retry = RETRY_SECONDS if attached or target.get("id") != lost else min(retry * 2, RETRY_MAX_SECONDS)
                 lost, again_at = target.get("id"), time.monotonic() + retry
                 self.state["attached_at"] = None
             self._stop.wait(POLL_SECONDS)
 
+    def _note_early_loss(self):
+        boot = _this_boot()
+        losses = _read_run(BOOT_LOSSES)
+        same = all(losses.get(key) == value for key, value in boot.items())
+        count = (int(losses.get("losses") or 0) if same else 0) + 1
+        _write_run(BOOT_LOSSES, dict(boot, losses=count, at=time.time()))
+        appenv.logger.warning("Steam's UI closed within %ds of our attaching, before our tab showed"
+                              " (%d of %d)", EARLY_LOSS_SECONDS, count, GUARD_AFTER)
+
+    def _note_rendered(self):
+        self._rendered_here = True
+        clear_boot_losses()
+        _write_run(RENDERED_ON, _this_boot())
+
     def _tend(self, target):
+        self._rendered_here = False
         page = cdp.Page(target["webSocketDebuggerUrl"])
         try:
             self._tend_page(page, target)
@@ -341,12 +445,21 @@ class Injector:
                 self.state["bundle"] = "waiting for Steam to show our tab"
                 appenv.logger.error("Our Quick Access tab has not rendered after %ds: %s",
                                     RENDER_WAIT_SECONDS, json.dumps(status))
+                # Only with the preload in the page: without it, nothing here
+                # says whether Steam or this version is at fault.
+                if status and self.on_tab_missing:
+                    try:
+                        self.on_tab_missing()
+                    except Exception:  # noqa: BLE001
+                        appenv.logger.exception("on_tab_missing failed")
             time.sleep(LATE_RENDER_POLL_SECONDS if late else 0.5)
         if page.closed.is_set():
             return
         if late:
             appenv.logger.info("Our Quick Access tab rendered after all")
         self.state["rendered"] = True
+        if not self._rendered_here:
+            self._note_rendered()
         # The panel calls the backend as soon as it starts.
         while not self._ready.wait(0.5):
             if page.closed.is_set():

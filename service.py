@@ -119,6 +119,7 @@ class Service:
         self.ready = threading.Event()
         self.injector = injector.Injector(APP_DIR, self.dispatch, self.ready)
         self.injector.on_bundle_started = self.mark_healthy
+        self.injector.on_tab_missing = self.tab_missing
         self.host = hostcalls.HostCalls(self)
         self.rescue = rescue.Rescue(self.rescue_status, {
             "update": self.rescue_update,
@@ -182,6 +183,27 @@ class Service:
         except OSError:
             appenv.logger.exception("Could not record this version as healthy")
 
+    def tab_missing(self):
+        """Our tab did not render. Whose fault is it?
+
+        If an older version rendered it on this same Steam build, this one broke
+        it and stays unconfirmed, so the launcher goes back. If none did, Steam
+        changed under us: going back cannot help, and would undo the update
+        most likely to carry the fix.
+        """
+        import injector
+
+        if self.healthy:
+            return
+        shown = injector.last_rendered()
+        if shown.get("build") == injector.steam_ui_build() and shown.get("version") != appenv.VERSION:
+            appenv.logger.error("Our tab showed on this Steam build with %s and not with this version;"
+                                " leaving it unconfirmed", shown.get("version"))
+            return
+        appenv.logger.warning("Our tab is missing, but no other version showed it on this Steam build:"
+                              " Steam changed, so this version is kept")
+        self.mark_healthy()
+
     def _health_without_steam(self):
         time.sleep(HEALTHY_WITHOUT_STEAM_SECONDS)
         if not self.healthy and self.injector.state.get("steam") == "not running":
@@ -211,6 +233,8 @@ class Service:
             return {"version": appenv.VERSION, "standby": True,
                     "checks": [("In use", using.strip(), "warn"),
                                ("This version", "off", "warn")]}
+        import injector
+
         state = self.injector.state
         versions = self.selfupdate.status()
         steam = state.get("steam") or "unknown"
@@ -218,7 +242,9 @@ class Service:
         # (label, what it is, "ok" | "bad" | "warn") for the page's status card.
         checks = [
             ("Service", "running", "ok"),
-            ("Steam's UI", steam, "ok" if steam == "running" else "bad"),
+            ("Steam's UI", "closed %d times as DeckyEmu loaded, so DeckyEmu stood aside."
+             " Restart tries again" % injector.GUARD_AFTER
+             if steam == "standing aside" else steam, "ok" if steam == "running" else "bad"),
             ("Quick Access tab", "showing" if state.get("rendered") else "not showing",
              "ok" if state.get("rendered") else "bad"),
             ("Panel", bundle, "ok" if bundle == "loaded" else "bad"),
@@ -294,6 +320,10 @@ class Service:
         self.request_restart(0.5)
 
     def rescue_restart(self):
+        import injector
+
+        # Pressing Restart is asking to try again, guard or not.
+        injector.clear_boot_losses()
         self.request_restart()
         return True, "DeckyEmu is restarting."
 

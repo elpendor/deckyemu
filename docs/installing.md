@@ -77,7 +77,13 @@ answering at all, the tile restarts it, and if that doesn't help it goes back to
 the version before.
 
 An update that fails to start three times is rolled back on its own, and the
-tile says so.
+tile says so. One whose tab is missing only because a Steam update moved
+something is kept instead: no earlier version showed the tab on that Steam
+either, so going back would not help.
+
+If Steam's UI keeps closing right as DeckyEmu loads, three times in a row,
+DeckyEmu stands aside so Steam can start without it. The tile says so, and its
+**Restart** tries again; so does the next Steam or DeckyEmu update.
 
 While the plugin version is the one in use, the tile says so and offers **Use
 this version instead**, which switches back to the standalone version and

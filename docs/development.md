@@ -46,7 +46,12 @@ inside Steam's UI over Steam's remote-debugging port:
 
 Updates install beside the running version and switch over only once whole;
 `launcher.py` goes back to the previous version if a new one never reports
-healthy. The library tile runs `rescue.sh`, which opens the rescue page in
+healthy. A version whose tab never renders reports healthy anyway when no
+version has rendered on that Steam UI build (`run/rendered-on.json`), since the
+fault is then Steam's. Three Steam UI pages lost within a minute of attaching,
+before the tab rendered, make the injector stand aside for that Steam build and
+version (`run/boot-losses.json`) until either changes or the rescue page's
+Restart clears it. The library tile runs `rescue.sh`, which opens the rescue page in
 Steam's browser even when nothing else of DeckyEmu works.
 
 **Core selection drives artwork lookup.** Every core installed through
