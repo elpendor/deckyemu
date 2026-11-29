@@ -106,6 +106,8 @@ cat > "$UNPACK" <<EOF
 PLUGIN_DIR='${PLUGIN_DIR}'
 DECK_USER='${DECK_USER}'
 STAGING='${STAGING}'
+VERSION='$(node -p 'require("./package.json").version')'
+BUILD='$(git rev-parse --short HEAD 2>/dev/null || echo dev)'
 EOF
 
 cat >> "$UNPACK" <<'EOF'
@@ -144,18 +146,20 @@ mark_deployed() {
   # Carry the build stamp across. It is CI's, not ours, and not in the payload,
   # so without this a deploy onto a released install drops which release it is.
   # Marked as deployed over: the files beside it are no longer the ones CI
-  # built, and the reset actions refuse on a release.
+  # built, and the reset actions refuse on a release. The version and commit
+  # are the deploy's, as deploy.sh writes them, or the Updates tab offers the
+  # very version already running.
   $SUDO python3 -c 'import json, sys
-path = sys.argv[1]
+path, version, build = sys.argv[1:4]
 try:
     with open(path, encoding="utf-8") as handle:
         stamp = json.load(handle)
 except (OSError, ValueError):
     stamp = {}
-stamp["deployed"] = True
+stamp.update(deployed=True, version=version, build=build)
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(stamp, handle, indent=2)
-' "$1"
+' "$1" "$VERSION" "$BUILD"
 }
 
 rm -rf "$STAGE"
