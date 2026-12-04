@@ -148,7 +148,10 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  49  hiding all messages hides RetroArch's achievement messages too
 #  50  RetroArch opens fullscreen (the override file, rewritten with them)
 #  51  RetroArch's pad folder carries its own profiles beside the Steam pad's
-FORMAT_VERSION = 51
+#  52  a program that is not a flatpak keeps Steam's overlay (a desktop's menu)
+#  53  on a desktop RetroArch draws through X11, and Guide is Steam's alone
+#  54  the pad profiles are copied again, from a folder that has some
+FORMAT_VERSION = 54
 
 
 def _slug(title):
