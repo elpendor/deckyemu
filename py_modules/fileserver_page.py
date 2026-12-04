@@ -24,6 +24,8 @@ centred column so a desktop browser does not stretch a line of text across a
 import base64
 import html
 
+import hardware
+
 
 # An upload arrow over a tray, drawn rather than borrowed so it needs no asset.
 #
@@ -222,7 +224,7 @@ _STYLE = """
 # The upload page's behaviour, kept out of the format string for the same reason
 # as the stylesheet: it builds a percentage, and `'%'` inside a %-formatted
 # template would have to be written `'%%'`.
-_SCRIPT = """
+_SCRIPT = hardware.say("""
 const queue = document.getElementById('queue');
 const zone = document.getElementById('zone');
 const already = document.getElementById('already');
@@ -650,7 +652,7 @@ function enqueue(file) {
                  stalls: 0, tries: 0, timer: 0, system: system });
   pump();
 }
-"""
+""")
 
 
 def code_page(locked, remaining, bad=False, digits=6):
@@ -670,16 +672,16 @@ def code_page(locked, remaining, bad=False, digits=6):
         # the transfer" left them looking for a control with that name, which
         # does not exist.
         message = (
-            '<p class="bad">Too many wrong codes. On your Deck, press '
+            hardware.say('<p class="bad">Too many wrong codes. On your Deck, press '
             "<b>Stop receiving</b> and then <b>Start receiving</b> for a new "
-            "code.</p>"
+            "code.</p>")
         )
         form = ""
     else:
         message = (
             '<p class="bad">That code is not right. %d attempt(s) left.</p>' % remaining
             if bad
-            else "<p>Enter the code shown on your Deck.</p>"
+            else hardware.say("<p>Enter the code shown on your Deck.</p>")
         )
         form = """<form method="get" action="/">
   <input type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="%d"
@@ -689,7 +691,7 @@ def code_page(locked, remaining, bad=False, digits=6):
 
     # Centred in the viewport rather than at the top: this page holds one control
     # and nothing else, so there is nothing below the fold to scroll toward.
-    return """<!doctype html>
+    return hardware.say("""<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -704,7 +706,7 @@ def code_page(locked, remaining, bad=False, digits=6):
 <h1>Transfer to Deck</h1>
 %(message)s
 %(form)s
-</main></body></html>""" % {
+</main></body></html>""") % {
         "message": message,
         "form": form,
         "style": _STYLE,
@@ -755,10 +757,10 @@ def download_page(name, size, token, emulators, heading=""):
     if heading:
         # A full backup: the list is what it holds, not where it came from.
         size_line = "%s: %s" % (human_size(size), ", ".join(emulators))
-        keep = "Keep it somewhere that is not the Deck. To restore, send it back with Restore DeckyEmu."
+        keep = hardware.say("Keep it somewhere that is not the Deck. To restore, send it back with Restore DeckyEmu.")
     else:
         size_line = "%s, from %s" % (human_size(size), listed)
-        keep = "Keep it somewhere that is not the Deck. Restoring it later is the whole reason it exists."
+        keep = hardware.say("Keep it somewhere that is not the Deck. Restoring it later is the whole reason it exists.")
     return """<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -846,7 +848,7 @@ def upload_page(directory, arrived, token, durable, report, systems=()):
         for one in reversed(arrived)
     )
 
-    return """<!doctype html>
+    return hardware.say("""<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -909,7 +911,7 @@ const PENDING_BASE = '/%(token)s/pending/';
 const FETCH_URL = '/%(token)s/fetch';
 %(script)s
 </script>
-</body></html>""" % {
+</body></html>""") % {
         "dir": html.escape(directory or "?"),
         "token": token,
         "listed": listed,
@@ -981,7 +983,7 @@ def cloud_page(backends, logins, token):
         % (html.escape(kind), html.escape(spec["label"]))
         for kind, spec in sorted(logins.items(), key=lambda item: item[1]["label"])
     )
-    return """<!doctype html>
+    return hardware.say("""<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1206,7 +1208,7 @@ and backing up stays something you ask for on the Deck.</p>
   });
 })();
 </script>
-</main></body></html>""" % {
+</main></body></html>""") % {
         "options": options,
         "signins": signins,
         "groups": groups,
@@ -1225,7 +1227,7 @@ def cheevos_page(token):
     already signed in, so the key is a copy and a paste. Nothing typed is
     shown back, and the password is cleared whichever way it went.
     """
-    return """<!doctype html>
+    return hardware.say("""<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1306,7 +1308,7 @@ settings</a>: copy it and paste it above.</p>
   });
 })();
 </script>
-</main></body></html>""" % {"token": token, "style": _STYLE, "icon": _FAVICON}
+</main></body></html>""") % {"token": token, "style": _STYLE, "icon": _FAVICON}
 
 
 def igdb_page(token):
@@ -1315,7 +1317,7 @@ def igdb_page(token):
     Made on dev.twitch.tv, which wants two-factor sign-in, so it belongs on a
     phone or PC. The secret is not shown back, and is cleared either way.
     """
-    return """<!doctype html>
+    return hardware.say("""<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1395,7 +1397,7 @@ that too.</li>
   });
 })();
 </script>
-</main></body></html>""" % {"token": token, "style": _STYLE, "icon": _FAVICON}
+</main></body></html>""") % {"token": token, "style": _STYLE, "icon": _FAVICON}
 
 
 def account_page(kind, token):

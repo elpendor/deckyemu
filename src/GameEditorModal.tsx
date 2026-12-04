@@ -75,6 +75,7 @@ import { playToggle, SwitchLabel } from "./SwitchLabel";
 import { ICON_BUTTON, ICON_BUTTON_WIDE } from "./iconButton";
 import { showFailure } from "./showFailure";
 import { plural } from "./plural";
+import { device } from "./device";
 
 interface Props {
   game: AddedGame;
@@ -646,8 +647,8 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
           strTitle={`Remove ${row.label}?`}
           strDescription={
             row.kind === "update"
-              ? "The file is deleted from this Deck, so you would have to send it again to put it back. The game runs the update before it, or none."
-              : "The file is deleted from this Deck, so you would have to send it again to put it back. The game runs without it."
+              ? `The file is deleted from this ${device()}, so you would have to send it again to put it back. The game runs the update before it, or none.`
+              : `The file is deleted from this ${device()}, so you would have to send it again to put it back. The game runs without it.`
           }
           strOKButtonText="Remove"
           bDestructiveWarning

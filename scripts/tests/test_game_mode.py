@@ -68,6 +68,17 @@ try:
     hardware._dmi = _deck
     check("a Deck never does", game_mode.needed(), False)
 
+    section("what the text calls this machine")
+    for dmi, expected in ((_deck, "Deck"), (_desktop, "PC")):
+        hardware._dmi = dmi
+        hardware._WORD.clear()
+        check("a %s is called one" % expected, hardware.word(), expected)
+        check("and its fixed text says so",
+              hardware.say("Sign in on this Deck. DeckyEmu, Steam Deck."),
+              "Sign in on this %s. DeckyEmu, Steam Deck." % expected)
+    hardware._WORD.clear()
+    hardware._dmi = _deck
+
     section("the app-menu entry: a desktop gets it, a Deck does not")
     check("a Deck writes nothing", game_mode.install(), False)
     check("and has no entry", os.path.exists(game_mode.desktop_path()), False)

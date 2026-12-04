@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 
+import hardware
 import sysenv
 
 PATCH_MAGIC = (
@@ -300,7 +301,7 @@ def sync(app_id, rom_path):
     for row, suffix in _target_names(listing(app_id)):
         source = os.path.join(directory, row["file"]) if directory else ""
         if not source or not os.path.isfile(source):
-            return written, "%s is no longer on this Deck." % row.get("name", "A patch")
+            return written, hardware.say("%s is no longer on this Deck.") % row.get("name", "A patch")
         try:
             shutil.copyfile(source, stem + suffix)
         except OSError as error:

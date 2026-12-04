@@ -22,6 +22,7 @@ override. Desktop support replaced that: nothing here gates on the answer now.
 """
 
 import os
+import re
 
 import appenv
 
@@ -86,6 +87,29 @@ def detect():
         # names its maker, so a report does not call it a desktop on a guess.
         "why": "desktop" if vendor else "unknown",
     }
+
+
+_WORD: list = []
+
+
+def word():
+    """What the user calls this machine, in DeckyEmu's text: "Deck" or "PC".
+
+    "this Deck" in a message on a desktop reads as a bug. Worked out once: the
+    hardware does not change while the service runs.
+    """
+    if not _WORD:
+        _WORD.append("Deck" if detect()["deck"] else "PC")
+    return _WORD[0]
+
+
+
+def say(text):
+    """`text` with "Deck" as a word replaced by `word()`: "this Deck" becomes
+    "this PC" on a desktop. "Steam Deck", the product, is kept. Only for fixed
+    text, never for a file's name.
+    """
+    return re.sub(r"(?<!Steam )\bDeck\b", word(), text)
 
 
 def describe():

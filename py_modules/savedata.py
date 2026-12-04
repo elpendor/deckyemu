@@ -39,6 +39,7 @@ one direction where a wrong answer overwrites something.
 import fnmatch
 import json
 import os
+import hardware
 import posixpath
 import re
 import shutil
@@ -857,8 +858,8 @@ def _fits(writes):
         except OSError:
             continue
         if size + _SPACE_MARGIN > free:
-            return False, ("There is not enough room on this Deck: these saves need "
-                           "%d MB and %d MB is free." % (size // 10 ** 6, free // 10 ** 6))
+            return False, (hardware.say("There is not enough room on this Deck: these saves need "
+                           "%d MB and %d MB is free.") % (size // 10 ** 6, free // 10 ** 6))
     return True, ""
 
 

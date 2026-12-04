@@ -24,6 +24,7 @@ import shutil
 
 import appenv
 
+import hardware
 import plugin_base
 
 import discset
@@ -303,11 +304,11 @@ class Probe(plugin_base.PluginContext):
             # name. A sentence, like the other two warnings, because what to do
             # about it is the useful half.
             "disc_folder_warning": (
-                "The other %d discs are each in a folder of their own, and a "
+                hardware.say("The other %d discs are each in a folder of their own, and a "
                 "playlist can only name files beside it. Send every disc's "
                 "files to the Deck together — they arrive in one folder — or "
                 "move them beside each other, and they can be added as one "
-                "game." % (len(in_folders) - 1)
+                "game.") % (len(in_folders) - 1)
                 if in_folders else ""
             ),
             "disc_playlist": (

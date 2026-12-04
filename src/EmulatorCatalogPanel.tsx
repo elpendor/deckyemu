@@ -75,6 +75,7 @@ import { openModal } from "./modalStack";
 import { importProblems } from "./importProblems";
 import { ICON_BUTTON, ICON_BUTTON_NARROW } from "./iconButton";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 interface Props {
   /** Re-read cores and emulators, so a new install becomes selectable. */
@@ -1125,7 +1126,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
         <div style={{ marginTop: "12px" }}>
           <ButtonItem
             layout="below"
-            description="A .deckyemu.json sent with Transfer to Deck. You see what it installs first."
+            description={`A .deckyemu.json sent with Transfer to ${device()}. You see what it installs first.`}
             onClick={() =>
               openModal(
                 <ImportDefinitionModal

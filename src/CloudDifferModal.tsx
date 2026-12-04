@@ -7,6 +7,7 @@ import { MUTED } from "./dialogStyle";
 import { FileName } from "./FileName";
 import { openModal } from "./modalStack";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 /**
  * The one question the cloud half asks, in the shape Steam asks it.
@@ -87,7 +88,7 @@ function Conflict(
           also answered it for every other save that emulator keeps. Saying
           "RetroArch" costs nothing and is true. */}
       <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "4px" }}>
-        Which {emulator} saves should this Deck use?
+        Which {emulator} saves should this {device()} use?
       </div>
       <div style={{ ...MUTED, marginBottom: "12px" }}>
         {storage ? `Setting up ${storage}.` : `Starting ${title}.`}{" "}
@@ -95,7 +96,7 @@ function Conflict(
         different here and in your cloud storage, which usually means {emulator} was
         {storage
           ? " also played on another device before this one was linked. "
-          : " played somewhere else since this Deck last copied anything up. "}
+          : ` played somewhere else since this ${device()} last copied anything up. `}
         <b>This choice applies to all of them.</b>
       </div>
 
@@ -104,7 +105,7 @@ function Conflict(
           compared. A person knows what they did yesterday. */}
       <Focusable style={{ display: "flex", gap: "10px", marginBottom: "12px" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>This Deck</div>
+          <div style={{ fontWeight: 600 }}>This {device()}</div>
           <div style={MUTED}>{side(here)}</div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -132,7 +133,7 @@ function Conflict(
           column and then pressing that column's name is one movement. */}
       <Focusable style={{ display: "flex", gap: "8px" }}>
         <DialogButton onClick={() => answer("deck")} style={{ flex: 1, minWidth: "auto" }}>
-          This Deck
+          This {device()}
         </DialogButton>
         <DialogButton onClick={() => answer("cloud")} style={{ flex: 1, minWidth: "auto" }}>
           Cloud storage

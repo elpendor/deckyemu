@@ -42,6 +42,7 @@ by making you start again.
 import fnmatch
 import json
 import os
+import hardware
 import posixpath
 import re
 import shutil
@@ -827,8 +828,8 @@ def room_for(remote, ids=None, replace=False, stamp=""):
         except OSError:
             continue
         if wanted + _SPACE_MARGIN > free:
-            return False, ("There is not enough room on this Deck: bringing "
-                           "these saves down needs %s and %s is free."
+            return False, (hardware.say("There is not enough room on this Deck: bringing "
+                           "these saves down needs %s and %s is free.")
                            % (_room(wanted), _room(free)))
     return True, ""
 

@@ -5,6 +5,7 @@ import { logError } from "./logError";
 import { closeOpenModals } from "./modalStack";
 import { showFailure } from "./showFailure";
 import { DialogButton, Focusable, ModalRoot, Navigation } from "./steamui";
+import { device } from "./device";
 
 /**
  * Signing in to a storage in the Deck's own browser.
@@ -65,7 +66,7 @@ export function CloudSignInHere({ closeModal }: { closeModal?: () => void }) {
   return (
     <ModalRoot closeModal={closeModal}>
       <div style={COLUMN}>
-        <h1 style={{ margin: 0, fontSize: "23px" }}>Sign in on this Deck</h1>
+        <h1 style={{ margin: 0, fontSize: "23px" }}>Sign in on this {device()}</h1>
         <div style={MUTED}>
           Opens the sign-in in Steam&apos;s browser and finishes by itself, with nothing to copy back. Signing in
           with Google, Apple or a passkey saves typing.

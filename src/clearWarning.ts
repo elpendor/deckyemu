@@ -13,6 +13,8 @@
  * the same as zero.
  */
 
+import { device } from "./device";
+
 /** Whether the dialog is worth showing. Only a known-empty library skips it. */
 export function shouldConfirmClear(count: number | null): boolean {
   // A failed read still confirms. Treating "could not ask" as "nothing there"
@@ -35,7 +37,7 @@ export function clearWarning(count: number | null): string {
   return (
     scope +
     ", its launcher scripts, any collection it created that ends up empty, " +
-    "and every game it put on this Deck — the ROMs it filed, the games it " +
+    `and every game it put on this ${device()} — the ROMs it filed, the games it ` +
     "unpacked into emulators, and the updates and DLC it installed. Playing any " +
     "of them again means sending the files " +
     "from another machine again. Save data is kept, collections holding games " +

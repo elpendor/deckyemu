@@ -71,6 +71,7 @@ import { repointShortcut } from "./steam";
 import { ICON_BUTTON, ICON_BUTTON_WIDE } from "./iconButton";
 import { showFailure } from "./showFailure";
 import { confirmDeleteKeys, licenceSummary, LicenceKeysModal } from "./LicenceKeysModal";
+import { device } from "./device";
 
 /** How often to re-check while running, to pick up newly arrived files. */
 const POLL_MS = 3000;
@@ -601,7 +602,7 @@ export function TransferModal({
         strDescription={
           <div style={DANGER_TEXT}>
             Every device that bookmarked this link stops being able to reach the
-            Deck, and there is no way to undo it or to reset only one of them.
+            {device()}, and there is no way to undo it or to reset only one of them.
             Pairing again is scanning the code, the same as the first time.
           </div>
         }
@@ -904,7 +905,7 @@ export function TransferModal({
           use different words for the same thing, so arriving here read as
           having gone somewhere else. */}
       <div style={{ fontSize: "18px", fontWeight: 600 }}>
-        Transfer to Deck
+        Transfer to {device()}
       </div>
 
       {/* Shown while sending, not only in the panel that opened this: the

@@ -46,6 +46,7 @@ import { openModal } from "./modalStack";
 import { ICON_BUTTON, ICON_BUTTON_WIDE } from "./iconButton";
 import { showFailure } from "./showFailure";
 import { plural } from "./plural";
+import { device } from "./device";
 
 /** "Installed: 4.93", leaving out what the row's title already names. */
 function withNames(state: string, title: string, names: string[]): string {
@@ -520,7 +521,7 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false, only, onReport
               // and nobody goes looking for a dump the Deck already has.
               // Only after a shared copy was removed, or for an emulator no
               // game uses yet: otherwise sharing already happened on its own.
-              description = `Also on the Deck for ${[
+              description = `Also on the ${device()} for ${[
                 ...new Set(elsewhere.map((item) => item.from)),
               ].join(", ")}: ${elsewhere.map((item) => item.name).join(", ")}`;
             } else {

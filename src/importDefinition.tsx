@@ -11,6 +11,7 @@ import { COLUMN, MUTED } from "./dialogStyle";
 import { openModal } from "./modalStack";
 import { ScrollList, ScrollRow } from "./ScrollList";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 /**
  * One definition, as the confirmation describes it.
@@ -161,7 +162,7 @@ export function importDefinition(name: string, onImported?: () => void): void {
                 not come from the plugin. */}
             <div style={DANGER_TEXT}>
               <b>You are responsible for what you import.</b> Nobody here wrote or
-              reviewed this file, and it can make your Deck download and run
+              reviewed this file, and it can make your {device()} download and run
               software. <b>Read the .json before continuing.</b>
             </div>
 

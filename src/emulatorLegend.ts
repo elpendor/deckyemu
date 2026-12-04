@@ -12,6 +12,8 @@
  * nobody thinks about, silently unexplained.
  */
 
+import { device } from "./device";
+
 export interface LegendEntry {
   /** The react-icons name, which is what the panel renders and the test matches. */
   icon: string;
@@ -73,10 +75,14 @@ export const EMULATOR_LEGEND: LegendEntry[] = [
   {
     icon: "FaTrash",
     label: "Uninstall",
-    detail:
-      "Removes the emulator from the Deck. Your ROMs, saves and BIOS files are left " +
+    // A getter: the word is known only once the backend has answered.
+    get detail() {
+      return (
+      `Removes the emulator from the ${device()}. Your ROMs, saves and BIOS files are left ` +
       "alone. Greyed out for a system-wide install, which needs a password this plugin " +
-      "cannot give.",
+      "cannot give."
+      );
+    },
   },
   {
     icon: "FaEraser",

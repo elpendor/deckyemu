@@ -25,6 +25,7 @@ import { openModal } from "./modalStack";
 import { ScrollList } from "./ScrollList";
 import { CloudSignInHere, signInHere } from "./CloudSignInHere";
 import { addEventListener, removeEventListener } from "./host";
+import { device } from "./device";
 
 /** Whatever happens next happens on the phone, so this end has to watch for it. */
 const POLL_MS = 2000;
@@ -411,7 +412,7 @@ export function CloudSetupModal({ closeModal }: Props) {
         }
         strDescription={
           <div style={DANGER_TEXT}>
-            The Deck forgets how to reach {one.label || one.kind}. Nothing already
+            The {device()} forgets how to reach {one.label || one.kind}. Nothing already
             copied there is touched, and coming back means signing in again from a
             phone or a PC.
             {/* **What saves do afterwards, said before it happens.** Signing out
@@ -451,7 +452,7 @@ export function CloudSetupModal({ closeModal }: Props) {
       <div style={{ ...MUTED, marginBottom: "12px" }}>
         {remotes.length > 0 && !adding
           ? "Saves go to the one marked in use. Switch between them, sign out, or add another."
-          : "Open this on a phone or PC and sign in to where saves should go. The storage is yours — the Deck only keeps how to reach it."}
+          : `Open this on a phone or PC and sign in to where saves should go. The storage is yours — the ${device()} only keeps how to reach it.`}
       </div>
 
       <Focusable style={BODY}>
@@ -706,7 +707,7 @@ export function CloudSetupModal({ closeModal }: Props) {
           )}
           {showingCode && (
             <DialogButton onClick={() => openModal(<CloudSignInHere />)} style={{ flex: 1, minWidth: "auto" }}>
-              Sign in on this Deck
+              Sign in on this {device()}
             </DialogButton>
           )}
           {adding && remotes.length > 0 && (

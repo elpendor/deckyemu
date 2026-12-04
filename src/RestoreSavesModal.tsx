@@ -43,6 +43,7 @@ import { humanSize, ProgressBar, TransferModal } from "./TransferModal";
 import { ICON_BUTTON, ICON_BUTTON_WIDE } from "./iconButton";
 import { showFailure } from "./showFailure";
 import { crashMessage } from "./crashMessage";
+import { device } from "./device";
 
 /**
  * Backups waiting on this Deck, and what to do with one.
@@ -90,7 +91,7 @@ type Picked =
   | { kind: "earlier"; remote: string; label: string };
 
 /** The Deck's own earlier copies, named on screen as a storage is. */
-const THIS_DECK = "This Deck";
+const thisDeck = () => `This ${device()}`;
 
 /**
  * What to call one storage on screen.
@@ -331,7 +332,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
       })
       .catch((listError) => {
         logError("could not list save backups", listError);
-        if (live) setError("Could not look for backups on this Deck.");
+        if (live) setError(`Could not look for backups on this ${device()}.`);
       });
 
     /* Cloud failing is not an error on this screen: it is optional, and a Deck
@@ -477,8 +478,8 @@ export function RestoreSavesModal({ closeModal }: Props) {
           if (result.refused) parts.push(`${result.refused} could not be written`);
           // Named, because the file going is a thing that happened to something
           // of theirs. Silence reads as "where did my backup go".
-          if (result.removed) parts.push("the backup was removed from this Deck");
-          if (result.kept) parts.push(`what was replaced is under ${THIS_DECK} - earlier copies`);
+          if (result.removed) parts.push(`the backup was removed from this ${device()}`);
+          if (result.kept) parts.push(`what was replaced is under ${thisDeck()} - earlier copies`);
           toaster.toast({ title: "Saves restored", body: parts.join(", ") + "." });
           closeModal?.();
         })
@@ -501,14 +502,14 @@ export function RestoreSavesModal({ closeModal }: Props) {
     const overwritten = presentCount(contents);
     openModal(
       <ConfirmModal
-        strTitle="Replace saves on this Deck?"
+        strTitle={`Replace saves on this ${device()}?`}
         strDescription={
           overwritten === 0
-            ? "Nothing here would be overwritten - no save in this backup is already on the Deck."
-            : `${overwritten === 1 ? "1 save file" : `${overwritten} save files`} on this Deck will be overwritten. ` +
+            ? `Nothing here would be overwritten - no save in this backup is already on the ${device()}.`
+            : `${overwritten === 1 ? "1 save file" : `${overwritten} save files`} on this ${device()} will be overwritten. ` +
               (chosen?.kind === "cloud"
                 ? "Keeping a copy first puts them in your storage under earlier copies"
-                : `Keeping a copy first puts them under ${THIS_DECK} - earlier copies`) +
+                : `Keeping a copy first puts them under ${thisDeck()} - earlier copies`) +
               ", where you can get them back. Replacing without one cannot be undone."
         }
         {...(overwritten > 0
@@ -571,9 +572,9 @@ export function RestoreSavesModal({ closeModal }: Props) {
                 reason. */}
             <FileName name={file.name} mode="wrap" style={{ fontWeight: 600 }} />
             <div style={DANGER_TEXT}>
-              This deletes {humanSize(file.bytes)} from this Deck. It cannot be undone
+              This deletes {humanSize(file.bytes)} from this {device()}. It cannot be undone
               from here — the backup would have to be sent again. Saves already on the
-              Deck are unaffected.
+              {device()} are unaffected.
             </div>
           </div>
         }
@@ -750,7 +751,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
                 )}
               </>
             }
-            description="Signed in on this Deck"
+            description={`Signed in on this ${device()}`}
             childrenContainerWidth="min"
           >
             <DialogButton
@@ -768,7 +769,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
           Deck. Last, as the way out of a mistake rather than a source. */}
       {choosing && kept.length > 0 && (
         <Field
-          label={`${THIS_DECK} — earlier copies`}
+          label={`${thisDeck()} — earlier copies`}
           description={`${kept.length} kept`}
           childrenContainerWidth="min"
         >
@@ -776,7 +777,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
             onClick={() => {
               showing.current += 1;
               setCameFrom(null);
-              setChosen({ kind: "earlier", remote: "", label: THIS_DECK });
+              setChosen({ kind: "earlier", remote: "", label: thisDeck() });
             }}
             style={ICON_BUTTON_WIDE}
           >
@@ -802,7 +803,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
             <div style={{ fontSize: "12px", opacity: 0.7, marginTop: "3px" }}>
               {earlier.remote
                 ? "Each is what one copy to this storage replaced."
-                : "Each is what one restore on this Deck replaced."}
+                : `Each is what one restore on this ${device()} replaced.`}
               {" Choosing one shows what it holds before anything is put back."}
             </div>
           </div>
@@ -893,7 +894,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
               <div style={{ fontSize: "14px", fontWeight: 600 }}>
                 {chosen!.kind === "file" ? (
                   chosen!.file.label ? (
-                    `${THIS_DECK} — ${chosen!.file.label}`
+                    `${thisDeck()} — ${chosen!.file.label}`
                   ) : (
                     <FileName name={chosen!.file.name} />
                   )
@@ -1103,7 +1104,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
               onClick={() => sendOne()}
               style={{ flex: 2, minWidth: "auto" }}
             >
-              Send a backup to this Deck
+              Send a backup to this {device()}
             </DialogButton>
           )
         )}

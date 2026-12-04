@@ -43,6 +43,7 @@ import { ago } from "./ago";
 import { logError } from "./logError";
 import { openModal } from "./modalStack";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 interface Props {
   onRefresh: () => void;
@@ -585,7 +586,7 @@ export function LibraryPanel({ onRefresh }: Props) {
           <ButtonItem
             layout="below"
             onClick={() => openModal(<RestoreSavesModal />)}
-            description="From your cloud storage or a backup on this Deck. Nothing here is overwritten unless you ask."
+            description={`From your cloud storage or a backup on this ${device()}. Nothing here is overwritten unless you ask.`}
           >
             Restore saves
           </ButtonItem>
@@ -646,7 +647,7 @@ export function LibraryPanel({ onRefresh }: Props) {
                     status={progress.text}
                   />
                 ) : (
-                  "Deletes every shortcut, launcher and empty collection this plugin created, and every ROM, unpacked game, update and DLC it put on this Deck."
+                  `Deletes every shortcut, launcher and empty collection this plugin created, and every ROM, unpacked game, update and DLC it put on this ${device()}.`
                 )
               }
             >

@@ -34,6 +34,7 @@ import { callWithRetry } from "./timeout";
 import { logError } from "./logError";
 import { openModal } from "./modalStack";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 const HIDE_OSD_OPTIONS: SingleDropdownOption[] = [
   { data: "startup", label: "Hide startup banner" },
@@ -79,7 +80,7 @@ const MENU_COMBO_SCOPE = "Applies to games run on a libretro core. Custom emulat
 
 const MENU_COMBO_OFF_DESCRIPTION =
   "Nothing is written, so whatever is in your retroarch.cfg applies. " +
-  "On a Deck that usually means no controller shortcut at all -- Steam takes the Steam button before RetroArch can use it as Guide.";
+  "In Game Mode that usually means no controller shortcut at all -- Steam takes the Steam button before RetroArch can use it as Guide.";
 
 const INSTALL_LABELS: Record<string, string> = {
   flatpak: "Flatpak",
@@ -346,7 +347,7 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
               label="Fast forward speed"
               description={
                 settings.fastforward_speed === "unlimited"
-                  ? "As fast as the Deck can run it, often too fast to play. Takes effect from the next launch."
+                  ? `As fast as the ${device()} can run it, often too fast to play. Takes effect from the next launch.`
                   : "How fast a game runs while fast forward is on. Takes effect from the next launch."
               }
               rgOptions={FASTFORWARD_OPTIONS}

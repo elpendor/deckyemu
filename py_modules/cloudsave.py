@@ -37,6 +37,7 @@ import appenv
 
 import audit
 import emu_install
+import hardware
 import net
 
 #: Where rclone's configuration lives. Never `~/.config/rclone`.
@@ -252,22 +253,22 @@ def said_plainly(error):
     found = _LOOKED_UP.search(said) or _ASKED_OF.search(said)
     host = found.group(1) if found else ""
     if "no such host" in lower or "server misbehaving" in lower:
-        return ("The Deck could not find %s on this network. Check the address, "
-                "or use the server's IP." % (host or "that address"))
+        return (hardware.say("The Deck could not find %s on this network. Check the address, "
+                "or use the server's IP.") % (host or "that address"))
     if "connection refused" in lower:
         return ("%s refused the connection. Check the port, and that the server "
                 "is running." % (host or "That address"))
     if "no route to host" in lower or "network is unreachable" in lower:
-        return "%s could not be reached from the Deck." % (host or "That address")
+        return hardware.say("%s could not be reached from the Deck.") % (host or "That address")
     if ("i/o timeout" in lower or "deadline exceeded" in lower
             or "did not answer in time" in lower or "statuscode: 0" in lower):
-        return ("%s did not answer. It resolves, so check the port and that the "
-                "server is reachable from the Deck." % (host or "That address"))
+        return (hardware.say("%s did not answer. It resolves, so check the port and that the "
+                "server is reachable from the Deck.") % (host or "That address"))
     if "401" in said or "unauthorized" in lower or "403" in said:
         return "That username or password was not accepted."
     if "certificate" in lower or "x509" in lower:
-        return ("The Deck does not trust that server's certificate. A self-signed "
-                "one has to be trusted by the Deck first.")
+        return (hardware.say("The Deck does not trust that server's certificate. A self-signed "
+                "one has to be trusted by the Deck first."))
     return said
 
 
@@ -540,8 +541,8 @@ def login_start(kind, here=False):
         # something about and the one this feature can cause itself: a login
         # that was never finished leaves rclone sitting on the port.
         if "address already in use" in "".join(said):
-            return "", ("Another login is still open on this Deck. Wait a "
-                        "minute and try again.")
+            return "", (hardware.say("Another login is still open on this Deck. Wait a "
+                        "minute and try again."))
         return "", _last_line("".join(said)) or "rclone did not offer a login link."
 
     # **What the page is given is the provider's own address, not rclone's.**
@@ -665,7 +666,7 @@ def _drive_settings(token):
         # need different answers from whoever reads this.
         status = failure.get("status")
         return [], ("OneDrive refused the sign-in (HTTP %s)" % status if status
-                    else "the Deck could not ask OneDrive which drive this is")
+                    else hardware.say("the Deck could not ask OneDrive which drive this is"))
     drive_id = (drive.get("id") or "").strip()
     drive_type = (drive.get("driveType") or "").strip()
     if not _DRIVE_ID.match(drive_id) or drive_type not in _DRIVE_TYPES:
@@ -740,7 +741,7 @@ def login_finish(name, kind, pasted, existing=False, known=None, outcome=None):
             answer.read()
     except OSError as problem:
         _login_stop()
-        return False, "The Deck could not hand the code over: %s" % problem
+        return False, hardware.say("The Deck could not hand the code over: %s") % problem
     return _complete(name, kind, pasted, existing, 60, known, outcome)
 
 
@@ -809,7 +810,7 @@ def _complete(name, kind, pasted, existing, timeout, known=None, outcome=None):
         reason = _last_line(output) or "the login did not complete"
         if ("lookup" in reason or "no such host" in reason
                 or "misbehaving" in reason):
-            reason = "the Deck could not reach %s" % OAUTH_BACKENDS[kind]["label"]
+            reason = hardware.say("the Deck could not reach %s") % OAUTH_BACKENDS[kind]["label"]
         return False, "Almost -- %s. Try the login again." % reason
 
     # `--non-interactive` is not optional and the reason is worth keeping.

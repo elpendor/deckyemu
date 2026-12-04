@@ -24,6 +24,7 @@ import { HandoffCode } from "./HandoffCode";
 import { MUTED } from "./dialogStyle";
 import { backupSummary, defaultSelection, fileCount, listNames, totals } from "./saveBackup";
 import { humanSize, ProgressBar } from "./TransferModal";
+import { device } from "./device";
 
 /**
  * Taking save data off the Deck, on the server that already brings ROMs in.
@@ -248,7 +249,7 @@ export function SaveBackupModal({ closeModal }: Props) {
             two lines of it pushed the dialog into scrolling as soon as the
             progress bar appeared. */}
         <div style={{ ...MUTED, marginBottom: "12px" }}>
-          Nothing on the Deck is changed or removed.
+          Nothing on the {device()} is changed or removed.
         </div>
 
         {error && <div style={{ color: "#e35d5d", fontSize: "13px" }}>{error}</div>}
@@ -427,7 +428,7 @@ export function SaveBackupModal({ closeModal }: Props) {
               copy nobody asked to keep.
             */}
             <div style={{ ...MUTED, marginTop: "14px" }}>
-              Download it before pressing Done - the file is deleted from the Deck
+              Download it before pressing Done - the file is deleted from the {device()}
               then, and in any case after {Math.round((status?.idle_timeout ?? 1800) / 60)}{" "}
               minutes.
             </div>

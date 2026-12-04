@@ -51,6 +51,7 @@ import appenv
 
 import diagnostics
 import fileserver_page
+import hardware
 import httpshim
 import net
 import sysenv
@@ -806,7 +807,7 @@ class _Handler(httpshim.BASE):
             # Inside a request thread. A throw here would answer nothing and the
             # page would sit on "Checking..." forever.
             appenv.logger.exception("Cloud setup failed: %s", problem)
-            ok, error, url = False, "The Deck could not finish that.", ""
+            ok, error, url = False, hardware.say("The Deck could not finish that."), ""
         finally:
             # Released whichever way it went, and before the answer is written:
             # what this holds the server up for is the work, and the write is
@@ -853,7 +854,7 @@ class _Handler(httpshim.BASE):
         except Exception as problem:
             # Inside a request thread: a throw would leave the page waiting.
             appenv.logger.exception("%s sign-in failed: %s", kind, problem)
-            ok, error = False, "The Deck could not finish that."
+            ok, error = False, hardware.say("The Deck could not finish that.")
         self._send(200, json.dumps({"ok": bool(ok), "error": error or ""}), "application/json")
 
     def _fetch(self):
@@ -937,7 +938,7 @@ class _Handler(httpshim.BASE):
             refused = not restart and partial in _cancelled
         if refused:
             appenv.logger.info("Refusing to restart %s; it was cancelled", name)
-            self._send(410, "Cancelled on the Deck.")
+            self._send(410, hardware.say("Cancelled on the Deck."))
             return
 
         # Where in the file this body starts. Content-Length is the rest from
@@ -1229,7 +1230,7 @@ def fetch_definition(url):
         # the plugin thinking aloud. The detail belongs in the log, where
         # somebody diagnosing it will look.
         appenv.logger.warning("Could not fetch %s: %s", url, error)
-        return "", "The Deck could not reach that address."
+        return "", hardware.say("The Deck could not reach that address.")
     try:
         with open(partial, "r", encoding="utf-8") as handle:
             body = json.loads(handle.read(imported.MAX_BYTES))
@@ -1840,7 +1841,7 @@ def start(target_dir, port=0, token="", uploads=True):
 
     ip = local_ip()
     if not ip:
-        return {"error": "This Deck does not appear to be on a network."}
+        return {"error": hardware.say("This Deck does not appear to be on a network.")}
 
     server, bind_error = _bind(port)
     if server is None:

@@ -1,4 +1,5 @@
 import type { SaveBackupContents, SaveSource } from "./backend";
+import { device } from "./device";
 
 /**
  * What a save backup would carry, once the user has finished unticking.
@@ -111,7 +112,7 @@ export function restoreSummary(
       : "This backup holds no saves.";
   }
   const usable = contents.filter((entry) => entry.installed);
-  if (usable.length === 0) return "None of these emulators are installed on this Deck.";
+  if (usable.length === 0) return `None of these emulators are installed on this ${device()}.`;
 
   const files = usable.reduce((sum, entry) => sum + entry.files, 0);
   const present = usable.reduce((sum, entry) => sum + entry.present, 0);
@@ -119,9 +120,9 @@ export function restoreSummary(
   if (present === files) {
     // The case that reads as a failure unless it is named: every file is here,
     // so restoring what is missing does nothing and its button is disabled.
-    return `${fileCount(files)}, all of them already on this Deck, so only restoring all of them would change anything.`;
+    return `${fileCount(files)}, all of them already on this ${device()}, so only restoring all of them would change anything.`;
   }
-  return `${fileCount(files)}, ${present} of them already on this Deck.`;
+  return `${fileCount(files)}, ${present} of them already on this ${device()}.`;
 }
 
 /**
@@ -152,7 +153,7 @@ export function sourceLine(
       // What to do about it is the summary's line, once, rather than this
       // row's -- on a Deck holding everything already it was the same clause
       // fourteen times over the same advice.
-      line: `All ${entry.files} already on this Deck`,
+      line: `All ${entry.files} already on this ${device()}`,
       missing: 0,
     };
   }

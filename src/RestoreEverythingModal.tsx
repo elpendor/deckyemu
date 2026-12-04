@@ -26,6 +26,7 @@ import { ProgressBar, TransferModal, humanSize } from "./TransferModal";
 import { logError } from "./logError";
 import { keepAwake } from "./keepAwake";
 import { BackupPlaces, NETWORK } from "./BackupPlaces";
+import { device } from "./device";
 
 /** Steam's sleep blocker for the restore under way, through its last step. */
 let awake = () => {};
@@ -275,8 +276,8 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
       <ConfirmModal
         strTitle="Restore this backup?"
         strDescription={
-          "It replaces DeckyEmu's settings, games and saves on this Deck. Keeping a copy " +
-          "first puts the saves it replaces under Restore saves, in This Deck - earlier " +
+          `It replaces DeckyEmu's settings, games and saves on this ${device()}. Keeping a copy ` +
+          `first puts the saves it replaces under Restore saves, in This ${device()} - earlier ` +
           "copies, where you can get them back. Replacing without one cannot be undone."
         }
         strOKButtonText="Keep a copy first"
@@ -321,7 +322,7 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
       {drives !== null && !running && network && (
         <Focusable style={{ marginBottom: "8px" }}>
           <DialogButton autoFocus={backups.length === 0 && drives.length === 0} onClick={sendOne}>
-            Send a backup to this Deck
+            Send a backup to this {device()}
           </DialogButton>
         </Focusable>
       )}

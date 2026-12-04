@@ -194,3 +194,6 @@ export const removeEmulator = callable<
 
 /** Restart Steam inside gamescope, as on a Deck. Closes this Steam. */
 export const startGameMode = callable<[], { ok: boolean; error?: string }>("start_game_mode");
+
+/** "Deck" or "PC": what the panel's text calls this machine. */
+export const getDeviceWord = callable<[], string>("get_device_word");

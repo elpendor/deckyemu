@@ -527,6 +527,10 @@ class Plugin(
         await self._refresh_emulators()
         return await self.get_status()
 
+    async def get_device_word(self):
+        """"Deck" or "PC", for the panel's text; see `hardware.word`."""
+        return await self._run(hardware.word)
+
     async def start_game_mode(self):
         """Restart Steam inside gamescope; see `game_mode`."""
         ok, error = await self._run(game_mode.start)

@@ -16,6 +16,7 @@ import { FaCog, FaGamepad } from "react-icons/fa";
 
 import {
   checkForUpdate,
+  getDeviceWord,
   getSettings,
   getStatus,
   listAdded,
@@ -50,6 +51,8 @@ import { patchGameContextMenu } from "./steam/contextMenu";
 import { startGameDetails } from "./gameDetails";
 import { watchLaunches } from "./launchGate";
 import { GameModeRow } from "./GameModeRow";
+import { setDevice } from "./device";
+import { logError } from "./logError";
 import { watchPlaying } from "./playWatch";
 import { watchUnlocks } from "./unlockToasts";
 import { OVER_THE_NETWORK, callWithRetry } from "./timeout";
@@ -604,6 +607,10 @@ export function start(): Started {
   // launcher script is what actually stops it; this is the panel collecting
   // that decision and asking. See launchGate.ts.
   const stopWatchingLaunches = watchLaunches();
+  // "Deck" or "PC" in the text; see device.ts.
+  getDeviceWord()
+    .then(setDevice)
+    .catch((error) => logError("could not ask what this machine is", error));
 
   /*
    * And the other end of a game: copying its saves up once it is closed.

@@ -4,6 +4,7 @@ import { describe, FRONTEND_BUILD, FRONTEND_VERSION, isStale } from "./version";
 import { useBackendVersion } from "./useBackendVersion";
 import { openModal } from "./modalStack";
 import { ReportModal } from "./ReportModal";
+import { device } from "./device";
 
 /**
  * What is actually running, and how to report it when it misbehaves.
@@ -31,7 +32,7 @@ export function DiagnosticsPanel() {
           debugger. */}
       <PanelSection title="Versions">
         <PanelSectionRow>
-          <Field label="Installed on this Deck">
+          <Field label={`Installed on this ${device()}`}>
             {backend
               ? describe(backend.version, backend.build) +
                 (backend.built_at ? ` — built ${backend.built_at.slice(0, 10)}` : "")

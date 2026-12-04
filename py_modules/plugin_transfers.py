@@ -29,6 +29,7 @@ import time
 
 import appenv
 
+import hardware
 import plugin_base
 
 #: Said to somebody who pressed a button while saves were already moving. Which
@@ -1407,9 +1408,9 @@ class Transfers(plugin_base.PluginContext):
                 await self._run(cloudsync.remember_answer, source, found["theirs"])
                 await self._run(launchers.wake_launch, app_id)
                 return {"ok": False, "differing": [], "restored": 0,
-                        "error": "Your saves could not be kept before being "
+                        "error": hardware.say("Your saves could not be kept before being "
                                  "replaced, so nothing was changed. The game "
-                                 "starts with the saves on this Deck."}
+                                 "starts with the saves on this Deck.")}
             # The roots `compare` already found, rather than a second listing.
             # Measured on the device: listing the whole saves tree on Dropbox is
             # 14.5 seconds, and it was happening between somebody pressing the
@@ -1744,7 +1745,7 @@ class Transfers(plugin_base.PluginContext):
             return {"ok": False, "error": "The cloud transfer tool is missing.",
                     "emulators": []}
         if name not in await self._run(cloudsave.remotes):
-            return {"ok": False, "error": "That storage is not set up on this Deck.",
+            return {"ok": False, "error": hardware.say("That storage is not set up on this Deck."),
                     "emulators": []}
         listed, error = await self._run(cloudsync.listed_on, name, stamp)
         return {"ok": not error, "error": error, "emulators": listed}
@@ -1752,7 +1753,7 @@ class Transfers(plugin_base.PluginContext):
     async def cloud_describe(self, name: str, emulator: str, stamp: str = ""):
         """One emulator's row, asked for on its own so a screen can fill in."""
         if name not in await self._run(cloudsave.remotes):
-            return {"ok": False, "error": "That storage is not set up on this Deck."}
+            return {"ok": False, "error": hardware.say("That storage is not set up on this Deck.")}
         row = await self._run(cloudsync.describe_one, name, emulator, stamp)
         return {"ok": True, "row": row or None}
 
@@ -1767,7 +1768,7 @@ class Transfers(plugin_base.PluginContext):
         if not await self._run(cloudsave.binary):
             return {"ok": True, "snapshots": []}
         if name not in await self._run(cloudsave.remotes):
-            return {"ok": False, "error": "That storage is not set up on this Deck.",
+            return {"ok": False, "error": hardware.say("That storage is not set up on this Deck."),
                     "snapshots": []}
         listed, error = await self._run(cloudsync.snapshots, name)
         return {"ok": not error, "error": error, "snapshots": listed}
@@ -1784,7 +1785,7 @@ class Transfers(plugin_base.PluginContext):
         if not await self._run(cloudsave.binary):
             return {"ok": False, "error": "The cloud transfer tool is missing."}
         if name not in await self._run(cloudsave.remotes):
-            return {"ok": False, "error": "That storage is not set up on this Deck."}
+            return {"ok": False, "error": hardware.say("That storage is not set up on this Deck.")}
         # **Not while something else is moving the same files.** Quitting a game
         # starts a copy up nobody sees, and this is two presses away from the
         # panel that follows it -- so a restore could be writing an emulator's
@@ -1990,7 +1991,7 @@ class Transfers(plugin_base.PluginContext):
         # frontend, and a delete pointed at an arbitrary path is not what this
         # is for -- the same rule `inbox_path` enforces for the folder next door.
         if not any(entry["path"] == path for entry in backups):
-            return {"ok": False, "error": "That backup is not on this Deck."}
+            return {"ok": False, "error": hardware.say("That backup is not on this Deck.")}
         try:
             await self._run(os.remove, path)
         except OSError as error:

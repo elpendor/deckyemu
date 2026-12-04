@@ -9,6 +9,7 @@ import { useCopyPercent } from "./useCopyPercent";
 import { namesOf } from "./waitingNames";
 import { showFailure } from "./showFailure";
 import { takeGamepadFocus } from "./steam/focus";
+import { device } from "./device";
 
 /**
  * That saves are moving right now, for the panel you can actually reach.
@@ -30,7 +31,10 @@ const SAYS: Record<string, string> = {
   // Named by what was happening, not by which copy it is: "after-play" is a
   // word from the backend, and the person reading just closed a game.
   "after-play": "The saves from the game you just closed are going up.",
-  launch: "Bringing down saves this Deck does not have yet.",
+  // A getter: the word is known only once the backend has answered.
+  get launch() {
+    return `Bringing down saves this ${device()} does not have yet.`;
+  },
   backup: "Copying your saves to your cloud storage.",
   restore: "Bringing saves back from your cloud storage.",
   first: "Getting your saves and your storage in step.",

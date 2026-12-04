@@ -20,6 +20,7 @@ import { TransferModal } from "./TransferModal";
 import { logError } from "./logError";
 import { closeOpenModals, openModal } from "./modalStack";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 interface Props {
   status: RetroArchStatus;
@@ -126,14 +127,14 @@ export function AddGamePanel({ status, onGameAdded }: Props) {
           onClick={() => void openTransfer()}
           description="From a phone or PC, over the local network."
         >
-          Transfer to Deck
+          Transfer to {device()}
         </ButtonItem>
       </PanelSectionRow>
       <PanelSectionRow>
         <ButtonItem
           layout="below"
           onClick={() => void pickRom()}
-          description="A game already on this Deck. Opens your last folder, or home."
+          description={`A game already on this ${device()}. Opens your last folder, or home.`}
         >
           Choose an existing file
         </ButtonItem>

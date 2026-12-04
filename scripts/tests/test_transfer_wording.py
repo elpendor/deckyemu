@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import check, section, summary  # noqa: E402
 
 import fileserver  # noqa: E402
+import hardware  # noqa: E402
 import fileserver_page  # noqa: E402  -- the markup half; fileserver renders through it
 
 _SRC = os.path.join(
@@ -65,8 +66,10 @@ section("the page is named after the button that opened it")
 # The heading, not the title. A bookmark is named after `<title>`, and one
 # address serves transfers, save backups and the cloud pages alike, so every
 # page says DeckyEmu there -- tests/test_page_titles.py is where that lives.
-_button = "Transfer to Deck"
-check("the panel's button and heading say it", _modal.count(_button) >= 1, True)
+# "Deck" on a Deck and "PC" elsewhere, on both sides: see hardware.word.
+check("the panel's button and heading say it",
+      _modal.count("Transfer to {device()}") >= 1, True)
+_button = "Transfer to %s" % hardware.word()
 check("the upload page's heading says it",
       _page.count("<h1>%s</h1>" % _button), 1)
 check("and so does the code form, which is where a bookmark lands",

@@ -23,6 +23,7 @@ import zlib
 
 import appenv
 
+import hardware
 import savedata
 import sysenv
 
@@ -867,11 +868,11 @@ def restore(path, progress=None, keep=True):
                        ", replaced saves kept in %s" % kept if kept else "")
     notes = []
     if nowhere:
-        notes.append("%d file(s) had no place on this Deck, so the backup was kept."
+        notes.append(hardware.say("%d file(s) had no place on this Deck, so the backup was kept.")
                      % len(nowhere))
     if kept:
-        notes.append("The saves it replaced are under Restore saves, in This Deck "
-                     "- earlier copies.")
+        notes.append(hardware.say("The saves it replaced are under Restore saves, in This Deck "
+                     "- earlier copies."))
     return {"ok": failed == 0, "written": written, "failed": failed,
             "nowhere": len(nowhere), "kept": kept,
             "error": ("%d file(s) could not be restored." % failed if failed

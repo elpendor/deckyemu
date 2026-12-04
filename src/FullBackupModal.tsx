@@ -18,6 +18,7 @@ import { openModal } from "./modalStack";
 import { ProgressBar, humanSize } from "./TransferModal";
 import { logError } from "./logError";
 import { keepAwakeUntil } from "./keepAwake";
+import { device } from "./device";
 
 /** The checklist, in the order it reads. Everything starts ticked. */
 const PARTS: { id: string; label: string; note?: string }[] = [
@@ -104,7 +105,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
             strDescription={
               ok
                 ? network
-                  ? "Downloaded. Keep it somewhere that is not this Deck."
+                  ? `Downloaded. Keep it somewhere that is not this ${device()}.`
                   : ejected
                     ? "You can remove the drive."
                     : "Saved to the drive."
@@ -215,7 +216,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
         Back up DeckyEmu
       </div>
       <div style={{ opacity: 0.7, fontSize: "13px", marginBottom: "8px" }}>
-        One file, to restore after a reset or on another Deck.
+        One file, to restore after a reset or on another {device()}.
       </div>
 
       {drives !== null && drives.length === 0 && unreadable.length > 0 && (

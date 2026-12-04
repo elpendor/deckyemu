@@ -9,6 +9,7 @@ import { openModal } from "./modalStack";
 import { ownedCount } from "./receivedGroups";
 import { humanSize } from "./TransferModal";
 import { showFailure } from "./showFailure";
+import { device } from "./device";
 
 /**
  * Deleting a file from the transfer folder, with the one question worth asking.
@@ -111,7 +112,7 @@ export function confirmDiscardTransfer(
 
           {stopped ? (
             <div style={DANGER_TEXT}>
-              This deletes the {humanSize(file.size)} already sent to this Deck. Sending
+              This deletes the {humanSize(file.size)} already sent to this {device()}. Sending
               the file again starts from the beginning instead of carrying on.
             </div>
           ) : (
@@ -119,7 +120,7 @@ export function confirmDiscardTransfer(
               {file.owned
                 ? `This deletes it and the ${ownedCount(file.name, file.owned)} it names, `
                 : "This deletes "}
-              {humanSize(file.size)} from the transfer folder on this Deck. It cannot be
+              {humanSize(file.size)} from the transfer folder on this {device()}. It cannot be
               undone from here — {file.owned ? "they" : "the file"} would have to be sent
               again. Anything already added to your library or installed into an emulator
               is unaffected.
