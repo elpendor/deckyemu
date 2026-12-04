@@ -353,6 +353,7 @@ py_modules/                 Backend logic. Plain Python, no third-party
                             events it sends the frontend
   ra_detect.py              Find RetroArch (flatpak/native/AppImage), build argv
   ra_cores.py               Scan cores, parse .info, match extensions, peek in zips
+  game_mode.py              Steam in gamescope on a desktop: detection, app-menu entry
   unpack.py                 Extract a zip that arrived in the transfer folder
   libretro_meta.py          Name cleanup and libretro thumbnail resolution
   sgdb.py                   SteamGridDB search, scoring, era filtering

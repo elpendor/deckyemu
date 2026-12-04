@@ -77,6 +77,29 @@ def only_flatpak_steam():
         os.path.join(home, FLATPAK_STEAM_DIR, "steamui"))
 
 
+def steam_in_gamescope():
+    """Whether the running Steam is inside gamescope, as a Deck's Game Mode is.
+
+    A desktop is supported only this way: there gamescope, not Steam's overlay
+    inside each game, draws Steam's in-game menu and tells Steam which game is
+    in front, so a flatpak emulator gets both like it does on a Deck. Without
+    it neither reaches a flatpak (measured on Fedora, Dec 2026).
+
+    Read off Steam's own environment, which gamescope gives
+    GAMESCOPE_WAYLAND_DISPLAY. False when Steam is not running or cannot be
+    read.
+    """
+    try:
+        with open(os.path.join(user_home(), ".steam", "steam.pid")) as handle:
+            pid = int(handle.read().strip())
+        with open("/proc/%d/environ" % pid, "rb") as handle:
+            environ = handle.read()
+    except (OSError, ValueError):
+        return False
+    return any(item.startswith(b"GAMESCOPE_WAYLAND_DISPLAY=")
+               for item in environ.split(b"\0"))
+
+
 USER_DIR_NAME = "deckyemu"
 
 

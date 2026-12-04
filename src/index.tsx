@@ -49,6 +49,7 @@ import { useRestartingInto } from "./useRestartingInto";
 import { patchGameContextMenu } from "./steam/contextMenu";
 import { startGameDetails } from "./gameDetails";
 import { watchLaunches } from "./launchGate";
+import { GameModeRow } from "./GameModeRow";
 import { watchPlaying } from "./playWatch";
 import { watchUnlocks } from "./unlockToasts";
 import { OVER_THE_NETWORK, callWithRetry } from "./timeout";
@@ -337,6 +338,10 @@ function Content() {
             description={statusSummary(status)}
           />
         </PanelSectionRow>
+
+        {/* Right under the status: on a desktop outside Game Mode, every game's
+            Steam menu and controller depend on it. */}
+        {status.needs_game_mode && <GameModeRow />}
 
         {/* Only when there is something to say. This exists because the problem
             it reports cannot be found by looking: a shortcut whose launcher and

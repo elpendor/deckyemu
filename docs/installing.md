@@ -47,9 +47,15 @@ Mode does that.
 
 ### On a Linux desktop
 
-DeckyEmu also runs on a Linux PC, in Steam's **Big Picture** mode — that's
-where the Quick Access menu is. Install it with the same command in a terminal,
-then open Big Picture.
+DeckyEmu also runs on a Linux PC, with Steam in **Game Mode**: Big Picture
+inside gamescope, the way a Steam Deck runs it. Install DeckyEmu with the same
+command in a terminal, then open **Steam (Game Mode)** from your app menu.
+
+Game Mode is what makes the Steam button's menu and your controller work in
+games. Without it, Steam can't reach emulators installed as Flatpaks, which is
+most of them. DeckyEmu adds the app-menu entry, and the panel offers to restart
+Steam in Game Mode when it isn't. You need gamescope installed (on Fedora,
+`sudo dnf install gamescope`).
 
 Steam has to be your distribution's own package. The Flatpak build of Steam
 can't run the games DeckyEmu adds, because its sandbox keeps them out.

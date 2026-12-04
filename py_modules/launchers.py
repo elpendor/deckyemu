@@ -151,7 +151,13 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  52  a program that is not a flatpak keeps Steam's overlay (a desktop's menu)
 #  53  on a desktop RetroArch draws through X11, and Guide is Steam's alone
 #  54  the pad profiles are copied again, from a folder that has some
-FORMAT_VERSION = 54
+#  55  a desktop's system RetroArch keeps the flatpak's saves; no X11 for a
+#      flatpak
+#  56  a desktop's flatpak RetroArch does not start: the panel installs the
+#      desktop build and starts the game on it
+#  57  a desktop runs Steam in gamescope, as a Deck does: 52, 53, 55 and 56
+#      undone
+FORMAT_VERSION = 57
 
 
 def _slug(title):

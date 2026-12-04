@@ -50,6 +50,7 @@ import plugin_switching
 import plugin_transfers
 import plugin_updates
 import ra_cores
+import game_mode
 import hardware
 import ra_detect
 import store
@@ -526,6 +527,11 @@ class Plugin(
         await self._refresh_emulators()
         return await self.get_status()
 
+    async def start_game_mode(self):
+        """Restart Steam inside gamescope; see `game_mode`."""
+        ok, error = await self._run(game_mode.start)
+        return {"ok": ok, "error": error}
+
     async def get_status(self):
         blocked = getattr(self, "_blocked", None)
         # The other build may be gone by now, or the user switched back to
@@ -553,15 +559,18 @@ class Plugin(
             await self.refresh_retroarch()
 
         # Asked together, as the panel makes this call on every mount.
-        home, default_dir, waiting = await asyncio.gather(
+        home, default_dir, waiting, needs_game_mode = await asyncio.gather(
             self._run(ra_detect.user_home),
             self._run(ra_detect.default_rom_dir),
             # Where the picker opens while a transferred file waits; else "".
             self._run(fileserver.waiting_dir),
+            # A desktop's Steam outside gamescope: the panel says how to fix it.
+            self._run(game_mode.needed),
         )
         if not self._install:
             return {
                 "found": False,
+                "needs_game_mode": needs_game_mode,
                 "kind": "",
                 "exe": "",
                 "config_dir": "",
@@ -575,6 +584,7 @@ class Plugin(
             }
         return {
             "found": True,
+            "needs_game_mode": needs_game_mode,
             "kind": self._install["kind"],
             "exe": self._install["exe"],
             "config_dir": self._install["config_dir"],

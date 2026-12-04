@@ -100,6 +100,7 @@ def _logging():
 class Service:
     def __init__(self):
         import cdp
+        import game_mode
         import hostcalls
         import injector
         import main
@@ -134,6 +135,8 @@ class Service:
         steam_dir = sysenv.steam_dir()
         if os.path.isdir(steam_dir) and cdp.ensure_enabled(steam_dir):
             appenv.logger.warning("Turned on Steam's debugging port; it takes effect when Steam next starts")
+        if game_mode.install():
+            appenv.logger.info("Steam (Game Mode) is in the app menu: %s", game_mode.desktop_path())
         if sysenv.only_flatpak_steam():
             appenv.logger.warning(
                 "Only the Flatpak build of Steam is installed. Its sandbox cannot run "

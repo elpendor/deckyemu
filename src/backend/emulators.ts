@@ -17,6 +17,11 @@ export interface BlockedState {
 
 export interface RetroArchStatus {
   found: boolean;
+  /**
+   * A desktop whose Steam runs outside gamescope, where Steam's in-game menu
+   * and controller do not reach a flatpak emulator. See py_modules/game_mode.
+   */
+  needs_game_mode?: boolean;
   kind: "" | "flatpak" | "native" | "appimage";
   exe: string;
   config_dir: string;
@@ -186,3 +191,6 @@ export const removeEmulator = callable<
   [emulatorId: string],
   { ok: boolean; error?: string }
 >("remove_emulator");
+
+/** Restart Steam inside gamescope, as on a Deck. Closes this Steam. */
+export const startGameMode = callable<[], { ok: boolean; error?: string }>("start_game_mode");
