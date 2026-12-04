@@ -157,7 +157,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #      desktop build and starts the game on it
 #  57  a desktop runs Steam in gamescope, as a Deck does: 52, 53, 55 and 56
 #      undone
-FORMAT_VERSION = 57
+#  58  a flatpak gets no Wayland, so it draws through gamescope's X11 on a
+#      desktop too
+FORMAT_VERSION = 58
 
 
 def _slug(title):

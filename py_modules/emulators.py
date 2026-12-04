@@ -25,6 +25,7 @@ import emu_install
 import emu_patch
 import emulator_catalog
 import jsonstore
+import sysenv
 
 EMULATORS_PATH = os.path.join(appenv.SETTINGS_DIR, "emulators.json")
 
@@ -540,7 +541,7 @@ def flatpak_prefix(emulator, extra=()):
     # helper and returns, so without it an emulator outlives the launcher Steam
     # killed, holding the GPU and the audio device while the library says the
     # game has stopped.
-    argv = ["flatpak", "run", "--die-with-parent"]
+    argv = ["flatpak", "run", "--die-with-parent", sysenv.NO_WAYLAND_ARG]
     command = (emulator.get("command") or "").strip()
     if command:
         argv.append("--command=%s" % command)

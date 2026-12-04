@@ -100,6 +100,16 @@ def steam_in_gamescope():
                for item in environ.split(b"\0"))
 
 
+# Every flatpak a game starts draws through gamescope's X server, as on a Deck.
+#
+# Game Mode on a Deck has no Wayland display, so a flatpak declaring `wayland`
+# and `fallback-x11` gets X11, which is gamescope. On a desktop the desktop's
+# own `wayland-0` is still there under gamescope, flatpak hands that over
+# instead and withholds X11 -- and `--socket=x11` does not change that. So
+# Supermodel's SDL found no display at all: "No available video device"
+# (Fedora, Dec 2026). Taking Wayland away makes a desktop what a Deck is.
+NO_WAYLAND_ARG = "--nosocket=wayland"
+
 USER_DIR_NAME = "deckyemu"
 
 

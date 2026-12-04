@@ -312,7 +312,8 @@ def launch_argv(install, core_path, rom_path, appendconfig=""):
         # launcher Steam killed -- holding the GPU and the audio device while
         # the library says the game has stopped. Seen as a live RetroArch
         # reparented away from its launcher after Steam reported it closed.
-        argv = [install["exe"] or "flatpak", "run", "--die-with-parent"]
+        argv = [install["exe"] or "flatpak", "run", "--die-with-parent",
+                sysenv.NO_WAYLAND_ARG]
         # The flatpak cannot see /run/media (SD card) or arbitrary folders by
         # default. Granting just the ROM's directory keeps the sandbox useful.
         for directory in _dirs_to_share(core_path, rom_path):
