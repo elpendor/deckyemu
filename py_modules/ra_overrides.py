@@ -112,9 +112,26 @@ def _own_autoconfig_dir(config_dir):
     candidates.append("/usr/share/libretro/autoconfig")
     ours = os.path.realpath(AUTOCONFIG_DIR)
     for candidate in candidates:
-        if os.path.isdir(candidate) and os.path.realpath(candidate) != ours:
+        if os.path.realpath(candidate) != ours and _holds_profiles(candidate):
             return candidate
     return ""
+
+
+def _holds_profiles(folder):
+    """Whether `folder` has a driver folder with a profile in it.
+
+    Not merely whether it exists: Fedora's RetroArch makes an empty
+    `~/.config/retroarch/autoconfig` on first run and keeps its profiles in
+    /usr/share/libretro/autoconfig, and the empty one was taken (Dec 2026).
+    """
+    try:
+        for driver in os.listdir(folder):
+            path = os.path.join(folder, driver)
+            if os.path.isdir(path) and any(n.endswith(".cfg") for n in os.listdir(path)):
+                return True
+    except OSError:
+        pass
+    return False
 
 
 def _mirror_own_profiles(config_dir):

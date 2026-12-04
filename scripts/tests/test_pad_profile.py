@@ -70,6 +70,12 @@ try:
           os.path.isfile(os.path.join(_dir, "udev", "8BitDo Ultimate.cfg")), False)
     check("the folder retroarch.cfg names is the one read",
           ra_overrides._own_autoconfig_dir(_cfg_dir), _own)
+    # Fedora's RetroArch leaves an empty one in its config folder.
+    os.makedirs(os.path.join(_cfg_dir, "autoconfig"))
+    with open(os.path.join(_cfg_dir, "retroarch.cfg"), "w") as _h:
+        _h.write("")
+    check("an empty profile folder is passed over",
+          ra_overrides._own_autoconfig_dir(_cfg_dir) != os.path.join(_cfg_dir, "autoconfig"), True)
 finally:
     shutil.rmtree(_cfg_dir, ignore_errors=True)
     shutil.rmtree(launchers.AUTOCONFIG_DIR, ignore_errors=True)
