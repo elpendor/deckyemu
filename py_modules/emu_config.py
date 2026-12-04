@@ -38,6 +38,7 @@ import os
 import re
 
 import appenv
+import hardware
 
 import jsonstore
 import sysenv
@@ -998,6 +999,12 @@ def _ps4_games_dir():
 # game that asks for a profile put Xenia's sign-in screen up at every launch.
 XENIA_PROFILE_TOKEN = "{xenia_profile}"
 
+# The screen games are drawn on, for an emulator that renders at a size it is
+# told rather than the window's: Supermodel. A Deck's 1280x800, a desktop's own
+# mode; see hardware.screen_size.
+SCREEN_WIDTH_TOKEN = "{screen_width}"
+SCREEN_HEIGHT_TOKEN = "{screen_height}"
+
 # Kept in step with the Xenia entry's `saves` by a test, for the reason above.
 _XENIA_CONTENT = os.path.join(".local", "share", "Xenia", "content")
 _XUID_RE = re.compile(r"^[0-9A-F]{16}$")
@@ -1051,6 +1058,10 @@ def _expand(value):
             value = value.replace(PS4_GAMES_TOKEN, _ps4_games_dir())
         if XENIA_PROFILE_TOKEN in value:
             value = value.replace(XENIA_PROFILE_TOKEN, _xenia_profile())
+        if SCREEN_WIDTH_TOKEN in value or SCREEN_HEIGHT_TOKEN in value:
+            width, height = hardware.screen_size()
+            value = value.replace(SCREEN_WIDTH_TOKEN, str(width))
+            value = value.replace(SCREEN_HEIGHT_TOKEN, str(height))
         return value
     if isinstance(value, dict):
         return {key: _expand(item) for key, item in value.items()}

@@ -461,6 +461,9 @@ Names come from Supermodel's own game list, so a set named for its board code is
 added under the game's real title — which also gives the artwork search
 something it can find.
 
+Supermodel draws at your screen's resolution: 1280×800 on a Deck, and your
+monitor's own size on a PC. DeckyEmu sets it when it sets up the emulator.
+
 ### Test and Service are the stick buttons
 
 Push the **left stick straight down until it clicks** — the button usually

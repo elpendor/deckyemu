@@ -23,6 +23,7 @@ override. Desktop support replaced that: nothing here gates on the answer now.
 
 import os
 import re
+import subprocess
 
 import appenv
 
@@ -110,6 +111,42 @@ def say(text):
     text, never for a file's name.
     """
     return re.sub(r"(?<!Steam )\bDeck\b", word(), text)
+
+
+DECK_SCREEN = (1280, 800)
+
+_MODE_RE = re.compile(r"^\s+(\d+)x(\d+)\S*\s.*\*")
+
+
+def screen_size():
+    """(width, height) of the screen games are drawn on.
+
+    A Deck's panel, known without asking. Elsewhere the primary output's
+    current mode, else the first connected output's, read through XWayland as
+    `steam-game-mode.sh` reads it, since that is the size it gives gamescope.
+    The Deck's size when there is no answer, which is what it always was.
+    """
+    if detect()["deck"]:
+        return DECK_SCREEN
+    try:
+        out = subprocess.run(["xrandr", "--current"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return DECK_SCREEN
+    first = primary = None
+    connected = is_primary = False
+    for line in out.splitlines():
+        if not line.startswith(" "):
+            connected = " connected" in line
+            is_primary = " primary " in line
+            continue
+        match = _MODE_RE.match(line)
+        if connected and match:
+            size = (int(match.group(1)), int(match.group(2)))
+            first = first or size
+            if is_primary:
+                primary = primary or size
+    return primary or first or DECK_SCREEN
 
 
 def describe():

@@ -204,5 +204,51 @@ finally:
     emu_install.ensure_tool = _real_ensure
 
 
+section("the screen games are drawn on")
+
+import types  # noqa: E402
+
+import emu_config  # noqa: E402
+
+_XRANDR = """Screen 0: minimum 16 x 16, current 4480 x 1440, maximum 32767 x 32767
+DP-1 connected 1920x1080+0+0 (normal left inverted right x axis y axis) 527mm x 296mm
+   1920x1080     60.00*+  50.00
+HDMI-1 disconnected (normal left inverted right x axis y axis)
+   1600x900      60.00*
+DP-2 connected primary 2560x1440+1920+0 (normal left inverted right) 597mm x 336mm
+   2560x1440    239.88*+ 143.97
+   1920x1080    119.88
+"""
+_real_dmi = hardware._dmi
+_real_run = hardware.subprocess.run
+_answer = {"out": _XRANDR}
+
+
+def _fake_run(argv, **kwargs):
+    if _answer["out"] is None:
+        raise OSError("no xrandr")
+    return types.SimpleNamespace(stdout=_answer["out"], returncode=0)
+
+
+try:
+    hardware.subprocess.run = _fake_run
+    hardware._dmi = lambda name: {"sys_vendor": "Valve", "product_name": "Jupiter"}.get(name, "")
+    check("a Deck's panel, without asking", hardware.screen_size(), (1280, 800))
+    hardware._dmi = lambda name: {"sys_vendor": "ASUS"}.get(name, "")
+    check("a desktop's primary output, not the first one", hardware.screen_size(), (2560, 1440))
+    _answer["out"] = _XRANDR.replace(" primary", "")
+    check("else the first connected output", hardware.screen_size(), (1920, 1080))
+    _answer["out"] = None
+    check("no answer: the Deck's size, as it always was", hardware.screen_size(), (1280, 800))
+    _answer["out"] = _XRANDR
+    check("the placeholders a setup's values use",
+          emu_config._expand({"XResolution": emu_config.SCREEN_WIDTH_TOKEN,
+                              "YResolution": emu_config.SCREEN_HEIGHT_TOKEN}),
+          {"XResolution": "2560", "YResolution": "1440"})
+finally:
+    hardware.subprocess.run = _real_run
+    hardware._dmi = _real_dmi
+
+
 if __name__ == "__main__":
     summary()

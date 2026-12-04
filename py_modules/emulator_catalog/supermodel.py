@@ -62,18 +62,19 @@ _SUPERMODEL_GLOBAL = {
     # another order still has A where A is.
     "InputSystem": '"sdlgamepad"',
 
-    # The Deck's panel. Supermodel renders at whatever this says and asks SDL
-    # for a real mode change (`SDL_WINDOW_FULLSCREEN`), so the default 496x384
-    # is not a window size to be scaled up -- it is the resolution the game is
-    # drawn at, and gamescope stretches the result across 1280x800. The Model 3
-    # is a 1998 board and the fill cost of drawing it at panel resolution is
+    # The screen: a Deck's panel, a desktop's own mode. Supermodel renders at
+    # whatever this says and asks SDL for a real mode change
+    # (`SDL_WINDOW_FULLSCREEN`), so the default 496x384 is not a window size to
+    # be scaled up -- it is the resolution the game is drawn at, and gamescope
+    # stretches the result across the screen. The Model 3 is a 1998 board and
+    # the fill cost of drawing it at screen resolution is
     # nothing next to the PowerPC emulation; what it buys is a picture that is
     # not blurred. Aspect ratio is preserved by Supermodel itself, which
     # pillarboxes the 4:3 image rather than stretching it.
     #
     # Neither key exists in the file Supermodel writes, so both are appended.
-    "XResolution": "1280",
-    "YResolution": "800",
+    "XResolution": emu_config.SCREEN_WIDTH_TOKEN,
+    "YResolution": emu_config.SCREEN_HEIGHT_TOKEN,
 
     # Coin and Start, moved off the stick clicks. Supermodel's defaults are
     # Start1 on L3 and Coin1 on R3, which work but are wrong twice over: they
@@ -158,7 +159,8 @@ _SUPERMODEL_SETUP = {
     #      Daytona USA 2 cannot be made to start at all
     #   3  `sdlgamepad`, without which none of the button numbers above mean
     #      what they say and Test landed on the Steam button
-    "version": 3,
+    #   4  the screen's own size, not always the Deck's; a Deck is unchanged
+    "version": 4,
     "path": _SUPERMODEL_CONFIG,
     # `Global` with no spaces, though Supermodel writes `[ Global ]`. Both are
     # the same section: its own `FromINIFile` trims the name before looking it
