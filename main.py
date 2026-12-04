@@ -545,6 +545,13 @@ class Plugin(
         # `_recheck_emulator_setups`.
         await self._recheck_emulator_setups()
 
+        # A RetroArch removed since it was found -- a package uninstalled, an
+        # AppImage deleted -- is found again rather than reported until a
+        # rescan. Only when its program is gone, so this costs a stat.
+        exe = (self._install or {}).get("exe", "")
+        if exe.startswith("/") and not await self._run(os.path.exists, exe):
+            await self.refresh_retroarch()
+
         # Asked together, as the panel makes this call on every mount.
         home, default_dir, waiting = await asyncio.gather(
             self._run(ra_detect.user_home),

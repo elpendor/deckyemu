@@ -2126,9 +2126,13 @@ plugin._cores = [N64_CORE, SNES_CORE]
 plugin._emulators = []
 # The full shape ra_detect.detect() returns, so anything reading a field the
 # earlier fixture omitted fails here rather than on the device.
+# A program that exists wherever this runs: the panel looks for RetroArch
+# again when the one it knew is gone, and a CI image has no flatpak.
+_fake_flatpak = os.path.join(TMP, "flatpak")
+open(_fake_flatpak, "w").close()
 plugin._install = {
     "kind": "flatpak",
-    "exe": "/usr/bin/flatpak",
+    "exe": _fake_flatpak,
     "config_dir": "/x",
     "core_dirs": ["/x/cores"],
     "info_dirs": ["/x/info"],
