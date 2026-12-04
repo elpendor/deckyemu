@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type FC, type ReactNode } from "react";
 
 import { DialogButtonPrimary, DialogButtonSecondary, Focusable } from "../steamui/base";
+import { reclaimFocus, type FrameHandle } from "./frameFocus";
 import { styled } from "./styles";
 
 type Any = Record<string, any>;
@@ -45,10 +46,6 @@ function showingGlobalDialog(on: boolean): void {
   }
 }
 
-interface FrameHandle {
-  TakeFocus?: () => void;
-  BFocusWithin?: () => boolean;
-}
 
 export interface ModalRootProps extends Any {
   closeModal?: () => void;
@@ -101,8 +98,30 @@ export function ModalRoot({
     attempt();
     return () => window.clearTimeout(timer);
   }, []);
+  // After every render, since what had focus may be gone with it; a tick
+  // later too, in case Steam moves focus off the removed control only after
+  // the commit. And whenever this dialog comes back to the front: a dialog
+  // stacked on it, like a removal's confirmation, closes with the control it
+  // was opened from possibly already removed.
+  useEffect(() => {
+    reclaimFocus(frame.current);
+    const timer = window.setTimeout(() => reclaimFocus(frame.current), 0);
+    return () => window.clearTimeout(timer);
+  });
+  useEffect(() => {
+    const subscription = frame.current?.NavTree?.()?.OnActivateCallbacks?.Register?.(
+      () => reclaimFocus(frame.current),
+    );
+    return () => subscription?.Unregister?.();
+  }, []);
+  // `focusableIfEmpty`: a dialog left with no control in it -- "Added games"
+  // once its last game is removed -- otherwise has nowhere for focus to go,
+  // TakeFocus fails, and B, which reaches `onCancel` only through a focused
+  // node inside the frame, does nothing. Measured: with it, the frame takes
+  // focus and B closes the dialog.
   return (
-    <Focusable className="dek-modal" onCancel={cancel} navRef={frame} ref={element} tabIndex={-1}>
+    <Focusable className="dek-modal" onCancel={cancel} navRef={frame} ref={element} tabIndex={-1}
+      focusableIfEmpty>
       <div className="dek-modal-backdrop" ref={styled}
         onClick={bDisableBackgroundDismiss ? undefined : cancel} />
       {/* A column, said outright: unset, Steam infers the flow from the CSS,
