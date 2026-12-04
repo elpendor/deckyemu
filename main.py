@@ -6,6 +6,17 @@ import posixpath
 import re
 import sys
 
+# Ours first. The loader appends the system Python's paths to sys.path when it
+# starts and this plugin's py_modules only after them, so a system module with
+# one of our names wins the import: Fedora's python3-audit has an `audit.py`,
+# and on Bazzite it took the whole backend down (#14). service.py does the same
+# for the service. Resolved as `_check_own_modules` resolves it, so the two
+# agree; see scripts/tests/test_import_order.py.
+_OWN_MODULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "py_modules")
+while _OWN_MODULES in sys.path:
+    sys.path.remove(_OWN_MODULES)
+sys.path.insert(0, _OWN_MODULES)
+
 import appenv
 
 import claim
