@@ -92,19 +92,11 @@ for directory in (appenv.DATA_DIR, appenv.SETTINGS_DIR):
 
 import hardware  # noqa: E402
 
-# Answer as a Steam Deck for the whole run.
-#
-# Nothing in this plugin is supported off one, so `Plugin` refuses almost every
-# method elsewhere -- and a suite that runs on Windows and on CI's ubuntu is
-# "elsewhere" every time. Without this the run stops at the first gated call
-# with a traceback rather than a FAIL line, which is worse than a failure: it
-# looks like zero failures to anything counting them.
-#
-# Faked at the lowest point that still exercises the real logic. `detect()`,
-# `describe()` and the gate all run exactly as they do on a device; only the two
-# sysfs reads are answered. The other direction -- what happens on hardware that
-# is not a Deck -- is scripts/tests/test_device_gate.py, which fakes this same
-# function the other way.
+# Answer as a Steam Deck for the whole run, so the suites see the Deck's
+# behaviour (the motion server above all) whatever machine runs them. Faked at
+# the two sysfs reads, so `detect()` and `describe()` run as on a device. The
+# desktop side is scripts/tests/test_hardware.py, which fakes the same function
+# the other way.
 _DECK_DMI = {"sys_vendor": "Valve", "product_name": "Galileo"}
 hardware._dmi = lambda name: _DECK_DMI.get(name, "")
 

@@ -132,27 +132,6 @@ def _log_failures(cls):
     return cls
 
 
-#: Methods that answer even on hardware the plugin does not support: enough to
-#: show why, turn on the override, log errors, update, and report a wrong
-#: verdict. An allowlist, because a method wrongly missing from it fails
-#: visibly, while one missing from a denylist would run untested.
-UNGATED_METHODS = frozenset({
-    "get_status",
-    "list_added",
-    "shortcut_health",
-    "get_settings",
-    "set_settings",
-    "log_frontend_error",
-    "plugin_version",
-    "check_for_update",
-    "stage_update",
-    "start_report",
-    "end_report",
-    "file_server_status",
-    "stop_file_server",
-})
-
-
 #: What a backend that stays off still answers: enough for the panel to say why,
 #: and to update, since a newer build is the way past a newer data format.
 WHILE_BLOCKED = frozenset({
@@ -192,42 +171,6 @@ def _refuse_while_blocked(cls):
     return cls
 
 
-class UnsupportedDevice(Exception):
-    """Raised by the gate. Never shown -- the panel explains it properly."""
-
-
-def _require_supported_device(cls):
-    """Refuse the methods that change things when this is not a Steam Deck.
-
-    Anywhere else is untested. The hardware is asked on every call, not cached,
-    since two sysfs reads are cheap and a cached answer can go stale. The inner
-    wrapper, so `_log_failures` logs a refusal like any other failure.
-    """
-    def wrap(name, method):
-        @functools.wraps(method)
-        async def gated(self, *args, **kwargs):
-            if not hardware.detect()["supported"]:
-                allowed = await self._run(store.get_settings)
-                if not allowed.get("allow_unsupported_device"):
-                    raise UnsupportedDevice(
-                        "%s is not available: this is not a Steam Deck." % name
-                    )
-            return await method(self, *args, **kwargs)
-
-        return gated
-
-    for klass in cls.__mro__:
-        if klass is object:
-            continue
-        for name, method in list(vars(klass).items()):
-            if name.startswith("_") or not inspect.iscoroutinefunction(method):
-                continue
-            if name in UNGATED_METHODS:
-                continue
-            setattr(klass, name, wrap(name, method))
-    return cls
-
-
 def _learn_upload_catalog():
     """Every system the core and emulator catalogs cover, for the upload page."""
     try:
@@ -248,7 +191,6 @@ def _learn_upload_catalog():
 
 @_log_failures
 @_refuse_while_blocked
-@_require_supported_device
 class Plugin(
     plugin_accounts.Accounts,
     plugin_artwork.Artwork,
@@ -604,13 +546,11 @@ class Plugin(
         await self._recheck_emulator_setups()
 
         # Asked together, as the panel makes this call on every mount.
-        home, default_dir, waiting, device = await asyncio.gather(
+        home, default_dir, waiting = await asyncio.gather(
             self._run(ra_detect.user_home),
             self._run(ra_detect.default_rom_dir),
             # Where the picker opens while a transferred file waits; else "".
             self._run(fileserver.waiting_dir),
-            # On this call because the panel renders nothing until it knows.
-            self._device_state(),
         )
         if not self._install:
             return {
@@ -625,7 +565,6 @@ class Plugin(
                 "default_rom_dir": default_dir,
                 "waiting_rom_dir": waiting,
                 "home_dir": home,
-                "device": device,
             }
         return {
             "found": True,
@@ -639,19 +578,7 @@ class Plugin(
             "default_rom_dir": default_dir,
             "waiting_rom_dir": waiting,
             "home_dir": home,
-            "device": device,
         }
-
-    async def _device_state(self):
-        """What the hardware is, plus whether the user has waived the answer.
-
-        `supported` picks the panel's message and `allowed` whether anything
-        works, so "unsupported, and you chose to continue" is its own state.
-        """
-        found = await self._run(hardware.detect)
-        settings = await self._run(store.get_settings)
-        waived = bool(settings.get("allow_unsupported_device"))
-        return dict(found, allowed=found["supported"] or waived, waived=waived)
 
     async def list_cores(self):
         """Every way to run a ROM: libretro cores plus custom emulators.

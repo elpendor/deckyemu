@@ -108,9 +108,8 @@ def shortcuts_files():
     More than one is normal: a Deck can have several Steam accounts, each with
     its own userdata directory and its own shortcuts.
     """
-    home = sysenv.user_home()
     return findfiles.under_each(
-        os.path.join(home, ".steam", "steam", "userdata"), "config", "shortcuts.vdf"
+        os.path.join(sysenv.steam_dir(), "userdata"), "config", "shortcuts.vdf"
     )
 
 

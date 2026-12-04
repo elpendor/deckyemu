@@ -422,15 +422,9 @@ def build(version, install, emulators_registered, library, catalog_installed=(),
                     "built   %s" % (version.get("built_at") or "locally"),
                     "os      %s" % (_os_release() or "unknown"),
                     # Above `home` because it changes how every line under it
-                    # should be read: nothing below was measured anywhere but a
-                    # Deck, so a report from other hardware has to say so before
-                    # anyone spends time on what it contains.
-                    "device  %s%s" % (
-                        hardware.describe(),
-                        " -- user chose to continue"
-                        if store.get_settings().get("allow_unsupported_device")
-                        else "",
-                    ),
+                    # is read: a desktop has no gamescope, its own controller
+                    # and its own Steam folder.
+                    "device  %s" % hardware.describe(),
                     "home    %s" % sysenv.user_home(),
                 ]
             ),

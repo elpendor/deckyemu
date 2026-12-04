@@ -43,7 +43,7 @@ def _fresh(kept, title):
 def _grid_slots():
     """{app id: slots with art}, across every Steam user on the device."""
     have = {}
-    userdata = os.path.join(sysenv.user_home(), ".steam", "steam", "userdata")
+    userdata = os.path.join(sysenv.steam_dir(), "userdata")
     try:
         users = os.listdir(userdata)
     except OSError:

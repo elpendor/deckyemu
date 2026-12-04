@@ -45,6 +45,15 @@ Mode does that.
 > **Note:** you never need any of this again. Updates happen from **Settings →
 > Updates**, or from the library tile.
 
+### On a Linux desktop
+
+DeckyEmu also runs on a Linux PC, in Steam's **Big Picture** mode — that's
+where the Quick Access menu is. Install it with the same command in a terminal,
+then open Big Picture.
+
+Steam has to be your distribution's own package. The Flatpak build of Steam
+can't run the games DeckyEmu adds, because its sandbox keeps them out.
+
 ## Installing without GitHub
 
 Only do this if your Deck can't reach GitHub, or you're installing a build you

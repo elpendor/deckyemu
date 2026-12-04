@@ -29,6 +29,7 @@ import time
 
 import appenv
 import cdp
+import sysenv
 
 POLL_SECONDS = 0.015
 
@@ -56,7 +57,7 @@ BOOT_LOSSES = "boot-losses.json"
 RENDERED_ON = "rendered-on.json"
 #: Rewritten by every Steam client update, so its size and time name the UI
 #: build before a page exists to ask.
-STEAMUI_LIBRARY = os.path.join(appenv.USER_HOME, ".local", "share", "Steam", "steamui", "library.js")
+STEAMUI_LIBRARY = os.path.join(sysenv.steam_dir(), "steamui", "library.js")
 
 
 def _js(value):

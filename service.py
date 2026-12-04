@@ -106,6 +106,7 @@ class Service:
         import rescue
         import rescue_pad
         import selfupdate
+        import sysenv
 
         self.selfupdate = selfupdate
         self.loop = asyncio.new_event_loop()
@@ -130,9 +131,13 @@ class Service:
         self.pad = rescue_pad.PadBridge(lambda: self.rescue.url)
         self.standby = self._tile_standby()
         self._standby_timer = None
-        steam_dir = os.path.join(appenv.USER_HOME, ".local", "share", "Steam")
+        steam_dir = sysenv.steam_dir()
         if os.path.isdir(steam_dir) and cdp.ensure_enabled(steam_dir):
             appenv.logger.warning("Turned on Steam's debugging port; it takes effect when Steam next starts")
+        if sysenv.only_flatpak_steam():
+            appenv.logger.warning(
+                "Only the Flatpak build of Steam is installed. Its sandbox cannot run "
+                "DeckyEmu's launchers; install Steam from your distribution instead")
 
     # --- calls from the panel -----------------------------------------------
 

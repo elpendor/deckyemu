@@ -47,6 +47,36 @@ def user_home():
     return os.environ.get("DECKYEMU_USER_HOME") or os.path.expanduser("~")
 
 
+#: Where the Flatpak build of Steam keeps its install. Only ever reported:
+#: its sandbox cannot run our launchers (no host home, no `flatpak run`), so it
+#: is not a Steam this works with, and `steam_dir` never answers it.
+FLATPAK_STEAM_DIR = os.path.join(".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam")
+
+
+def steam_dir():
+    """Steam's install directory, the one holding steamui/ and userdata/.
+
+    The single place this is worked out. `~/.steam/root` is the link Steam
+    itself keeps pointing at its install, wherever that is: ~/.local/share/Steam
+    on a Deck and on most distributions, ~/.steam/debian-installation on Debian's
+    package. `~/.steam/steam` is the older name for the same link. Resolved,
+    so a path built from it names the real directory.
+    """
+    home = user_home()
+    for link in ("root", "steam"):
+        path = os.path.join(home, ".steam", link)
+        if os.path.isdir(path):
+            return os.path.realpath(path)
+    return os.path.join(home, ".local", "share", "Steam")
+
+
+def only_flatpak_steam():
+    """True when the only Steam here is the Flatpak build, which this cannot use."""
+    home = user_home()
+    return not os.path.isdir(os.path.join(steam_dir(), "steamui")) and os.path.isdir(
+        os.path.join(home, FLATPAK_STEAM_DIR, "steamui"))
+
+
 USER_DIR_NAME = "deckyemu"
 
 

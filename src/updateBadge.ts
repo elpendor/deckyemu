@@ -3,7 +3,7 @@ import { type UpdateCheck } from "./backend";
 /**
  * Whether the panel should mention that a newer DeckyEmu exists, and how.
  *
- * A separate module from the panel for the same reason as `deviceGate`: the
+ * A separate module from the panel for the same reason as `blockGate`: the
  * decision is the part worth being sure about, and the panel is not where a
  * test can reach it.
  *

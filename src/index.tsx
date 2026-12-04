@@ -19,14 +19,12 @@ import {
   getSettings,
   getStatus,
   listAdded,
-  setSettings,
   shortcutHealth,
   type AddedGame,
   type RetroArchStatus,
   type UpdateCheck,
 } from "./backend";
 import { blockScreen } from "./blockGate";
-import { deviceGate } from "./deviceGate";
 import { updateBadge } from "./updateBadge";
 import { noteCheck, noteUpdate, setUpdateDotEnabled } from "./updateSignal";
 import { UpdateDot } from "./UpdateDot";
@@ -227,10 +225,8 @@ function Content() {
 
   /*
    * Written once because it renders in two places, and the second one is not
-   * decoration: `check_for_update` is on the backend's ungated list precisely so
-   * that a device wrongly refused by the gate can still update its way out. A
-   * block screen with no way to reach a newer build would make that escape
-   * hatch theoretical.
+   * decoration: a block screen with no way to reach a newer build would leave
+   * a backend that stays off with no way out.
    */
   const updateRow = restartingTo ? (
     <PanelSectionRow>
@@ -307,44 +303,6 @@ function Content() {
         {status.blocked?.reason === "switched" && (
           <TakeOverRows onTaken={() => void loadStatus()} inUse={status.blocked?.kind} />
         )}
-        {updateRow}
-      </PanelSection>
-    );
-  }
-
-  // Before anything else that renders a working plugin. Nothing here has been
-  // tested off a Steam Deck, so on other hardware the panel is the explanation
-  // and the way past it, and nothing else -- showing the add flow first and the
-  // warning underneath would be an invitation with a footnote.
-  const gate = deviceGate(status.device);
-  if (gate.blocked) {
-    return (
-      <PanelSection title={gate.title}>
-        <PanelSectionRow>
-          <Field description={gate.body} />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          {/* The caveat rides on the button rather than in a row above it: it
-              is the condition of pressing it, and a rule between the two makes
-              it read as a separate remark. `gate.body` keeps its own row --
-              that one is about the device, not about this button. */}
-          <ButtonItem
-            layout="below"
-            description={gate.caveat}
-            onClick={() => {
-              // Awaited before re-reading, or the status call races the write
-              // and the panel re-renders still blocked -- which reads as the
-              // button not working and gets pressed again.
-              setSettings({ allow_unsupported_device: true })
-                .then(() => loadStatus())
-                .catch((error) =>
-                  console.error("[deckyemu] could not set the device override", error),
-                );
-            }}
-          >
-            Use it anyway
-          </ButtonItem>
-        </PanelSectionRow>
         {updateRow}
       </PanelSection>
     );

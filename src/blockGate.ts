@@ -3,7 +3,7 @@ import { type BlockedState } from "./backend";
 /**
  * What the panel says when the backend stays off, or null when it is on.
  *
- * Pure, like deviceGate, so each case is a test. The other build names itself
+ * Pure, so each case is a test. The other build names itself
  * in the lock it holds; this side only repeats it.
  */
 export interface BlockScreen {

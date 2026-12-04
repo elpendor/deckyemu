@@ -2,8 +2,7 @@
 
 Kept apart from main.Plugin: these are about the service and the device --
 listing a folder for the file picker, reporting how the panel found Steam --
-not about games, and they must answer even on hardware the Plugin's gate
-refuses.
+not about games.
 """
 
 import base64

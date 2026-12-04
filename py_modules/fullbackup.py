@@ -321,7 +321,7 @@ def _art():
     library = _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json"))
     ids = {str(key) for key in library}
     listed = []
-    userdata = os.path.join(sysenv.user_home(), ".steam", "steam", "userdata")
+    userdata = os.path.join(sysenv.steam_dir(), "userdata")
     try:
         users = os.listdir(userdata)
     except OSError:
