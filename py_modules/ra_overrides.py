@@ -8,6 +8,7 @@ often save RAM reaches disk. PS1 cores get a core remap: see `write_core_remap`.
 
 import json
 import os
+import shutil
 import stat
 
 import appenv
@@ -36,8 +37,12 @@ OVERRIDE_CONFIG = os.path.join(appenv.DATA_DIR, "retroarch-overrides.cfg")
 # profile never matches and, under the udev joypad driver, the pad has no
 # bindings at all. These are that profile's bindings under Valve's ids.
 #
-# One profile, not a mirror of RetroArch's set: under Steam Input the virtual
-# pad is the only one a game sees.
+# **And a copy of RetroArch's own set beside it.** Pointing RetroArch here
+# replaces the folder it would have read, so a pad Steam Input does not wrap
+# found nothing: on a desktop, where Steam Input is off for most pads by
+# default, an 8BitDo Ultimate logged "not configured" and did nothing, while
+# RetroArch's own folder had its profile all along (Dec 2026). A Deck with a
+# second pad plugged in is the same case.
 #
 # The `udev` folder is right, and must not be "fixed" by naming a joypad driver.
 # RetroArch looks in `<dir>/<driver>`, so with `sdl2` (EmuDeck's choice) it
@@ -79,8 +84,71 @@ input_r_y_minus_axis = "-4"
 """
 
 
-def write_pad_profile():
-    """Put the Steam pad's controller profile where RetroArch will look.
+#: Which copy of RetroArch's own profiles is in AUTOCONFIG_DIR, so a launcher
+#: rebuild of thirty games copies them once rather than thirty times.
+_MIRROR_STAMP = os.path.join(AUTOCONFIG_DIR, ".mirrored-from")
+
+
+def _own_autoconfig_dir(config_dir):
+    """Where this RetroArch keeps its own controller profiles, on this side, or ''.
+
+    The flatpak names a path inside its sandbox (`/app/share/libretro/autoconfig`),
+    which is the same files under the flatpak's deployed `files` directory here.
+    """
+    config = ra_detect.parse_cfg(os.path.join(config_dir, "retroarch.cfg")) if config_dir else {}
+    value = config.get("joypad_autoconfig_dir", "")
+    value = ra_detect._resolve_ra_path(value, config_dir) if value != "default" else ""
+    deployed = [os.path.join(root, "app", ra_detect.FLATPAK_ID, "current", "active", "files")
+                for root in ra_detect._flatpak_system_roots()]
+    candidates = []
+    if value.startswith("/app/"):
+        candidates += [os.path.join(base, value[len("/app/"):]) for base in deployed]
+    elif value:
+        candidates.append(value)
+    # RetroArch's own defaults, for a config that names none.
+    if config_dir:
+        candidates.append(os.path.join(config_dir, "autoconfig"))
+    candidates += [os.path.join(base, "share", "libretro", "autoconfig") for base in deployed]
+    candidates.append("/usr/share/libretro/autoconfig")
+    ours = os.path.realpath(AUTOCONFIG_DIR)
+    for candidate in candidates:
+        if os.path.isdir(candidate) and os.path.realpath(candidate) != ours:
+            return candidate
+    return ""
+
+
+def _mirror_own_profiles(config_dir):
+    """Copy RetroArch's own profiles into AUTOCONFIG_DIR, when they changed."""
+    source = _own_autoconfig_dir(config_dir)
+    if not source:
+        return
+    drivers = [name for name in os.listdir(source) if os.path.isdir(os.path.join(source, name))]
+    # The resolved path moves with a flatpak update; the folders' times move
+    # when RetroArch's own "Update Controller Profiles" rewrites them.
+    key = "%s %d" % (os.path.realpath(source), max(
+        [os.stat(source).st_mtime_ns] + [os.stat(os.path.join(source, d)).st_mtime_ns for d in drivers]))
+    try:
+        with open(_MIRROR_STAMP, encoding="utf-8") as handle:
+            if handle.read() == key:
+                return
+    except OSError:
+        pass
+    for driver in drivers:
+        target = os.path.join(AUTOCONFIG_DIR, driver)
+        # Replaced whole, so a profile RetroArch dropped does not linger; ours
+        # is written after this.
+        shutil.rmtree(target, ignore_errors=True)
+        os.makedirs(target, exist_ok=True)
+        for name in os.listdir(os.path.join(source, driver)):
+            if name.endswith(".cfg"):
+                shutil.copyfile(os.path.join(source, driver, name), os.path.join(target, name))
+    with open(_MIRROR_STAMP, "w", encoding="utf-8") as handle:
+        handle.write(key)
+
+
+def write_pad_profile(config_dir=""):
+    """Put the Steam pad's controller profile where RetroArch will look, beside
+    a copy of RetroArch's own.
 
     Returns the directory to hand RetroArch, or '' if it could not be written,
     in which case the launcher leaves autoconfig alone.
@@ -88,6 +156,12 @@ def write_pad_profile():
     folder = os.path.join(AUTOCONFIG_DIR, "udev")
     path = os.path.join(folder, "Steam Virtual Gamepad.cfg")
     try:
+        os.makedirs(AUTOCONFIG_DIR, exist_ok=True)
+        try:
+            _mirror_own_profiles(config_dir)
+        except OSError as error:
+            # Not fatal: the Steam pad's profile still goes in.
+            appenv.logger.warning("Could not copy RetroArch's controller profiles: %s", error)
         os.makedirs(folder, exist_ok=True)
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(_STEAM_PAD_PROFILE)
@@ -237,7 +311,7 @@ def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
         settings.extend(_quit_bindings_that_collide(config_dir, combo))
 
     # Always: see AUTOCONFIG_DIR.
-    autoconfig = write_pad_profile()
+    autoconfig = write_pad_profile(config_dir)
     if autoconfig:
         settings.append(("joypad_autoconfig_dir", autoconfig))
 

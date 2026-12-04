@@ -43,5 +43,37 @@ check("and every launch is pointed at it",
       True)
 
 
+section("beside a copy of RetroArch's own profiles")
+# Pointing RetroArch at our folder replaces its own, so a pad Steam Input does
+# not wrap -- most pads on a desktop -- found nothing. Measured on Fedora with
+# an 8BitDo Ultimate: "not configured", while RetroArch's own folder had it.
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+
+import ra_overrides  # noqa: E402
+
+_cfg_dir = tempfile.mkdtemp()
+_own = os.path.join(_cfg_dir, "own-autoconfig")
+os.makedirs(os.path.join(_own, "udev"))
+with open(os.path.join(_own, "udev", "8BitDo Ultimate.cfg"), "w") as _h:
+    _h.write('input_device = "8BitDo Ultimate"\n')
+with open(os.path.join(_cfg_dir, "retroarch.cfg"), "w") as _h:
+    _h.write('joypad_autoconfig_dir = "%s"\n' % _own)
+try:
+    _dir = launchers.write_pad_profile(_cfg_dir)
+    check("RetroArch's own profile is in the folder it is pointed at",
+          os.path.isfile(os.path.join(_dir, "udev", "8BitDo Ultimate.cfg")), True)
+    check("and the Steam pad's is still there", os.path.isfile(_pad_file), True)
+    os.remove(os.path.join(_dir, "udev", "8BitDo Ultimate.cfg"))
+    launchers.write_pad_profile(_cfg_dir)
+    check("an unchanged source is not copied again",
+          os.path.isfile(os.path.join(_dir, "udev", "8BitDo Ultimate.cfg")), False)
+    check("the folder retroarch.cfg names is the one read",
+          ra_overrides._own_autoconfig_dir(_cfg_dir), _own)
+finally:
+    shutil.rmtree(_cfg_dir, ignore_errors=True)
+    shutil.rmtree(launchers.AUTOCONFIG_DIR, ignore_errors=True)
+
+
 if __name__ == "__main__":
     summary()
