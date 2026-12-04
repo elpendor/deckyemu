@@ -24,12 +24,31 @@ export {
   MenuItem,
   Navigation,
   QuickAccessTab,
-  quickAccessMenuClasses,
   showModal,
   TextField,
   ToggleField,
 } from "@decky/ui";
 export type { GamepadEvent, Patch, ShowModalResult } from "@decky/ui";
+
+import { quickAccessMenuClasses as loaderQuickAccessMenuClasses } from "@decky/ui";
+import { quickAccessMenuClasses as ownQuickAccessMenuClasses } from "../../src/steamui/quickAccessClasses";
+
+/**
+ * The Quick Access menu's class names: the loader's map, else our own lookup.
+ *
+ * Not the loader's export as it is. On a Steam built with Vite the class names
+ * are inlined and there is no map to find, and an older loader then exports
+ * `undefined`: reading `.Title` off it threw in the title row on every render
+ * (seen with loader 3.2.9). Ours reads the Title class off Steam's own
+ * component, and is an empty string at worst. Read on each access, not copied
+ * once, so whichever has an answer when the title renders gives it.
+ */
+export const quickAccessMenuClasses = new Proxy({} as Record<string, string>, {
+  get(_target, key: string) {
+    const loader = loaderQuickAccessMenuClasses as Record<string, string> | undefined;
+    return loader?.[key] ?? ownQuickAccessMenuClasses[key];
+  },
+});
 export { playNavSound, type NavSound } from "../../src/steamui/sound";
 
 // DeckyEmu's own copies of the controls Steam updates break most: src/ui.

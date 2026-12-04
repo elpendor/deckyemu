@@ -22,7 +22,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { findExport, findModule, noteLookup, sourceOf } from "./webpack";
+import { findExport, findModule, noteLookup } from "./webpack";
+import { quickAccessClassesLookup } from "./quickAccessClasses";
 
 type Any = Record<string, any>;
 
@@ -218,35 +219,7 @@ export interface GamepadEvent extends CustomEvent {
   detail: { button: number; is_repeat?: boolean; source?: number };
 }
 
-/**
-
- * The Quick Access menu's own class names. Empty strings if Steam moved them.
-
- */
-export const quickAccessMenuClasses = new Proxy({} as Record<string, string>, {
-  get(_target, key: string) {
-    return (qamClasses() as Record<string, string> | null)?.[key] ?? "";
-  },
-});
-
-const qamClasses = lazy(() => {
-  const map = findModule("quick access classes", ['QuickAccessMenuEmbeddedContainer:"', 'TabGroupPanel:"', 'Title:"']);
-  if (map) return map;
-  const vite = viteTitleClass();
-  if (vite) noteLookup("quick access classes", true);
-  return vite;
-});
-
-/**
- * Vite inlines class names, so there is no map to find. The Title class is
- * read off the component Steam's own tabs render their titles with.
- */
-function viteTitleClass(): Record<string, string> | null {
-  const scope = findModule("quick access title", ["#QuickAccess_Tab_Help_Title", "locId"]);
-  for (const value of Object.values(scope ?? {})) {
-    const name = /\{className:([\w$]+),children:[\w$]+\([\w$]+\.locId\)\}/.exec(sourceOf(value))?.[1];
-    const title = name && scope?.[name];
-    if (typeof title === "string") return { Title: title };
-  }
-  return null;
-}
+// The Quick Access menu's own class names: a module of their own, which the
+// plugin build falls back to as well (plugin/src/steamui.ts).
+export { quickAccessMenuClasses } from "./quickAccessClasses";
+registerLookup(quickAccessClassesLookup);
