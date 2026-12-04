@@ -4095,6 +4095,15 @@ check("and a path through something that is not an object is refused",
 # Undotted keys behave exactly as before, which is what Ryujinx's config uses.
 check("a flat key still works",
       emu_config._apply_json_keys(_nested_cfg, {"top": "level"})[0], ["top"])
+# An empty file is one the emulator has not written yet, as Lighthouse leaves
+# it on exit: absent, not unreadable, so no error on every refresh.
+_empty_cfg = os.path.join(TMP, "empty.json")
+io.open(_empty_cfg, "w", encoding="utf-8").close()
+check("an empty nested config is left alone, without an error",
+      emu_config._apply_json_keys(_empty_cfg, {"Window.Fullscreen": True}),
+      ([], [], {}, ""))
+check("and an empty flat one is started from nothing, as an absent one is",
+      emu_config._apply_json_flat(_empty_cfg, {"top": "level"})[0], ["top"])
 
 # ---- PS Vita releases, which are zips like every zipped ROM is a zip ------
 # NoNpDrm releases are the common Vita format and they arrive as .zip. The

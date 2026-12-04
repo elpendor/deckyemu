@@ -842,7 +842,13 @@ def _apply_json_keys(path, keys, previous=None, superseded=(), flat=False):
     previous = previous or {}
     try:
         with open(path, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
+            text = handle.read()
+        # An empty file is one the emulator has not written yet, and is
+        # treated as absent: Lighthouse leaves a 0-byte config behind when it
+        # exits, and as a parse error that was a warning on every refresh.
+        if not text.strip():
+            raise FileNotFoundError(path)
+        data = json.loads(text)
     except FileNotFoundError:
         if flat:
             data = {}
