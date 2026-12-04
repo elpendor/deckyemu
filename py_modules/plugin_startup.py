@@ -259,6 +259,13 @@ class Startup(plugin_base.PluginContext):
                 if _seed_error:
                     appenv.logger.warning(
                         "Could not seed %s: %s", emulator["id"], _seed_error)
+            if entry.get("defaults"):
+                _placed, _place_error = await self._run(
+                    emu_install.place_default_files, entry["defaults"])
+                if _place_error:
+                    appenv.logger.warning(
+                        "Could not place %s's defaults: %s", emulator["id"],
+                        _place_error)
 
             # Taken from the entry whenever the recipe moved, unlike the
             # arguments above: neither is editable in the emulator editor, so

@@ -99,6 +99,43 @@ def seed_bundled_files(app_id, seed):
     return copied, ""
 
 
+def place_default_files(defaults):
+    """Copy files DeckyEmu ships into an emulator's folders, where missing.
+
+    `seed`'s rule for DeckyEmu's own `assets/defaults`: regular files directly
+    inside each source folder, never over a file already there. Supermodel's
+    Daytona USA 2 is why: a fresh NVRAM has it set up as a linked cabinet, so
+    it stops at "NETWORK BOARD NOT PRESENT" until Link ID is changed in its
+    test menu. The NVRAM shipped was made on a PC by doing exactly that, once.
+    Returns (paths copied, error).
+    """
+    if not defaults:
+        return [], ""
+    copied = []
+    for source, destination in sorted(defaults.items()):
+        origin = os.path.join(appenv.APP_DIR, "assets", "defaults",
+                              *source.split("/"))
+        target = os.path.join(sysenv.user_home(), *destination.split("/"))
+        if not os.path.isdir(origin):
+            appenv.logger.warning("DeckyEmu ships no defaults in %s", source)
+            continue
+        try:
+            for name in sorted(os.listdir(origin)):
+                one = os.path.join(origin, name)
+                landing = os.path.join(target, name)
+                if not os.path.isfile(one) or os.path.exists(landing):
+                    continue
+                os.makedirs(target, exist_ok=True)
+                shutil.copyfile(one, landing)
+                copied.append(landing)
+        except OSError as error:
+            return copied, "could not place %s: %s" % (source, error)
+    if copied:
+        appenv.logger.info("Placed %d default file(s): %s", len(copied),
+                           ", ".join(os.path.basename(path) for path in copied))
+    return copied, ""
+
+
 def flatpak_uninstall_argv(app_id, delete_data=False):
     """Remove a user-scope flatpak.
 

@@ -118,6 +118,11 @@ OPTIONAL = {
             "sources only -- there is no deployed tree to copy out of "
             "otherwise. See `emu_install.seed_bundled_files` for the packaging "
             "fault this exists for.",
+    "defaults": "Files DeckyEmu ships for the emulator, as {source folder "
+                "under DeckyEmu's `assets/defaults`: destination relative to "
+                "home}. Copied the way `seed` is: after installing, again at "
+                "startup, and only where no file of that name exists, so "
+                "whatever the user has is never replaced.",
     "note": "A caveat shown in the UI, e.g. that a system needs firmware "
             "the user must supply.",
     "port": "True for a native port of one game rather than an emulator for a "
@@ -896,6 +901,20 @@ def validate(entry, known_platforms=(), imported=False):
                     bad("seed destination %r must be relative to home and must "
                         "not escape it" % destination)
 
+    defaults = entry.get("defaults")
+    if defaults:
+        if not isinstance(defaults, dict):
+            bad("defaults maps a source folder to a destination, so it must be "
+                "an object")
+        else:
+            for source, destination in defaults.items():
+                if _escapes(source):
+                    bad("defaults source %r must be a plain relative path "
+                        "inside assets/defaults" % source)
+                if _escapes(destination):
+                    bad("defaults destination %r must be relative to home and "
+                        "must not escape it" % destination)
+
     problems.extend(_validate_setup(entry_id, entry.get("setup")))
     problems.extend(_validate_workarounds(entry_id, entry.get("workarounds")))
     problems.extend(_validate_source_moved(entry_id, entry.get("source_moved")))
@@ -1361,6 +1380,8 @@ def _written_paths(entry):
                           item["dest"]))
     for _source, destination in (entry.get("seed") or {}).items():
         found.append(("seed destination", destination))
+    for _source, destination in (entry.get("defaults") or {}).items():
+        found.append(("defaults destination", destination))
     setup = entry.get("setup") or {}
     if setup.get("path"):
         found.append(("setup path", setup["path"]))

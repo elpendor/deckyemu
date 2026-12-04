@@ -63,6 +63,7 @@ from emu_flatpak import (  # noqa: F401 -- re-exported; see emu_flatpak.py
     _parse_history,
     _parse_ids,
     remove_flatpak_husk,
+    place_default_files,
     seed_bundled_files,
     _UPDATES_CACHE,
     _UPDATES_LOCK,

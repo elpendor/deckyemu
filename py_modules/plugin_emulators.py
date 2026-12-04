@@ -1325,6 +1325,13 @@ class Emulators(plugin_base.PluginContext):
         if seed_error:
             return "%s was installed, but files it needs could not be placed: %s" % (
                 entry["name"], seed_error)
+        # DeckyEmu's own starting files, e.g. Daytona USA 2's NVRAM. Not fatal:
+        # the emulator runs without them.
+        _placed, place_error = await self._run(
+            emu_install.place_default_files, entry.get("defaults"))
+        if place_error:
+            appenv.logger.warning("Could not place %s's defaults: %s",
+                                  entry["name"], place_error)
 
         # Some emulators are not playable as they ship -- Azahar binds a
         # keyboard and starts windowed -- so the recommended settings go in
