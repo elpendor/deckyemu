@@ -252,6 +252,11 @@ def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
     # launcher made; see ingame.py.
     settings.append(("stdin_cmd_enable", "true"))
 
+    # Fullscreen, which only a desktop notices: in Game Mode gamescope shows the
+    # window fullscreen whatever RetroArch asked for, and RetroArch's own
+    # default is a window.
+    settings.append(("video_fullscreen", "true"))
+
     # Nothing to add: no --appendconfig at all.
     if not settings:
         return ""

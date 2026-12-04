@@ -4,6 +4,8 @@ One accepted dump. The first launch builds its archive and asks once
 at the end whether to run.
 """
 
+from .ports import fullscreen_setup
+
 ENTRY = {
     "id": "paperboat",
     "name": "PaperBoat",
@@ -45,4 +47,6 @@ ENTRY = {
             "Its menu opens with Select+Start. Plays one game: pick it under "
             "Run with for that ROM only.",
     "game_picker": True,
+    # Fullscreen off a Deck; see `ports.fullscreen_setup`.
+    "setup": fullscreen_setup("deckyemu/emulators/paperboat/paperboat.cfg.json"),
 }

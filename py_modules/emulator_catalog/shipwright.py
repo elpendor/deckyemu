@@ -4,6 +4,8 @@ Builds its own archive beside itself, which is why `root` is under the
 plugin's emulators directory rather than a dot-directory.
 """
 
+from .ports import fullscreen_setup
+
 ENTRY = {
     "id": "shipwright",
     "name": "Ship of Harkinian",
@@ -41,4 +43,6 @@ ENTRY = {
         "args": "{rom}",
         "unless": ["oot.o2r", "oot-mq.o2r"],
     },
+    # Fullscreen off a Deck; see `ports.fullscreen_setup`.
+    "setup": fullscreen_setup("deckyemu/emulators/shipwright/shipofharkinian.json"),
 }

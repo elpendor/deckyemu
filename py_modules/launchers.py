@@ -146,7 +146,8 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  47  with achievements on, hiding messages keeps their unlock popups
 #  48  achievement unlocks show their badge, with a sound unless switched off
 #  49  hiding all messages hides RetroArch's achievement messages too
-FORMAT_VERSION = 49
+#  50  RetroArch opens fullscreen (the override file, rewritten with them)
+FORMAT_VERSION = 50
 
 
 def _slug(title):

@@ -4,6 +4,8 @@
 is still `2ship`. Its gyro option reads a sensor Steam's pad has not.
 """
 
+from .ports import fullscreen_setup
+
 ENTRY = {
     "id": "2ship",
     "name": "2 Ship 2 Harkinian",
@@ -44,4 +46,6 @@ ENTRY = {
         "args": "{rom}",
         "unless": ["mm.o2r"],
     },
+    # Fullscreen off a Deck; see `ports.fullscreen_setup`.
+    "setup": fullscreen_setup("deckyemu/emulators/2ship/2ship2harkinian.json"),
 }

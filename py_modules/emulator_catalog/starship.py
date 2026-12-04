@@ -4,6 +4,8 @@
 the ROM chosen in its own browser.
 """
 
+from .ports import fullscreen_setup
+
 ENTRY = {
     "id": "starship",
     "name": "Starship",
@@ -54,4 +56,6 @@ ENTRY = {
             "it works. Its menu opens with Select+Start. Plays one game: "
             "pick it under Run with for that ROM only.",
     "game_picker": True,
+    # Fullscreen off a Deck; see `ports.fullscreen_setup`.
+    "setup": fullscreen_setup("deckyemu/emulators/starship/starship.cfg.json"),
 }

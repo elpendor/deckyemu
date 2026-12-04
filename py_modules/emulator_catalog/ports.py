@@ -12,6 +12,33 @@ whether a particular file is the game this port plays.
 import hashlib
 
 
+def fullscreen_setup(path):
+    """The `setup` block that opens a libultraship port fullscreen.
+
+    Only a desktop needs it. libultraship forces fullscreen itself when it sees
+    gamescope, so on a Deck this writes a value nothing reads; off one, the port
+    opens in a small window wherever its default puts it.
+
+    **`Window.Fullscreen.Enabled`**, read off libultraship's own source
+    (`Fast3dWindow.cpp`: `GetBool("Window.Fullscreen.Enabled", false) ||
+    gameMode`) at the commit every port in the catalog pins, Dec 2026. Their
+    binaries hold the name split across inlined constants ("Window.Fullscree" +
+    "llscreen.Enabled"), which is how Lighthouse once got `Window.Fullscreen`
+    from `strings` and set a key nothing reads. There is no command-line flag.
+
+    `json-keys`, because the config is nested; `default` because the port
+    writes `false` on its first exit, before anything here could. The cost: a
+    user who turns it off with the port's own toggle gets it back on after the
+    port next writes its config, as with every replaceable default.
+    """
+    return {
+        "format": "json-keys",
+        "path": path,
+        "label": "fullscreen",
+        "sections": {"Window.Fullscreen.Enabled": {"value": True, "default": False}},
+    }
+
+
 #: The file's own bytes say this is the game the port plays.
 ITS_GAME = "its game"
 

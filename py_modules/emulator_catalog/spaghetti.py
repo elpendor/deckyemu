@@ -4,6 +4,8 @@ Finds the ROM beside itself, so the first launch only confirms. Its
 controller-pak saves are a glob -- one file per pak page.
 """
 
+from .ports import fullscreen_setup
+
 ENTRY = {
     "id": "spaghetti",
     "name": "SpaghettiKart",
@@ -44,4 +46,6 @@ ENTRY = {
             "for. Its menu opens with Select+Start. Plays one game: pick it "
             "under Run with for that ROM only.",
     "game_picker": True,
+    # Fullscreen off a Deck; see `ports.fullscreen_setup`.
+    "setup": fullscreen_setup("deckyemu/emulators/spaghetti/spaghettify.cfg.json"),
 }

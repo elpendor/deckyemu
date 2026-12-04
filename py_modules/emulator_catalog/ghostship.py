@@ -4,6 +4,8 @@ The asset is named for the project, not the port, so the pattern and
 the extracted name disagree. `unpack` for the data folders beside it.
 """
 
+from .ports import fullscreen_setup
+
 ENTRY = {
     "id": "ghostship",
     "name": "Ghostship",
@@ -46,4 +48,6 @@ ENTRY = {
     "note": "Reads the ROM once and builds its own archive from it, then "
             "plays from that. Its menu opens with Select+Start. Plays one "
             "game: pick it under Run with for that ROM only.",
+    # Fullscreen off a Deck; see `ports.fullscreen_setup`.
+    "setup": fullscreen_setup("deckyemu/emulators/ghostship/ghostship.cfg.json"),
 }
