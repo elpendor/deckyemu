@@ -117,7 +117,7 @@ _RYUJINX_SETUP = {
     #      written was not recognised as its own after Ryujinx rewrote the file,
     #      so the motion change was skipped as the user's while the version was
     #      recorded as done. See `superseded`.
-    "version": 6,
+    "version": 7,
     # Ryujinx rewrites Config.json whenever it exits, filling in fields it did
     # not find, so the input_config it saves is no longer the object this plugin
     # wrote -- and version 2 was skipped as "the user's" while being recorded as
@@ -157,12 +157,17 @@ _RYUJINX_SETUP = {
             # A confirmation dialog on exit, which for a Steam shortcut means the
             # game does not stop the first time you ask it to.
             "show_confirm_exit": {"value": False, "default": True},
+            # The update prompt, at every start: Ryujinx 1.3.3 reads this and
+            # not check_updates_on_start. Its update cannot install into a
+            # flatpak anyway (read-only), so answering no only brought it back.
+            # "Off" measured on 1.3.3, Dec 2026: the config loads and no check
+            # runs.
+            "update_checker_type": {"value": "Off", "default": "PromptAtStartup"},
         },
     },
 }
-# check_updates_on_start is already False in a fresh config, and
-# update_checker_type is left alone: its accepted values are not something to
-# guess at when the setting it gates is off anyway.
+# check_updates_on_start is already False in a fresh config, and 1.3.3 no
+# longer reads it; update_checker_type above is what it reads.
 
 
 ENTRY = {
