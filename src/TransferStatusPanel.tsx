@@ -111,8 +111,8 @@ export function TransferStatusPanel() {
     // Nothing arriving, so the useful fact is that it is still listening and for
     // how much longer -- that is the state someone would otherwise not know they
     // had left running.
-    label = "Waiting";
-    description = `Ready - stops in ${minutesLeft} min if unused`;
+    label = "Waiting for files";
+    description = `Stops in ${minutesLeft} min if nothing arrives.`;
   }
 
   return (

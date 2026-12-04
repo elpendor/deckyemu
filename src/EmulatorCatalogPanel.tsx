@@ -75,7 +75,6 @@ import { openModal } from "./modalStack";
 import { importProblems } from "./importProblems";
 import { ICON_BUTTON, ICON_BUTTON_NARROW } from "./iconButton";
 import { showFailure } from "./showFailure";
-import { device } from "./device";
 
 interface Props {
   /** Re-read cores and emulators, so a new install becomes selectable. */
@@ -590,7 +589,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
                   ))}
                   <div style={MUTED}>
                     These are your own dumps and are never downloaded by this plugin. Send
-                    them over with Transfer once the emulator is installed.
+                    them from a phone or computer once the emulator is installed.
                   </div>
                 </div>
               )}
@@ -1126,7 +1125,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
         <div style={{ marginTop: "12px" }}>
           <ButtonItem
             layout="below"
-            description={`A .deckyemu.json sent with Transfer to ${device()}. You see what it installs first.`}
+            description={`A .deckyemu.json sent from a phone or computer. You see what it installs first.`}
             onClick={() =>
               openModal(
                 <ImportDefinitionModal

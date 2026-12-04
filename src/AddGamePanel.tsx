@@ -125,18 +125,18 @@ export function AddGamePanel({ status, onGameAdded }: Props) {
         <ButtonItem
           layout="below"
           onClick={() => void openTransfer()}
-          description="From a phone or PC, over the local network."
+          description="Shows a code to scan, or an address to open. Over your local network."
         >
-          Transfer to {device()}
+          Send from a phone or computer
         </ButtonItem>
       </PanelSectionRow>
       <PanelSectionRow>
         <ButtonItem
           layout="below"
           onClick={() => void pickRom()}
-          description={`A game already on this ${device()}. Opens your last folder, or home.`}
+          description="Opens your last folder, or home."
         >
-          Choose an existing file
+          Choose a file on this {device()}
         </ButtonItem>
       </PanelSectionRow>
       <PackagedGameEntries

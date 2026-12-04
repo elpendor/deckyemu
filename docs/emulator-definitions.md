@@ -21,7 +21,7 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
 You can get there from the other end too. **Emulators → Install an emulator →
 Import a definition** lists every `.deckyemu.json` waiting in your transfer folder, including one you
-sent in an earlier session. That dialog has its own **Transfer to Deck** button,
+sent in an earlier session. That dialog has its own **Send from a phone or computer** button,
 so you can send and import a definition without leaving it.
 
 Importing takes the file out of your transfer folder — DeckyEmu keeps its own

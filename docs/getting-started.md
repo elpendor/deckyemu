@@ -31,7 +31,7 @@ do all three from here.
 Already have your ROMs on the device or on an SD card? Skip this — the picker in
 step 3 can reach them where they are.
 
-Otherwise, press **Transfer to Deck** under **Add a game**. Your Deck starts a
+Otherwise, press **Send from a phone or computer** under **Add a game**. Your Deck starts a
 small web server on your local network and shows you two ways in:
 
 - **Scan the QR code** with your phone. It carries the full address, so you go
@@ -145,7 +145,7 @@ Every way in leads to the same screen, **Add games**, whether it's one file or
 fifty:
 
 - **Add** on a file in the transfer dialog, or **Add all…** for everything there.
-- **Choose an existing file** under **Add a game** in the Quick Access panel, for
+- **Choose a file on this Deck** under **Add a game** in the Quick Access panel, for
   a game already on your Deck. The picker opens on your home folder the first
   time and wherever you last picked one after that.
 

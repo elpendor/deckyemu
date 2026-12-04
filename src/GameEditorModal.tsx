@@ -1003,7 +1003,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
   const patchHint = [
     patches?.length
       ? "Applied in this order as the game loads. Your ROM file is never changed."
-      : "None yet. Send a patch through the transfer page, then install it here or from its row there. Your ROM file is never changed.",
+      : "None yet. Send a patch from a phone or computer, then install it here or from its row there. Your ROM file is never changed.",
     patchWarning,
   ]
     .filter(Boolean)
@@ -1316,7 +1316,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
               contentProblem ||
               (content.length
                 ? "Ryujinx runs the newest update and every DLC as the game starts."
-                : "None yet. Send an update or DLC through the transfer page, then install it here.")
+                : "None yet. Send an update or DLC from a phone or computer, then install it here.")
             }
           >
             Updates and DLC

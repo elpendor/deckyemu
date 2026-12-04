@@ -11,7 +11,6 @@ import { confirmDiscardTransfer } from "./discardTransfer";
 import { importDefinition } from "./importDefinition";
 import { logError } from "./logError";
 import { ICON_BUTTON, ICON_BUTTON_WIDE } from "./iconButton";
-import { device } from "./device";
 
 interface Props {
   closeModal?: () => void;
@@ -158,7 +157,7 @@ export function ImportDefinitionModal({ closeModal, onImported }: Props) {
           }}
           style={{ flex: 2 }}
         >
-          Transfer to {device()}
+          Send from a phone or computer
         </DialogButton>
         <DialogButton onClick={() => closeModal?.()} style={{ flex: 1 }}>
           Close
