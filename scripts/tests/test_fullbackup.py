@@ -8,6 +8,7 @@ one only copies what changed.
 import io
 import json
 import os
+import shutil
 import sys
 import zipfile
 
@@ -315,6 +316,107 @@ try:
           "settings/emulators.d/made-up.deckyemu.json" in
           {name for _, name in fullbackup.plan(["settings"])["settings"]}, True)
     os.remove(os.path.join(appenv.SETTINGS_DIR, "emulators.d", "made-up.deckyemu.json"))
+
+    section("restoring some of it: parts, and games by their ROMs")
+    # ROMs are most of a backup (22 GB, 12 of them three Switch games, on the
+    # backup this was built for), so they can be picked per game. A game comes
+    # back whole -- its discs and its updates with it -- or not at all.
+    _roms_dir = os.path.join(_home, "deckyemu", "roms")
+    _pick_lib = {
+        "3100000001": {"title": "Nes Game", "platform": "NES",
+                       "rom_path": "/home/deck/deckyemu/roms/nes/Nes Game.zip"},
+        "3100000002": {"title": "Two Discs", "platform": "PS2",
+                       "rom_path": "/home/deck/deckyemu/roms/ps2/Two Discs.m3u"},
+        "3100000003": {"title": "Big Switch", "platform": "Switch",
+                       "rom_path": "/home/deck/deckyemu/roms/switch/Big.nsp"},
+        "3100000004": {"title": "Installed", "platform": "PS3",
+                       "rom_path": "/home/deck/.config/rpcs3/dev_hdd0/game/X/EBOOT.BIN"},
+    }
+    _picking = os.path.join(TMP, "picking.zip")
+    with zipfile.ZipFile(_picking, "w") as _bundle:
+        _bundle.writestr(fullbackup.MANIFEST, json.dumps(
+            {"format": fullbackup.FORMAT, "home": "/home/deck"}))
+        _bundle.writestr("settings/library.json", json.dumps(_pick_lib))
+        _bundle.writestr("roms/nes/Nes Game.zip", "n" * 10)
+        _bundle.writestr("roms/ps2/Two Discs.m3u", "Two Discs (Disc 1).chd\nTwo Discs (Disc 2).chd\n")
+        _bundle.writestr("roms/ps2/Two Discs (Disc 1).chd", "d" * 100)
+        _bundle.writestr("roms/ps2/Two Discs (Disc 2).chd", "d" * 100)
+        _bundle.writestr("roms/ps2/Two Discs (Disc 3).chd", "not on the sheet")
+        _bundle.writestr("roms/switch/Big.nsp", "s" * 1000)
+        _bundle.writestr("updates-dlc/3100000003/update.nsp", "u" * 50)
+        _bundle.writestr("roms/snes/Stray.sfc", "x" * 5)
+        _bundle.writestr("art/3100000001p.png", "art")
+        _bundle.writestr("art/3100000002_hero.png", "art")
+        _bundle.writestr("firmware/picked-bios.bin", "bios")
+    _seen = fullbackup.contents(_picking)
+    check("the parts it holds", [part["id"] for part in _seen["parts"]],
+          ["roms", "firmware", "settings"])
+    check("the games whose files it carries, an installed one left out",
+          [(game["id"], game["bytes"]) for game in _seen["games"]],
+          [("3100000001", 10), ("3100000002", 200 + len(
+              "Two Discs (Disc 1).chd\nTwo Discs (Disc 2).chd\n")),
+           ("3100000003", 1050)])
+    check("and the ROM files no game owns", _seen["other_bytes"], 5 + len("not on the sheet"))
+
+    def _restored(*names):
+        return [os.path.isfile(os.path.join(_roms_dir, name)) for name in names]
+
+    def _clear():
+        for _top in ("nes", "ps2", "switch"):
+            shutil.rmtree(os.path.join(_roms_dir, _top), ignore_errors=True)
+        for _name in ("snes/Stray.sfc", "../firmware/picked-bios.bin"):
+            if os.path.exists(os.path.join(_roms_dir, _name)):
+                os.remove(os.path.join(_roms_dir, _name))
+        shutil.rmtree(os.path.join(_home, "deckyemu", "updates-dlc"), ignore_errors=True)
+
+    _library_kept = open(_library_path).read()
+    _back = fullbackup.restore(_picking, games=["3100000002"])
+    check("restored", _back["ok"], True)
+    check("the game picked comes back with every disc its sheet names",
+          _restored("ps2/Two Discs.m3u", "ps2/Two Discs (Disc 1).chd", "ps2/Two Discs (Disc 2).chd"),
+          [True, True, True])
+    check("the games not picked do not, nor their updates",
+          _restored("nes/Nes Game.zip", "switch/Big.nsp")
+          + [os.path.isdir(os.path.join(_home, "deckyemu", "updates-dlc", "3100000003"))],
+          [False, False, False])
+    check("ROM files no game owns still come back", _restored("snes/Stray.sfc"), [True])
+    check("and the other parts", os.path.isfile(
+        os.path.join(_home, "deckyemu", "firmware", "picked-bios.bin")), True)
+    check("the game list has the picked game, and the one with no ROM here to pick",
+          sorted(json.load(open(_library_path))), ["3100000002", "3100000004"])
+    check("only the picked game's artwork waits for Steam",
+          sorted(os.listdir(fullbackup.ART_DIR)), ["3100000002_hero.png"])
+
+    _clear()
+    _drop(os.path.join(_roms_dir, "nes", "Nes Game.zip"), "mine")
+    fullbackup.restore(_picking, games=["3100000002"])
+    check("a game not picked whose ROM is already here stays listed",
+          "3100000001" in json.load(open(_library_path)), True)
+    check("and its ROM here is left as it is",
+          open(os.path.join(_roms_dir, "nes", "Nes Game.zip")).read(), "mine")
+
+    _clear()
+    fullbackup.restore(_picking, games=[])
+    check("with no game picked, no ROM file comes back at all",
+          _restored("snes/Stray.sfc", "ps2/Two Discs.m3u"), [False, False])
+
+    _clear()
+    _drop(_library_path, json.dumps({"3100000003": _pick_lib["3100000003"]}))
+    check("a game here the restore leaves out counts as only here",
+          (fullbackup.only_here(_picking), fullbackup.only_here(_picking, None, ["3100000002"])),
+          (0, 1))
+    check("and is one of those a replace removes",
+          [one["app_id"] for one in fullbackup.leaving(_picking, False, None, ["3100000002"])],
+          [3100000003])
+    check("without the settings, the game list is not touched",
+          (fullbackup.only_here(_picking, ["roms"], None),
+           fullbackup.leaving(_picking, False, ["roms"], None)), (0, []))
+    fullbackup.restore(_picking, parts=["firmware"])
+    check("restoring one part leaves the rest alone",
+          (sorted(json.load(open(_library_path))), _restored("nes/Nes Game.zip")),
+          (["3100000003"], [False]))
+    _clear()
+    _drop(_library_path, _library_kept)
 
     section("a drive that fails mid-write")
     _before = fullbackup.backups_on(_drive)

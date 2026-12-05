@@ -948,11 +948,33 @@ export interface RestoreTodo {
 }
   /** Restored games' app ids; the panel asks Steam which are missing. */
 /** How many games here the backup lacks: 0 means a restore need not ask. */
-export const fullRestoreCheck = callable<[path: string], { ok: boolean; only_here: number }>(
-  "full_restore_check",
+/** A game whose files a backup carries, for picking what to restore. */
+export interface RestoreGame {
+  id: string;
+  title: string;
+  platform: string;
+  bytes: number;
+}
+
+/** What a backup holds: its parts, its games, and ROM files no game owns. */
+export interface RestoreContents {
+  ok: boolean;
+  error?: string;
+  parts: { id: string; bytes: number }[];
+  games: RestoreGame[];
+  other_bytes: number;
+}
+
+export const fullRestoreContents = callable<[path: string], RestoreContents>(
+  "full_restore_contents",
 );
+/** `parts` and `games`: what was picked; null is all of it. */
+export const fullRestoreCheck = callable<
+  [path: string, parts?: string[] | null, games?: string[] | null],
+  { ok: boolean; only_here: number }
+>("full_restore_check");
 export const startFullRestore = callable<
-  [path: string, keep: boolean, merge: boolean],
+  [path: string, keep: boolean, merge: boolean, parts?: string[] | null, games?: string[] | null],
   { ok: boolean; error?: string; started?: boolean }
 >("start_full_restore");
 /** A restored game, as Steam needs it to add it back. */

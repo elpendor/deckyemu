@@ -722,19 +722,21 @@ _USER_FOLDERS = ("roms", "patches", "updates-dlc", "firmware", "emulators", "ico
 ART_DIR = os.path.join(appenv.DATA_DIR, "restored-art")
 
 
-def _destinations(bundle, saves, keep_machine=False):
+def _destinations(bundle, saves, keep_machine=False, allowed=None):
     """([(member, local path)], [members with no place here]).
 
     Everything but saves, or only saves: those are placed once the restored
     settings have brought back the emulators they belong to. With
     `keep_machine` (a merge), a file `saves_machine` names that this machine
-    already has is left as it is: it is this machine's screen or pad.
+    already has is left as it is: it is this machine's screen or pad. With
+    `allowed`, only those members (`_selection`).
     """
     landing = {}
     under: dict = {}
     members = [info for info in bundle.infolist()
                if not info.is_dir() and info.filename != MANIFEST
-               and info.filename.startswith("saves/") == saves]
+               and info.filename.startswith("saves/") == saves
+               and (allowed is None or info.filename in allowed)]
     if saves:
         for source in savedata._all_sources(True, anywhere=True):
             for segment, root in savedata.roots_of(source):
@@ -962,8 +964,14 @@ def _merge_settings(before):
     return kept
 
 
-def _theirs(path):
-    """The backup's game list, its paths moved to this home, or None."""
+def _theirs(path, parts=None, games=None):
+    """The backup's game list, its paths moved to this home, or None.
+
+    As a restore of `parts` and `games` would write it: without the games
+    not picked, and None when the settings, which carry it, are not restored.
+    """
+    if parts is not None and "settings" not in parts:
+        return None
     try:
         with open_backup(path) as bundle:
             manifest = _manifest(bundle) or {}
@@ -972,27 +980,30 @@ def _theirs(path):
             except KeyError:
                 theirs = {}
             old = _old_home(manifest, bundle)
+            dropped = _selection(bundle, manifest, parts, games)[1] \
+                if parts is not None or games is not None else set()
     except (OSError, zipfile.BadZipFile, ValueError):
         return None
     if not isinstance(theirs, dict):
         return None
+    theirs = {key: entry for key, entry in theirs.items() if str(key) not in dropped}
     return _swap_home(theirs, old, os.path.normpath(sysenv.user_home())) if old else theirs
 
 
-def only_here(path):
+def only_here(path, parts=None, games=None):
     """How many games on this machine a backup does not have: what a merge
     would keep and a full replace would drop. 0 when it cannot be read."""
     import store
 
     library = store.get_library()
-    theirs = _theirs(path)
+    theirs = _theirs(path, parts, games)
     if not library or theirs is None:
         return 0
     return sum(1 for key, entry in library.items()
                if key not in theirs and not _same_game(entry, theirs.values()))
 
 
-def leaving(path, merge):
+def leaving(path, merge, parts=None, games=None):
     """This machine's games a restore of `path` will no longer list, and whose
     Steam shortcut nothing will reuse: [{app_id, entry, delete_rom}].
 
@@ -1005,7 +1016,7 @@ def leaving(path, merge):
     import store
 
     library = store.get_library()
-    theirs = _theirs(path)
+    theirs = _theirs(path, parts, games)
     if not library or theirs is None:
         return []
     staying = list(theirs.values())
@@ -1029,6 +1040,223 @@ def leaving(path, merge):
     return out
 
 
+#: The part each top folder of a backup belongs to, for restoring some parts.
+_PART_OF = {"roms": "roms", "patches": "roms", "updates-dlc": "roms",
+            "firmware": "firmware", "emulators": "emulators", "saves": "saves",
+            "settings": "settings", "art": "settings", "icons": "settings",
+            "signins": "signins"}
+
+#: Sheets that name a game's other files: an `.m3u` its discs, a `.cue` and a
+#: `.gdi` their tracks. Restoring the sheet without them restores nothing
+#: that runs.
+_SHEETS = ("m3u", "cue", "gdi")
+
+
+def _part(name):
+    return _PART_OF.get(name.partition("/")[0], "")
+
+
+def _sheet_names(text, extension):
+    """The file names a disc sheet lists, as written in it."""
+    names = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if extension == "m3u":
+            names.append(line)
+        elif extension == "cue":
+            if line.upper().startswith("FILE "):
+                rest = line[5:].strip()
+                if rest.startswith('"'):
+                    names.append(rest[1:].split('"', 1)[0])
+                else:
+                    names.append(rest.rsplit(" ", 1)[0])
+        elif extension == "gdi":
+            fields = line.split('"')
+            if len(fields) >= 3:
+                names.append(fields[1])
+            elif len(line.split()) >= 5:
+                names.append(line.split()[4])
+    return names
+
+
+def _in_backup(rom_path, old):
+    """Where a game's ROM sits in a backup ("roms/nes/x.zip"), or "".
+
+    Only what was under the other machine's `~/deckyemu` travels; a game whose
+    files an emulator keeps (an installed PS3 or Vita game) has none here.
+    """
+    rom_path = os.path.normpath(str(rom_path or ""))
+    marker = os.sep + sysenv.USER_DIR_NAME + os.sep
+    if old:
+        base = os.path.join(old, sysenv.USER_DIR_NAME) + os.sep
+        return rom_path[len(base):] if rom_path.startswith(base) else ""
+    if marker in rom_path:
+        return rom_path.split(marker, 1)[1]
+    return ""
+
+
+def _games_in(bundle, library, old):
+    """{app id: [member names]}: each game's own files in a backup.
+
+    Its ROM, or every file under it when it is a folder; the discs or tracks
+    its sheet names; and its patches, updates and DLC, which are kept per app
+    id. A game with none of them here is left out: there is nothing of it to
+    pick.
+    """
+    names = {info.filename for info in bundle.infolist() if not info.is_dir()}
+    games = {}
+    for key, entry in (library or {}).items():
+        if not str(key).isdigit() or not isinstance(entry, dict):
+            continue
+        found = []
+        rom = _in_backup(entry.get("rom_path"), old)
+        if rom and rom.partition("/")[0] in ("roms",):
+            if rom in names:
+                found.append(rom)
+                extension = rom.rsplit(".", 1)[-1].lower()
+                if extension in _SHEETS:
+                    try:
+                        text = bundle.read(rom).decode("utf-8", "replace")
+                    except (KeyError, OSError, zipfile.BadZipFile):
+                        text = ""
+                    folder = os.path.dirname(rom)
+                    for listed in _sheet_names(text, extension):
+                        member = os.path.normpath(os.path.join(folder, listed))
+                        if member in names and member not in found:
+                            found.append(member)
+            else:
+                found += sorted(name for name in names if name.startswith(rom + "/"))
+        for top in ("patches", "updates-dlc"):
+            found += sorted(name for name in names if name.startswith("%s/%s/" % (top, key)))
+        if found:
+            games[str(key)] = found
+    return games
+
+
+def _art_of(name):
+    """The app id a member of `art/` belongs to, or ""."""
+    if not name.startswith("art/"):
+        return ""
+    stem = name[4:].partition(".")[0]
+    digits = ""
+    for char in stem:
+        if not char.isdigit():
+            break
+        digits += char
+    return digits
+
+
+def _library_of(bundle):
+    try:
+        library = json.loads(bundle.read("settings/library.json"))
+    except (KeyError, ValueError):
+        return {}
+    return library if isinstance(library, dict) else {}
+
+
+def contents(path):
+    """What a backup holds, for picking what to restore.
+
+    {ok, parts: [{id, bytes}], games: [{id, title, platform, bytes}],
+    other_bytes}: the parts present, and the games whose files it carries,
+    by system, then title. `other_bytes` is the ROM files no game
+    on the list owns; they come back with the ROMs part unless every game is
+    picked off.
+    """
+    try:
+        with open_backup(path) as bundle:
+            manifest = _manifest(bundle)
+            if not manifest:
+                return {"ok": False,
+                        "error": "This isn't a DeckyEmu backup this version can read."}
+            sizes = {info.filename: info.file_size for info in bundle.infolist()
+                     if not info.is_dir() and info.filename != MANIFEST}
+            library = _library_of(bundle)
+            owned = _games_in(bundle, library, _old_home(manifest, bundle))
+    except (OSError, zipfile.BadZipFile, ValueError) as error:
+        return {"ok": False, "error": "This backup can't be read: %s" % error}
+    parts = {}
+    for name, size in sizes.items():
+        part = _part(name)
+        if part:
+            parts[part] = parts.get(part, 0) + size
+    games = []
+    claimed = set()
+    for key, members in owned.items():
+        entry = library.get(key) or {}
+        claimed.update(members)
+        games.append({"id": key, "title": entry.get("title") or "Game",
+                      "platform": entry.get("platform") or entry.get("system") or "Other",
+                      "bytes": sum(sizes.get(name, 0) for name in members)})
+    games.sort(key=lambda game: (game["platform"].lower(), game["title"].lower()))
+    other = sum(size for name, size in sizes.items()
+                if _part(name) == "roms" and name not in claimed)
+    return {"ok": True,
+            "parts": [{"id": part, "bytes": parts[part]} for part in PARTS if part in parts],
+            "games": games, "other_bytes": other}
+
+
+def _selection(bundle, manifest, parts=None, games=None):
+    """(member names to restore, app ids to leave off the game list).
+
+    `parts` None is every part; `games` None is every game. A game not picked
+    keeps none of its files, its artwork or its place on the list, unless its
+    ROM is already on this machine: then only its files are skipped, and it
+    stays listed. ROM files no game owns come back unless no game is picked.
+    """
+    parts = set(PARTS if parts is None else [part for part in parts if part in PARTS])
+    old = _old_home(manifest, bundle)
+    library = _library_of(bundle)
+    owned = _games_in(bundle, library, old)
+    picked = set(owned) if games is None else {str(game) for game in games} & set(owned)
+    if "roms" not in parts:
+        picked = set()
+    home = os.path.normpath(sysenv.user_home())
+    dropped = set()
+    for key in owned:
+        if key in picked:
+            continue
+        rom = str((library.get(key) or {}).get("rom_path") or "")
+        here = _swap_home(rom, old, home) if old else rom
+        if not (here and os.path.exists(here)):
+            dropped.add(key)
+    skipped = {name for key, members in owned.items() if key not in picked
+               for name in members}
+    claimed = {name for members in owned.values() for name in members}
+    keep_other = games is None or bool(picked)
+    allowed = set()
+    for info in bundle.infolist():
+        name = info.filename
+        if info.is_dir() or name == MANIFEST or _part(name) not in parts:
+            continue
+        if name in skipped or _art_of(name) in dropped:
+            continue
+        if _part(name) == "roms" and name not in claimed and not keep_other:
+            continue
+        allowed.add(name)
+    return allowed, dropped
+
+
+def _drop_games(target, dropped):
+    """Take the games not picked off the restored game list."""
+    try:
+        with open(target, encoding="utf-8") as handle:
+            library = json.load(handle)
+    except (OSError, ValueError):
+        return
+    if not isinstance(library, dict):
+        return
+    kept = {key: entry for key, entry in library.items() if str(key) not in dropped}
+    if kept != library:
+        try:
+            jsonstore.write_json(target, kept, private=True)
+        except OSError as error:
+            appenv.logger.warning("Could not leave the games not picked off the list: %s",
+                                  error)
+
+
 def _differs(info, target):
     """Whether the file here holds something other than this member."""
     try:
@@ -1043,13 +1271,14 @@ def _differs(info, target):
         return False
 
 
-def restore(path, progress=None, keep=True, merge=False):
+def restore(path, progress=None, keep=True, merge=False, parts=None, games=None):
     """Put everything in a backup back where it belongs. Returns what happened.
 
     With `keep`, saves here that it would overwrite with something different
     go to the earlier copies first, as a save replace's do. With `merge`, this
     machine's games, lists and settings stay beside the backup's (see
-    `_merge_settings`) instead of being replaced by them.
+    `_merge_settings`) instead of being replaced by them. `parts` and `games`
+    restore only some of it (`_selection`); None is all of it.
     """
     try:
         bundle = open_backup(path)
@@ -1059,7 +1288,8 @@ def restore(path, progress=None, keep=True, merge=False):
         manifest = _manifest(bundle)
         if not manifest:
             return {"ok": False, "error": "This isn't a DeckyEmu backup this version can read."}
-        total = sum(info.file_size for info in bundle.infolist() if not info.is_dir())
+        allowed, dropped = _selection(bundle, manifest, parts, games)
+        total = sum(info.file_size for info in bundle.infolist() if info.filename in allowed)
         free = shutil.disk_usage(sysenv.user_home()).free
         if total + _MARGIN > free:
             return {"ok": False, "error": "Not enough room: needs %.1f GB, %.1f GB free."
@@ -1101,10 +1331,13 @@ def restore(path, progress=None, keep=True, merge=False):
 
         kept = ""
         try:
-            placed, nowhere = _destinations(bundle, saves=False)
+            placed, nowhere = _destinations(bundle, saves=False, allowed=allowed)
             before = _settings_now([target for _, target in placed])
             put(placed)
             _rehome([target for _, target in placed], _old_home(manifest, bundle))
+            library_file = os.path.join(appenv.SETTINGS_DIR, "library.json")
+            if dropped and any(target == library_file for _, target in placed):
+                _drop_games(library_file, dropped)
             if merge and before:
                 counts["kept_here"] = _merge_settings(before)
             settings_file = os.path.join(appenv.SETTINGS_DIR, "settings.json")
@@ -1114,7 +1347,8 @@ def restore(path, progress=None, keep=True, merge=False):
                 import emulator_catalog
 
                 emulator_catalog.reload_imported()
-            placed, more = _destinations(bundle, saves=True, keep_machine=merge)
+            placed, more = _destinations(bundle, saves=True, keep_machine=merge,
+                                         allowed=allowed)
             nowhere += more
             overwritten = [(target, info.filename) for info, target in placed
                            if os.path.isfile(target) and _differs(info, target)]

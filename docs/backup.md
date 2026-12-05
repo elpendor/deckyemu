@@ -39,10 +39,19 @@ else on the drive is touched.
 Insert the drive with your backup, then press **Restore DeckyEmu** under
 **Backup and restore** and pick the backup by its date.
 
+Next you choose what to bring back. Everything starts ticked. Untick a part
+to leave it out, or under **ROMs** untick a whole system, or press **Pick
+games** to choose single games. A game comes back with all of its files: its
+discs, patches, updates and DLC. A game you leave out isn't added to your
+game list either, unless its ROM is already on this Deck or PC. Its saves
+still come back with **Saves**, so they're there if you restore the game
+later.
+
 A backup on a phone or PC goes back with **Send a backup to this Deck** in the
 same dialog. Send the zip, then press **Restore** beside it. While it restores, the
 Deck needs room for the zip and for what it holds. The zip is deleted once the
-restore is done.
+restore is done, unless you left something out, so you can still restore the
+rest from it.
 
 A backup that's already on the machine, in Downloads for example, goes back with
 **Choose a file**. Pick the `.zip`, or the `.zip.001` of a backup in pieces with

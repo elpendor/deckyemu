@@ -66,19 +66,28 @@ class FullBackup(plugin_base.PluginContext):
         self._detach(run(), "full_backup_done", False, "", 0, False, once=True)
         return {"ok": True, "started": True}
 
-    async def full_restore_check(self, path: str):
-        """How many games here the backup lacks, so the panel can ask whether
-        to merge or replace. 0 means there is nothing to ask."""
-        return {"ok": True, "only_here": await self._run(fullbackup.only_here, path)}
+    async def full_restore_contents(self, path: str):
+        """What a backup holds, for picking parts and games to restore."""
+        return await self._run(fullbackup.contents, path)
 
-    async def start_full_restore(self, path: str, keep: bool = True, merge: bool = False):
+    async def full_restore_check(self, path: str, parts=None, games=None):
+        """How many games here the backup lacks, so the panel can ask whether
+        to merge or replace. 0 means there is nothing to ask. `parts` and
+        `games` are what was picked; None is all of it."""
+        return {"ok": True, "only_here": await self._run(
+            fullbackup.only_here, path, _picked(parts), _picked(games))}
+
+    async def start_full_restore(self, path: str, keep: bool = True, merge: bool = False,
+                                 parts=None, games=None):
         """Start restoring a backup found on a connected drive, sent here, or
         chosen with the file browser; it reports on `full_restore_progress`
         and ends on `full_restore_done`.
 
         A chosen file is accepted when it reads as a backup. Only one sent here
-        is removed afterwards: a chosen one is the user's own copy.
+        is removed afterwards: a chosen one is the user's own copy, and so is
+        one restored in part, which still holds what was not picked.
         """
+        parts, games = _picked(parts), _picked(games)
         known = [os.path.join(drive["path"], name)
                  for drive in await self._run(fullbackup.drives) for name in drive["backups"]]
         sent = [one["path"] for one in await self._run(fullbackup.on_deck)]
@@ -96,13 +105,13 @@ class FullBackup(plugin_base.PluginContext):
                 appenv.emit("full_restore_progress", text, percent), loop)
 
         # Read before the restore replaces the records that say what they are.
-        going = await self._run(fullbackup.leaving, path, bool(merge))
+        going = await self._run(fullbackup.leaving, path, bool(merge), parts, games)
 
         async def run():
             awake = await self._run(fullbackup.stay_awake, "Restoring a backup")
             try:
                 result = await self._run(fullbackup.restore, path, progress, keep,
-                                         bool(merge))
+                                         bool(merge), parts, games)
             finally:
                 await self._run(fullbackup.release, awake)
             left = []
@@ -136,7 +145,8 @@ class FullBackup(plugin_base.PluginContext):
                 adopted = await self._run(cloudsync.adopt_matching, remote)
                 appenv.logger.info("After the restore, %d emulator(s) already match %s: %s",
                                    len(adopted), remote, ", ".join(adopted) or "none")
-            if result.get("ok") and not result.get("nowhere") and path in sent:
+            whole = parts is None and games is None
+            if result.get("ok") and not result.get("nowhere") and path in sent and whole:
                 # Sent over for this restore and now spent; it is also where it
                 # came from, and holding 10 GB twice on the Deck helps nobody.
                 await self._run(os.remove, path)
@@ -214,3 +224,10 @@ class FullBackup(plugin_base.PluginContext):
                 status.get("uploading") or status.get("paused") or status.get("downloading")):
             return await self.stop_file_server()
         return {"ok": True}
+
+
+def _picked(values):
+    """A list from the panel as strings, or None for "all of it"."""
+    if values is None:
+        return None
+    return [str(value) for value in values] if isinstance(values, (list, tuple)) else None

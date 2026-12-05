@@ -29,6 +29,10 @@ import { logError } from "./logError";
 import { keepAwake } from "./keepAwake";
 import { BackupPlaces, NETWORK } from "./BackupPlaces";
 import { device } from "./device";
+import { RestorePickModal } from "./RestorePickModal";
+
+/** What to restore: null parts or games is all of them. */
+type Pick = { parts: string[] | null; games: string[] | null };
 
 /** Steam's sleep blocker for the restore under way, through its last step. */
 let awake = () => {};
@@ -250,11 +254,11 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
     })();
   };
 
-  const start = (path: string, keep: boolean, merge: boolean) => {
+  const start = (path: string, keep: boolean, merge: boolean, pick: Pick) => {
     setRunning(true);
     setStatus({ text: "Starting", percent: 0 });
     stayAwake();
-    startFullRestore(path, keep, merge)
+    startFullRestore(path, keep, merge, pick.parts, pick.games)
       .then((result) => {
         if (!result.ok) {
           awake();
@@ -304,7 +308,7 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
   };
 
   // The same choice, in the same words, as replacing saves in Restore saves.
-  const confirm = (path: string, merge: boolean) =>
+  const confirm = (path: string, merge: boolean, pick: Pick) =>
     openModal(
       <ConfirmModal
         strTitle="Restore this backup?"
@@ -316,17 +320,21 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
           "earlier copies, where you can get them back. Replacing without one cannot be undone."
         }
         strOKButtonText="Keep a copy first"
-        onOK={() => start(path, true, merge)}
+        onOK={() => start(path, true, merge, pick)}
         strMiddleButtonText="Replace without keeping"
-        onMiddleButton={() => start(path, false, merge)}
+        onMiddleButton={() => start(path, false, merge, pick)}
         bDestructiveWarning
       />,
     );
 
+  // First what to restore, then the questions, which depend on it.
+  const restore = (path: string) =>
+    openModal(<RestorePickModal path={path} onPick={(parts, games) => ask(path, { parts, games })} />);
+
   // Asked only when this machine has games the backup lacks: those are what a
   // full replace would drop, and with none the two choices are the same.
-  const restore = (path: string) => {
-    void fullRestoreCheck(path)
+  const ask = (path: string, pick: Pick) => {
+    void fullRestoreCheck(path, pick.parts, pick.games)
       .then((result) => result.only_here)
       .catch((error) => {
         logError("could not compare the backup's games", error);
@@ -334,7 +342,7 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
       })
       .then((onlyHere) => {
         if (onlyHere <= 0) {
-          confirm(path, false);
+          confirm(path, false, pick);
           return;
         }
         const games = onlyHere === 1 ? "1 game" : `${onlyHere} games`;
@@ -348,9 +356,9 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
               "their files, as removing a game does. Their saves stay."
             }
             strOKButtonText="Merge"
-            onOK={() => confirm(path, true)}
+            onOK={() => confirm(path, true, pick)}
             strMiddleButtonText="Replace everything"
-            onMiddleButton={() => confirm(path, false)}
+            onMiddleButton={() => confirm(path, false, pick)}
           />,
         );
       });
