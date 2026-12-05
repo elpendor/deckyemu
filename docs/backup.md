@@ -15,6 +15,14 @@ and games, and cloud sign-ins. Untick what you don't want. Emulators you leave
 out are downloaded again when you restore. The sign-ins are login tokens for
 your cloud storage, so keep a backup that holds them somewhere safe.
 
+To back up only some games, press **Choose** beside **Games**, under ROMs.
+Each system is a row, and a system with several games opens its own list.
+A game's ROMs come with everything they need wherever they are kept: the
+discs a playlist names, patches, updates and DLC, a PS4 game's folder, a PS3
+or Vita game installed into its emulator with its licence, and ROMs you added
+from another folder, such as another app's library. On restore, those last
+ones are put in DeckyEmu's own ROMs folder.
+
 The backup is one uncompressed file. On a drive that can't hold files over 4 GB
 it's written in pieces (`.zip.001`, `.zip.002`, …), which belong together. You
 don't need to format anything first.
@@ -47,6 +55,11 @@ discs, patches, updates and DLC. A game you leave out isn't added to your
 game list either, unless its ROM is already on this Deck or PC. Its saves
 still come back with **Saves**, so they're there if you restore the game
 later.
+
+A game the backup has no files for, and that isn't on this Deck or PC
+either, is left off the game list. The restore names those games when it
+finishes. This happens with backups made before DeckyEmu backed up games kept
+outside its own folders.
 
 A backup on a phone or PC goes back with **Send a backup to this Deck** in the
 same dialog. Send the zip, then press **Restore** beside it. While it restores, the

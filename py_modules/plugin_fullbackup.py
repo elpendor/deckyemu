@@ -32,18 +32,22 @@ class FullBackup(plugin_base.PluginContext):
                 "arrivals": await self._run(fullbackup.arrivals)}
 
     async def full_backup_sizes(self):
-        """What each part would carry, for the checklist."""
-        return {"ok": True, "sizes": await self._run(fullbackup.sizes)}
+        """What each part would carry, for the checklist, and the games the
+        ROMs part can be narrowed to."""
+        return {"ok": True, "sizes": await self._run(fullbackup.sizes),
+                **await self._run(fullbackup.local_games)}
 
     async def cancel_full_backup(self):
         """Stop a running backup at its next block."""
         await self._run(fullbackup.cancel)
         return {"ok": True}
 
-    async def start_full_backup(self, drive: str, include=None, replace_first=False):
+    async def start_full_backup(self, drive: str, include=None, replace_first=False,
+                                games=None):
         """Start a backup; it reports on `full_backup_progress` and ends on
         `full_backup_done`."""
         include = list(include or fullbackup.PARTS)
+        games = _picked(games)
         loop = asyncio.get_running_loop()
 
         def progress(text, percent):
@@ -55,7 +59,7 @@ class FullBackup(plugin_base.PluginContext):
             awake = await self._run(fullbackup.stay_awake, "Backing up to a drive")
             try:
                 result = await self._run(fullbackup.backup, drive, include, progress,
-                                         bool(replace_first))
+                                         bool(replace_first), games)
             finally:
                 await self._run(fullbackup.release, awake)
             ejected, _ = await self._run(fullbackup.eject, drive)
@@ -176,14 +180,15 @@ class FullBackup(plugin_base.PluginContext):
         await self._run(fullbackup.forget_restored_art)
         return {"ok": True}
 
-    async def start_full_backup_network(self, include=None):
+    async def start_full_backup_network(self, include=None, games=None):
         """Offer a backup as a download on the transfer server, made as it
         downloads. Each download reports on `full_backup_progress` and ends on
         `full_backup_done`."""
         include = [part for part in (include or fullbackup.PARTS) if part in fullbackup.PARTS]
         if not include:
             return {"ok": False, "error": "Nothing was chosen."}
-        _, total = await self._run(fullbackup.measure, include)
+        games = _picked(games)
+        _, total = await self._run(fullbackup.measure, include, games)
         serving = await self._run(fileserver.status)
         if not serving.get("running"):
             started = await self._serve(False)
@@ -201,7 +206,8 @@ class FullBackup(plugin_base.PluginContext):
             try:
                 emit("full_backup_progress", "Starting", 0)
                 result = fullbackup.stream(
-                    send, include, lambda text, percent: emit("full_backup_progress", text, percent))
+                    send, include, lambda text, percent: emit("full_backup_progress", text, percent),
+                    games)
             finally:
                 fullbackup.release(awake)
                 _sending.release()

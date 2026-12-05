@@ -382,8 +382,10 @@ try:
     check("ROM files no game owns still come back", _restored("snes/Stray.sfc"), [True])
     check("and the other parts", os.path.isfile(
         os.path.join(_home, "deckyemu", "firmware", "picked-bios.bin")), True)
-    check("the game list has the picked game, and the one with no ROM here to pick",
-          sorted(json.load(open(_library_path))), ["3100000002", "3100000004"])
+    check("the game list has the picked game, and not one with no files anywhere",
+          sorted(json.load(open(_library_path))), ["3100000002"])
+    check("which is said by name", _back["missing"], ["Installed"])
+    check("in words", "1 game wasn't in this backup" in _back["error"], True)
     check("only the picked game's artwork waits for Steam",
           sorted(os.listdir(fullbackup.ART_DIR)), ["3100000002_hero.png"])
 
@@ -417,6 +419,98 @@ try:
           (["3100000003"], [False]))
     _clear()
     _drop(_library_path, _library_kept)
+
+    section("games kept outside ~/deckyemu go in the backup too")
+    # Found restoring a Deck onto a desktop: an installed PS3 game, two Vita
+    # games, a PS4 game and a Wii U ROM in another tool's folder were listed
+    # and had no files, because the backup only carried ~/deckyemu/roms.
+    import ps3_games  # noqa: E402
+    import vita_games  # noqa: E402
+
+    _ps3 = os.path.join(_home, *ps3_games.GAME_ROOT.split("/"), "NPUB00001")
+    _drop(os.path.join(_ps3, "USRDIR", "EBOOT.BIN"), "ps3")
+    _drop(os.path.join(_home, *ps3_games.EXDATA_DIR.split("/"), "game.rap"), "rap")
+    _vita = os.path.join(_home, *vita_games.GAMES_DIR.split("/"), "PCSE00001")
+    _drop(os.path.join(_vita, "eboot.bin"), "vita")
+    _ps4 = os.path.join(_home, "deckyemu", "games", "ps4", "CUSA00001")
+    _drop(os.path.join(_ps4, "eboot.bin"), "ps4")
+    _drop(os.path.join(_ps4, "sce_sys", "param.sfo"), "sfo")
+    _other = os.path.join(_home, "retrodeck", "roms", "wiiu")
+    _drop(os.path.join(_other, "Big Game.wua"), "wiiu")
+    _kept_library = open(_library_path).read()
+    _outside = {
+        "3200000001": {"title": "PS3 Game", "platform": "PS3", "system": "Sony - PlayStation 3",
+                       "rom_path": os.path.join(_ps3, "USRDIR", "EBOOT.BIN")},
+        "3200000002": {"title": "Vita Game", "platform": "Vita",
+                       "system": "Sony - PlayStation Vita",
+                       "rom_path": os.path.join(_vita, "eboot.bin")},
+        "3200000003": {"title": "PS4 Game", "platform": "PS4", "system": "Sony - PlayStation 4",
+                       "rom_path": os.path.join(_ps4, "eboot.bin")},
+        "3200000004": {"title": "Wii U Game", "platform": "Wii U", "system": "Nintendo - Wii U",
+                       "rom_path": os.path.join(_other, "Big Game.wua"),
+                       "discs": [os.path.join(_other, "Big Game.wua")]},
+        "3200000005": {"title": "Gone", "platform": "NES",
+                       "rom_path": os.path.join(_home, "nowhere", "gone.nes")},
+    }
+    _drop(_library_path, json.dumps(_outside))
+    _files = fullbackup.game_files()
+    check("each game's files are found, wherever they are",
+          sorted((key, sorted(name for _, name in found)) for key, found in _files.items()),
+          [("3200000001", ["home/%s/NPUB00001/USRDIR/EBOOT.BIN" % ps3_games.GAME_ROOT]),
+           ("3200000002", ["home/%s/PCSE00001/eboot.bin" % vita_games.GAMES_DIR]),
+           ("3200000003", ["games/ps4/CUSA00001/eboot.bin", "games/ps4/CUSA00001/sce_sys/param.sfo"]),
+           ("3200000004", ["external/3200000004/Big Game.wua"])])
+    check("the backup's checklist lists them with their sizes",
+          [(game["title"], game["bytes"]) for game in fullbackup.local_games()["games"]],
+          [("PS3 Game", 3), ("PS4 Game", 3 + 3), ("Vita Game", 4), ("Wii U Game", 4)])
+    _out = os.path.join(TMP, "outside.zip")
+    fullbackup.write(_out, ["roms", "settings"], games=["3200000001", "3200000004"])
+    with zipfile.ZipFile(_out) as _bundle:
+        _names = set(_bundle.namelist())
+        _said = json.loads(_bundle.read(fullbackup.MANIFEST))["games"]
+    check("a backup of some games carries only theirs, and the licences beside them",
+          sorted(name for name in _names if name.split("/")[0] in ("home", "external", "games")),
+          sorted(["home/%s/NPUB00001/USRDIR/EBOOT.BIN" % ps3_games.GAME_ROOT,
+                  "home/%s/game.rap" % ps3_games.EXDATA_DIR,
+                  "external/3200000004/Big Game.wua"]))
+    check("and its manifest names each game's files", sorted(_said), ["3200000001", "3200000004"])
+    fullbackup.write(_out, ["roms", "settings"])
+
+    # Onto a machine that has none of them, with this home's paths as the
+    # other machine's.
+    for _path in (_ps3, _vita, _ps4, os.path.dirname(_other)):
+        shutil.rmtree(_path, ignore_errors=True)
+    os.remove(os.path.join(_home, *ps3_games.EXDATA_DIR.split("/"), "game.rap"))
+    _seen = fullbackup.contents(_out)
+    check("a restore offers each of them as a game",
+          [game["title"] for game in _seen["games"]],
+          ["PS3 Game", "PS4 Game", "Vita Game", "Wii U Game"])
+    _back = fullbackup.restore(_out)
+    check("installed games go back where their emulator looks, with the licence",
+          [os.path.isfile(path) for path in (
+              os.path.join(_ps3, "USRDIR", "EBOOT.BIN"), os.path.join(_vita, "eboot.bin"),
+              os.path.join(_ps4, "sce_sys", "param.sfo"),
+              os.path.join(_home, *ps3_games.EXDATA_DIR.split("/"), "game.rap"))],
+          [True, True, True, True])
+    _filed = os.path.join(_home, "deckyemu", "roms", "wii-u", "Big Game.wua")
+    _listed = json.load(open(_library_path))
+    check("a ROM from another tool's folder is filed under ~/deckyemu/roms",
+          (os.path.isfile(_filed), os.path.exists(_other)), (True, False))
+    check("and the list points there, discs too",
+          (_listed["3200000004"]["rom_path"], _listed["3200000004"]["discs"]),
+          (_filed, [_filed]))
+    check("a game with no files anywhere is left off", "3200000005" in _listed, False)
+
+    _drop(os.path.join(_other, "Big Game.wua"), "theirs")
+    os.remove(_filed)
+    fullbackup.restore(_out)
+    check("a ROM already in its old place here is used there, not copied",
+          (os.path.exists(_filed), json.load(open(_library_path))["3200000004"]["rom_path"]),
+          (False, os.path.join(_other, "Big Game.wua")))
+    for _path in (_ps3, _vita, _ps4, os.path.dirname(_other),
+                  os.path.join(_home, "deckyemu", "roms", "wii-u")):
+        shutil.rmtree(_path, ignore_errors=True)
+    _drop(_library_path, _kept_library)
 
     section("a drive that fails mid-write")
     _before = fullbackup.backups_on(_drive)

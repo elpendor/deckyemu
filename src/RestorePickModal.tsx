@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ButtonItem,
   DialogButton,
@@ -15,7 +15,8 @@ import {
 } from "./backend";
 import { humanSize } from "./TransferModal";
 import { logError } from "./logError";
-import { gamesSummary, pickedOrAll, systemsOf, when } from "./restorePick";
+import { gamesSummary, pickedOrAll, when } from "./restorePick";
+import { showChooseGames } from "./ChooseGamesModal";
 
 /** The backup dialog's names for the parts, so both read the same. */
 const LABELS: Record<string, { label: string; note?: string }> = {
@@ -46,21 +47,17 @@ interface Props {
 /**
  * Which parts of a backup to restore, and which games' ROMs.
  *
- * Three views in one dialog, so the parts fit on one screen and the games,
- * which can be dozens, have their own: the parts; the systems, one row each;
- * and one system's games. B goes back a view, as Steam's settings pages do,
- * and only closes the dialog from the parts. A game comes back whole (its
- * discs, patches, updates and DLC) or not at all; one left out is not put on
- * the game list either, unless its ROM is already on this machine.
- * Everything starts ticked, so Continue alone restores all of it.
+ * The parts fit on one screen; the games, which can be dozens, are chosen in
+ * their own dialog (`ChooseGamesModal`), as for a backup. A game comes back
+ * whole (its discs, patches, updates and DLC) or not at all; one left out is
+ * not put on the game list either, unless its ROM is already on this
+ * machine. Everything starts ticked, so Continue alone restores all of it.
  */
 export function RestorePickModal({ path, onPick, closeModal }: Props) {
   const [contents, setContents] = useState<RestoreContents | null>(null);
   const [error, setError] = useState("");
   const [parts, setParts] = useState<string[]>([]);
   const [games, setGames] = useState<string[]>([]);
-  // "parts", "systems", or the name of the system whose games are shown.
-  const [view, setView] = useState("parts");
 
   useEffect(() => {
     fullRestoreContents(path)
@@ -79,7 +76,6 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
       });
   }, [path]);
 
-  const systems = useMemo(() => systemsOf(contents?.games ?? []), [contents]);
   const name = path.split("/").pop() ?? "";
 
   if (error || !contents) {
@@ -100,12 +96,6 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
     list.reduce((sum, game) => sum + game.bytes, 0);
   const pickedIn = (list: RestoreGame[]) =>
     list.filter((game) => games.includes(game.id));
-  const toggleGames = (ids: string[], on: boolean) =>
-    setGames((now) =>
-      on
-        ? [...new Set([...now, ...ids])]
-        : now.filter((id) => !ids.includes(id)),
-    );
 
   const roms = parts.includes("roms");
   const hasGames = contents.games.length > 0;
@@ -123,95 +113,6 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
   const nothing =
     parts.length === 0 || (parts.length === 1 && roms && romBytes === 0);
   const backupBytes = contents.parts.reduce((sum, part) => sum + part.bytes, 0);
-
-  // B on a games view goes back to the one before it, not out of the dialog.
-  const back = () => setView(view === "systems" ? "parts" : "systems");
-  const footer = (
-    <Focusable flow-children="row" style={FOOTER}>
-      <DialogButtonPrimary onClick={back}>Done</DialogButtonPrimary>
-    </Focusable>
-  );
-
-  if (view !== "parts" && view !== "systems") {
-    const list = systems.find((one) => one.name === view)?.games ?? [];
-    const ids = list.map((game) => game.id);
-    const chosen = pickedIn(list);
-    return (
-      <ModalRoot closeModal={back} bAllowFullSize>
-        <div style={TITLE}>{view}</div>
-        <div style={SUBTITLE}>
-          {gamesSummary(chosen.length, list.length, humanSize(bytesOf(chosen)))}
-        </div>
-        <ToggleField
-          autoFocus
-          label="All games"
-          checked={chosen.length === list.length}
-          onChange={(on) => toggleGames(ids, on)}
-        />
-        {list.map((game) => (
-          <ToggleField
-            key={game.id}
-            label={game.title}
-            description={humanSize(game.bytes)}
-            checked={games.includes(game.id)}
-            onChange={(on) => toggleGames([game.id], on)}
-          />
-        ))}
-        {footer}
-      </ModalRoot>
-    );
-  }
-
-  if (view === "systems") {
-    const chosen = pickedIn(contents.games);
-    return (
-      <ModalRoot closeModal={back} bAllowFullSize>
-        <div style={TITLE}>Choose games</div>
-        <div style={SUBTITLE}>
-          {gamesSummary(
-            chosen.length,
-            contents.games.length,
-            humanSize(bytesOf(chosen)),
-          )}
-        </div>
-        {systems.map((system, index) => {
-          const ids = system.games.map((game) => game.id);
-          const picked = pickedIn(system.games);
-          const focus = index === 0 ? { autoFocus: true } : {};
-          // One game: the row is the game. Several: the row opens them.
-          if (system.games.length === 1) {
-            const game = system.games[0];
-            return (
-              <ToggleField
-                key={system.name}
-                {...focus}
-                label={system.name}
-                description={`${game.title} · ${humanSize(game.bytes)}`}
-                checked={picked.length === 1}
-                onChange={(on) => toggleGames(ids, on)}
-              />
-            );
-          }
-          return (
-            <ButtonItem
-              key={system.name}
-              {...focus}
-              label={system.name}
-              description={gamesSummary(
-                picked.length,
-                ids.length,
-                humanSize(bytesOf(picked)),
-              )}
-              onClick={() => setView(system.name)}
-            >
-              Choose
-            </ButtonItem>
-          );
-        })}
-        {footer}
-      </ModalRoot>
-    );
-  }
 
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
@@ -250,7 +151,13 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
                   contents.games.length,
                   humanSize(bytesOf(pickedIn(contents.games))),
                 )}
-                onClick={() => setView("systems")}
+                onClick={() =>
+                  showChooseGames({
+                    games: contents.games,
+                    picked: games,
+                    onChange: setGames,
+                  })
+                }
               >
                 Choose
               </ButtonItem>

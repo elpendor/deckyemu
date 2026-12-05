@@ -354,13 +354,159 @@ def _read_json(path):
         return {}
 
 
-def plan(include):
-    """{part: [(absolute, name in the backup)]} for the parts asked for."""
+#: The folders under `~/deckyemu` that hold games: ROMs, the PS4 games
+#: DeckyEmu unpacks, and each game's patches, updates and DLC.
+_GAME_TOPS = ("roms", "games", "patches", "updates-dlc")
+
+
+def _installed_roots():
+    """Where emulators keep the games installed into them, home-relative:
+    a ROM path under one of these is a folder the emulator owns."""
+    import ps3_games
+    import vita_games
+
+    return (ps3_games.GAME_ROOT, vita_games.GAMES_DIR)
+
+
+def _licence_roots():
+    """The licences installed games need beside them, home-relative. Small,
+    and the only copy once the package they came with is gone."""
+    import ps3_games
+    import vita_games
+
+    return (ps3_games.EXDATA_DIR, vita_games.LICENSE_DIR)
+
+
+def _under(path, root):
+    """`path` relative to `root`, or "" when it is not inside it."""
+    path, root = os.path.normpath(path), os.path.normpath(root)
+    return path[len(root) + 1:] if path.startswith(root + os.sep) else ""
+
+
+def _one_game(key, entry):
+    """(absolute, name in the backup) for every file of one game.
+
+    Wherever it lives. Under `~/deckyemu`, by its place there; a game
+    installed into an emulator, its whole title folder under `home/`, put
+    back in the same place; anywhere else (another tool's library, an SD
+    card), under `external/<app id>/`, which a restore files into
+    `~/deckyemu/roms/<system>/`. A ROM comes with what it names or shares a
+    stem with (`romshelf.companions`), and a folder game with its folder.
+    """
+    import romshelf
+
+    # Absolute or nothing: normpath("") is ".", which is the whole folder
+    # this runs in.
+    rom = str((entry or {}).get("rom_path") or "")
+    if not os.path.isabs(rom) or not os.path.exists(rom):
+        return []
+    rom = os.path.normpath(rom)
+    home = os.path.normpath(sysenv.user_home())
+    ours = os.path.normpath(sysenv.user_dir(create=False))
+    found = []
+    inside = _under(rom, ours)
+    if inside and inside.split(os.sep)[0] in _GAME_TOPS:
+        parts = inside.split(os.sep)
+        if parts[0] == "games" and len(parts) >= 3:
+            folder = os.path.join(ours, *parts[:3])
+            found = _tree(folder, "/".join(parts[:3]))
+        else:
+            folder = os.path.dirname(rom)
+            names = romshelf.companions(rom) or [os.path.basename(rom)]
+            prefix = "/".join(os.path.dirname(inside).split(os.sep))
+            found = [(os.path.join(folder, name), "%s/%s" % (prefix, name)) for name in names]
+    else:
+        for root in _installed_roots():
+            title = _under(rom, os.path.join(home, *root.split("/")))
+            if title:
+                folder = os.path.join(home, *root.split("/"), title.split(os.sep)[0])
+                found = _tree(folder, "home/%s/%s" % (root, title.split(os.sep)[0]))
+                break
+        else:
+            folder = os.path.dirname(rom)
+            names = (romshelf.companions(rom) if os.path.isfile(rom) else None) \
+                or [os.path.basename(rom)]
+            for name in names:
+                path = os.path.join(folder, name)
+                if os.path.isdir(path):
+                    found += _tree(path, "external/%s/%s" % (key, name))
+                else:
+                    found.append((path, "external/%s/%s" % (key, name)))
+    for top in ("patches", "updates-dlc"):
+        found += _tree(sysenv.user_dir(top, str(key), create=False), "%s/%s" % (top, key))
+    return [(path, name) for path, name in found if os.path.isfile(path)]
+
+
+def game_files():
+    """{app id: [(absolute, name in the backup)]} for the games on the list."""
+    library = _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json"))
+    files = {}
+    for key, entry in library.items():
+        if str(key).isdigit() and isinstance(entry, dict):
+            found = _one_game(key, entry)
+            if found:
+                files[str(key)] = found
+    return files
+
+
+def _rom_part(games=None):
+    """(files for the ROMs part, {app id: names}) with only `games`' files,
+    or every game's for None. Files in the game folders no game owns come
+    unless no game is picked."""
+    owned = game_files()
+    picked = set(owned) if games is None else {str(game) for game in games} & set(owned)
+    claimed = {name for found in owned.values() for _, name in found}
+    loose = [] if games is not None and not picked else [
+        entry for top in _GAME_TOPS
+        for entry in _tree(sysenv.user_dir(top, create=False), top)
+        if entry[1] not in claimed]
+    files = list(loose)
+    seen = set(name for _, name in loose)
+    for key in sorted(picked):
+        for path, name in owned[key]:
+            if name not in seen:
+                seen.add(name)
+                files.append((path, name))
+    home = sysenv.user_home()
+    if any(name.startswith("home/") for name in seen):
+        for root in _licence_roots():
+            files += [entry for entry in _tree(os.path.join(home, *root.split("/")),
+                                               "home/%s" % root) if entry[1] not in seen]
+    members = {key: [name for _, name in owned[key]] for key in sorted(picked)}
+    return files, members
+
+
+def local_games():
+    """This machine's games and what each would add to a backup, for the
+    backup's checklist: {games: [{id, title, platform, bytes}], other_bytes}."""
+    library = _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json"))
+    owned = game_files()
+
+    def size(path):
+        try:
+            return os.path.getsize(path)
+        except OSError:
+            return 0
+
+    games = []
+    for key, found in owned.items():
+        entry = library.get(key) or {}
+        games.append({"id": key, "title": entry.get("title") or "Game",
+                      "platform": entry.get("platform") or entry.get("system") or "Other",
+                      "bytes": sum(size(path) for path, _ in found)})
+    games.sort(key=lambda game: (game["platform"].lower(), game["title"].lower()))
+    loose, _ = _rom_part(None)
+    claimed = {name for found in owned.values() for _, name in found}
+    other = sum(size(path) for path, name in loose if name not in claimed)
+    return {"games": games, "other_bytes": other}
+
+
+def plan(include, games=None):
+    """{part: [(absolute, name in the backup)]} for the parts asked for,
+    with only `games`' ROMs (None is all of them)."""
     planned = {}
     if "roms" in include:
-        # A game's patches and its updates and DLC travel with its ROM.
-        planned["roms"] = [entry for top in ("roms", "patches", "updates-dlc")
-                           for entry in _tree(sysenv.user_dir(top, create=False), top)]
+        planned["roms"] = _rom_part(games)[0]
     if "firmware" in include:
         planned["firmware"] = _tree(sysenv.user_dir("firmware", create=False), "firmware")
     if "emulators" in include:
@@ -517,7 +663,7 @@ def _drive_ok(drive):
     return any(one["path"] == drive for one in drives())
 
 
-def write(destination, include, progress=None, split=False):
+def write(destination, include, progress=None, split=False, games=None):
     """Write a backup zip of the parts asked for, at `destination`.
 
     `split` writes it as pieces of `PIECE` bytes. Returns what happened;
@@ -526,7 +672,7 @@ def write(destination, include, progress=None, split=False):
     include = [part for part in include if part in PARTS]
     if not include:
         return {"ok": False, "error": "Nothing was chosen."}
-    entries, total = _entries(include)
+    entries, total = _entries(include, games)
     folder = os.path.dirname(destination)
     free = shutil.disk_usage(folder).free
     if total + _MARGIN > free:
@@ -534,7 +680,7 @@ def write(destination, include, progress=None, split=False):
                 % (total / 1e9, free / 1e9)}
 
     out = _Pieces(destination, PIECE if split else 0, _mover(total, progress))
-    result = _fill(out, include, entries, total, progress)
+    result = _fill(out, include, entries, total, progress, games)
     if result.get("ok"):
         appenv.logger.info("Backup written to %s: %d file(s), %d bytes, %d skipped",
                            destination, result["files"], total, result["skipped"])
@@ -542,9 +688,9 @@ def write(destination, include, progress=None, split=False):
     return result
 
 
-def _entries(include):
+def _entries(include, games=None):
     """(files to carry, their total size) for the parts asked for."""
-    entries = [entry for files in plan(include).values() for entry in files]
+    entries = [entry for files in plan(include, games).values() for entry in files]
     total = 0
     for path, _ in entries:
         try:
@@ -575,17 +721,25 @@ def _mover(total, progress):
     return moved
 
 
-def _fill(out, include, entries, total, progress):
-    """Write the zip into `out` (_Pieces or _Sink). Returns what happened."""
+def _fill(out, include, entries, total, progress, games=None):
+    """Write the zip into `out` (_Pieces or _Sink). Returns what happened.
+
+    The manifest names each game's files, so a restore can offer them game by
+    game and file one kept outside `~/deckyemu` where it belongs.
+    """
     _cancel.clear()
     skipped = 0
+    written = {name for _, name in entries}
+    members = {key: [name for name in names if name in written]
+               for key, names in _rom_part(games)[1].items()} if "roms" in include else {}
     try:
         with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED, allowZip64=True) as bundle:
             bundle.writestr(MANIFEST, json.dumps({
                 "format": FORMAT, "created": int(time.time()), "deck": socket.gethostname(),
                 "home": sysenv.user_home(),
                 "version": appenv.VERSION, "parts": sorted(include),
-                "files": len(entries), "bytes": total}, indent=2))
+                "files": len(entries), "bytes": total,
+                "games": {key: names for key, names in members.items() if names}}, indent=2))
             for path, name in entries:
                 try:
                     _stored(bundle, path, name)
@@ -606,7 +760,7 @@ def _fill(out, include, entries, total, progress):
     return {"ok": True, "files": len(entries) - skipped, "bytes": total, "skipped": skipped}
 
 
-def backup(drive, include, progress=None, replace_first=False):
+def backup(drive, include, progress=None, replace_first=False, games=None):
     """Back up to a drive, replacing the backup already there once this one
     is complete, or before it starts with `replace_first` (no room for two)."""
     if not _drive_ok(drive):
@@ -620,7 +774,7 @@ def backup(drive, include, progress=None, replace_first=False):
         _remove_backups(drive, older)
         older = []
     split = _mount_table().get(drive, ("", ""))[1] == "vfat"
-    result = write(os.path.join(drive, name), include, progress, split)
+    result = write(os.path.join(drive, name), include, progress, split, games)
     if result.get("ok"):
         _remove_backups(drive, older)
     return result
@@ -716,13 +870,13 @@ def _mtime(info):
 
 
 #: Folders under `~/deckyemu` a backup carries, as they are.
-_USER_FOLDERS = ("roms", "patches", "updates-dlc", "firmware", "emulators", "icons")
+_USER_FOLDERS = ("roms", "games", "patches", "updates-dlc", "firmware", "emulators", "icons")
 
 #: Where restored artwork waits for the games to be added back to Steam.
 ART_DIR = os.path.join(appenv.DATA_DIR, "restored-art")
 
 
-def _destinations(bundle, saves, keep_machine=False, allowed=None):
+def _destinations(bundle, saves, keep_machine=False, allowed=None, external=None):
     """([(member, local path)], [members with no place here]).
 
     Everything but saves, or only saves: those are placed once the restored
@@ -761,6 +915,15 @@ def _destinations(bundle, saves, keep_machine=False, allowed=None):
             target = os.path.join(appenv.SETTINGS_DIR, "rclone.conf")
         elif top == "art" and rest and "/" not in rest:
             target = os.path.join(ART_DIR, rest)
+        elif top == "home" and any(rest.startswith(root + "/")
+                                   for root in _installed_roots() + _licence_roots()):
+            # An installed game or its licence, where its emulator looks.
+            target = savedata._safe_member(os.path.normpath(sysenv.user_home()), rest)
+        elif top == "external":
+            key, _, inside = rest.partition("/")
+            folder = (external or {}).get(key)
+            if folder and inside:
+                target = savedata._safe_member(folder, inside)
         elif top == "saves":
             emulator, _, more = rest.partition("/")
             segment, _, inside = more.partition("/")
@@ -980,8 +1143,7 @@ def _theirs(path, parts=None, games=None):
             except KeyError:
                 theirs = {}
             old = _old_home(manifest, bundle)
-            dropped = _selection(bundle, manifest, parts, games)[1] \
-                if parts is not None or games is not None else set()
+            dropped = _selection(bundle, manifest, parts, games)[1]
     except (OSError, zipfile.BadZipFile, ValueError):
         return None
     if not isinstance(theirs, dict):
@@ -1041,7 +1203,8 @@ def leaving(path, merge, parts=None, games=None):
 
 
 #: The part each top folder of a backup belongs to, for restoring some parts.
-_PART_OF = {"roms": "roms", "patches": "roms", "updates-dlc": "roms",
+_PART_OF = {"roms": "roms", "games": "roms", "home": "roms", "external": "roms",
+            "patches": "roms", "updates-dlc": "roms",
             "firmware": "firmware", "emulators": "emulators", "saves": "saves",
             "settings": "settings", "art": "settings", "icons": "settings",
             "signins": "signins"}
@@ -1099,6 +1262,21 @@ def _in_backup(rom_path, old):
 
 def _games_in(bundle, library, old):
     """{app id: [member names]}: each game's own files in a backup.
+
+    As its manifest names them, from backups that do; read off the game list
+    for older ones, which only carried what was under `~/deckyemu`.
+    """
+    named = (_manifest(bundle) or {}).get("games")
+    if isinstance(named, dict):
+        present = {info.filename for info in bundle.infolist() if not info.is_dir()}
+        return {str(key): [name for name in names if name in present]
+                for key, names in named.items()
+                if isinstance(names, list) and any(name in present for name in names)}
+    return _games_read_off(bundle, library, old)
+
+
+def _games_read_off(bundle, library, old):
+    """`_games_in` for a backup whose manifest does not name them.
 
     Its ROM, or every file under it when it is a folder; the discs or tracks
     its sheet names; and its patches, updates and DLC, which are kept per app
@@ -1203,13 +1381,22 @@ def contents(path):
 
 
 def _selection(bundle, manifest, parts=None, games=None):
-    """(member names to restore, app ids to leave off the game list).
+    """What a restore of `parts` and `games` writes and lists.
+
+    (member names to restore, app ids to leave off the game list, app ids of
+    those that are missing, {app id: folder} for games kept outside
+    `~/deckyemu` on the other machine, which are filed there here.)
 
     `parts` None is every part; `games` None is every game. A game not picked
     keeps none of its files, its artwork or its place on the list, unless its
     ROM is already on this machine: then only its files are skipped, and it
-    stays listed. ROM files no game owns come back unless no game is picked.
+    stays listed, pointing at that copy. A game the backup has no files for
+    and this machine has not got either is left off too, and counted as
+    missing, rather than listed as a game that cannot start. ROM files no
+    game owns come back unless no game is picked.
     """
+    import platforms
+
     parts = set(PARTS if parts is None else [part for part in parts if part in PARTS])
     old = _old_home(manifest, bundle)
     library = _library_of(bundle)
@@ -1218,18 +1405,33 @@ def _selection(bundle, manifest, parts=None, games=None):
     if "roms" not in parts:
         picked = set()
     home = os.path.normpath(sysenv.user_home())
-    dropped = set()
-    for key in owned:
-        if key in picked:
-            continue
+
+    def here(key):
         rom = str((library.get(key) or {}).get("rom_path") or "")
-        here = _swap_home(rom, old, home) if old else rom
-        if not (here and os.path.exists(here)):
+        rom = _swap_home(rom, old, home) if old else rom
+        return bool(rom) and os.path.exists(rom)
+
+    dropped, missing, external = set(), set(), {}
+    for key, entry in library.items():
+        if not str(key).isdigit() or not isinstance(entry, dict):
+            continue
+        if key in owned:
+            if key not in picked and not here(key):
+                dropped.add(key)
+            elif key in picked and any(name.startswith("external/") for name in owned[key]):
+                if here(key):
+                    picked.discard(key)
+                else:
+                    external[key] = os.path.join(
+                        sysenv.user_dir("roms", create=False),
+                        platforms.folder_name(entry.get("system") or "", "other") or "other")
+        elif entry.get("rom_path") and not here(key):
             dropped.add(key)
+            missing.add(key)
     skipped = {name for key, members in owned.items() if key not in picked
                for name in members}
     claimed = {name for members in owned.values() for name in members}
-    keep_other = games is None or bool(picked)
+    keep_other = games is None or any(key in owned for key in picked)
     allowed = set()
     for info in bundle.infolist():
         name = info.filename
@@ -1240,7 +1442,37 @@ def _selection(bundle, manifest, parts=None, games=None):
         if _part(name) == "roms" and name not in claimed and not keep_other:
             continue
         allowed.add(name)
-    return allowed, dropped
+    return allowed, dropped, missing, external
+
+
+def _file_external(target, external):
+    """Point the restored list at where the outside games were filed.
+
+    Each one's ROM path, and any other path its entry keeps in the same
+    folder (its discs), move to its folder under `~/deckyemu/roms`.
+    """
+    try:
+        with open(target, encoding="utf-8") as handle:
+            library = json.load(handle)
+    except (OSError, ValueError):
+        return
+    if not isinstance(library, dict):
+        return
+    changed = False
+    for key, folder in external.items():
+        entry = library.get(key)
+        if not isinstance(entry, dict) or not entry.get("rom_path"):
+            continue
+        before = os.path.dirname(os.path.normpath(str(entry["rom_path"])))
+        moved = _swap_home(entry, before, folder)
+        if moved != entry:
+            library[key] = moved
+            changed = True
+    if changed:
+        try:
+            jsonstore.write_json(target, library, private=True)
+        except OSError as error:
+            appenv.logger.warning("Could not point the list at the filed games: %s", error)
 
 
 def _drop_games(target, dropped):
@@ -1292,7 +1524,8 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
         manifest = _manifest(bundle)
         if not manifest:
             return {"ok": False, "error": "This isn't a DeckyEmu backup this version can read."}
-        allowed, dropped = _selection(bundle, manifest, parts, games)
+        allowed, dropped, missing, external = _selection(bundle, manifest, parts, games)
+        library_before = _library_of(bundle)
         total = sum(info.file_size for info in bundle.infolist() if info.filename in allowed)
         free = shutil.disk_usage(sysenv.user_home()).free
         if total + _MARGIN > free:
@@ -1335,13 +1568,16 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
 
         kept = ""
         try:
-            placed, nowhere = _destinations(bundle, saves=False, allowed=allowed)
+            placed, nowhere = _destinations(bundle, saves=False, allowed=allowed,
+                                            external=external)
             before = _settings_now([target for _, target in placed])
             put(placed)
             _rehome([target for _, target in placed], _old_home(manifest, bundle))
             library_file = os.path.join(appenv.SETTINGS_DIR, "library.json")
             if dropped and any(target == library_file for _, target in placed):
                 _drop_games(library_file, dropped)
+            if external and any(target == library_file for _, target in placed):
+                _file_external(library_file, external)
             if merge and before:
                 counts["kept_here"] = _merge_settings(before)
             settings_file = os.path.join(appenv.SETTINGS_DIR, "settings.json")
@@ -1376,6 +1612,17 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                        written, path, failed, len(nowhere),
                        ", replaced saves kept in %s" % kept if kept else "")
     notes = []
+    # Only when the list was written: it is what they were left off.
+    absent = sorted((library_before.get(key) or {}).get("title") or "Game"
+                    for key in missing) if "settings/library.json" in allowed else []
+    if absent:
+        appenv.logger.info("Restore left off %d game(s) the backup has no files for: %s",
+                           len(absent), ", ".join(absent))
+        notes.append((hardware.say("1 game wasn't in this backup and isn't on this Deck, so "
+                                   "it was left off: %s.") if len(absent) == 1 else
+                      hardware.say("%d games weren't in this backup and aren't on this Deck, "
+                                   "so they were left off: %%s.") % len(absent))
+                     % ", ".join(absent))
     if nowhere:
         notes.append(hardware.say("%d file(s) had no place on this Deck, so the backup was kept.")
                      % len(nowhere))
@@ -1383,7 +1630,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
         notes.append(hardware.say("The saves it replaced are under Restore saves, in This Deck "
                      "- earlier copies."))
     return {"ok": failed == 0, "written": written, "failed": failed,
-            "nowhere": len(nowhere), "kept": kept,
+            "nowhere": len(nowhere), "kept": kept, "missing": absent,
             "error": ("%d file(s) could not be restored." % failed if failed
                       else " ".join(notes))}
 
@@ -1548,20 +1795,21 @@ def default_name():
     return time.strftime(PREFIX + "%Y%m%d-%H%M%S.zip")
 
 
-def measure(include):
+def measure(include, games=None):
     """(files, bytes) a backup of these parts would carry."""
-    entries, total = _entries([part for part in include if part in PARTS])
+    entries, total = _entries([part for part in include if part in PARTS], games)
     return len(entries), total
 
 
-def stream(send, include, progress=None):
+def stream(send, include, progress=None, games=None):
     """Write a backup as one zip into `send`, nothing staged on the Deck.
     A download cut off raises OSError from `send`; reported as an error."""
     include = [part for part in include if part in PARTS]
     if not include:
         return {"ok": False, "error": "Nothing was chosen."}
-    entries, total = _entries(include)
-    result = _fill(_Sink(send, _mover(total, progress)), include, entries, total, progress)
+    entries, total = _entries(include, games)
+    result = _fill(_Sink(send, _mover(total, progress)), include, entries, total, progress,
+                   games)
     if result.get("ok"):
         appenv.logger.info("Backup sent over the network: %d file(s), %d bytes, %d skipped",
                            result["files"], total, result["skipped"])

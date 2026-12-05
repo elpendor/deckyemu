@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConfirmModal, DialogButton, Focusable, ModalRoot, ToggleField } from "./steamui";
+import { ButtonItem, ConfirmModal, DialogButton, Focusable, ModalRoot, ToggleField } from "./steamui";
+import { showChooseGames } from "./ChooseGamesModal";
+import { gamesSummary } from "./restorePick";
 import { addEventListener, removeEventListener } from "./host";
 
 import {
@@ -11,6 +13,7 @@ import {
   startFullBackupNetwork,
   type BackupDrive,
   type FileServerStatus,
+  type RestoreGame,
 } from "./backend";
 import { HandoffCode } from "./HandoffCode";
 import { BackupPlaces, NETWORK } from "./BackupPlaces";
@@ -41,6 +44,11 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
   const [drive, setDrive] = useState("");
   const [sizes, setSizes] = useState<Record<string, { bytes: number }>>({});
   const [include, setInclude] = useState<string[]>(PARTS.map((part) => part.id));
+  // The games the ROMs part can be narrowed to, and those picked: all, to
+  // start with, which is the backup there always was.
+  const [games, setGames] = useState<RestoreGame[]>([]);
+  const [otherBytes, setOtherBytes] = useState(0);
+  const [picked, setPicked] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState({ text: "", percent: 0 });
   // The download on offer, once a phone or PC backup has started.
@@ -75,7 +83,12 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
   useEffect(() => {
     loadDrives();
     fullBackupSizes()
-      .then((result) => setSizes(result.sizes))
+      .then((result) => {
+        setSizes(result.sizes);
+        setGames(result.games ?? []);
+        setPicked((result.games ?? []).map((game) => game.id));
+        setOtherBytes(result.other_bytes ?? 0);
+      })
       .catch((error) => logError("could not measure the backup", error));
   }, [loadDrives]);
 
@@ -130,7 +143,19 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
 
   const network = drive === NETWORK;
   const chosen = network ? undefined : drives?.find((one) => one.path === drive);
-  const total = include.reduce((sum, id) => sum + (sizes[id]?.bytes ?? 0), 0);
+  const pickedGames = games.filter((game) => picked.includes(game.id));
+  // The ROMs part as picked: the games ticked, and the files no game owns,
+  // which stay out when no game is.
+  const romBytes =
+    games.length === 0
+      ? (sizes.roms?.bytes ?? 0)
+      : pickedGames.reduce((sum, game) => sum + game.bytes, 0) + (picked.length ? otherBytes : 0);
+  const total = include.reduce(
+    (sum, id) => sum + (id === "roms" ? romBytes : (sizes[id]?.bytes ?? 0)),
+    0,
+  );
+  // Null is every game, so a backup of all of them stays one.
+  const gameChoice = picked.length === games.length ? null : picked;
 
   // Room for this backup only once the old one is gone: ask before deleting it.
   const needs = total + 64 * 1024 ** 2;
@@ -139,7 +164,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
 
   const start = () => {
     if (network) {
-      startFullBackupNetwork(include)
+      startFullBackupNetwork(include, gameChoice)
         .then((result) => {
           if (!result.ok) {
             openModal(
@@ -182,7 +207,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
       letSleep();
       setRunning(false);
     };
-    startFullBackup(drive, include, replaceFirst)
+    startFullBackup(drive, include, replaceFirst, gameChoice)
       .then((result) => {
         if (!result.ok) {
           failed();
@@ -243,25 +268,42 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
       {(chosen || (network && !served)) && (
         <>
           {PARTS.map((part, index) => (
-            <ToggleField
-              key={part.id}
-              // Start at the top: Steam otherwise focused Start, out of view.
-              {...(index === 0 && !(drives && drives.length > 0) ? { autoFocus: true } : {})}
-              label={part.label}
-              description={
-                [
-                  sizes[part.id] && part.id !== "signins" ? humanSize(sizes[part.id].bytes) : "",
-                  part.note ?? "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
-              }
-              checked={include.includes(part.id)}
-              disabled={running}
-              onChange={(on) =>
-                setInclude((now) => (on ? [...now, part.id] : now.filter((id) => id !== part.id)))
-              }
-            />
+            <div key={part.id}>
+              <ToggleField
+                // Start at the top: Steam otherwise focused Start, out of view.
+                {...(index === 0 && !(drives && drives.length > 0) ? { autoFocus: true } : {})}
+                label={part.label}
+                description={
+                  [
+                    sizes[part.id] && part.id !== "signins"
+                      ? humanSize(part.id === "roms" ? romBytes : sizes[part.id].bytes)
+                      : "",
+                    part.note ?? "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
+                checked={include.includes(part.id)}
+                disabled={running}
+                onChange={(on) =>
+                  setInclude((now) => (on ? [...now, part.id] : now.filter((id) => id !== part.id)))
+                }
+              />
+              {part.id === "roms" && include.includes("roms") && games.length > 0 && (
+                <ButtonItem
+                  label="Games"
+                  description={gamesSummary(
+                    pickedGames.length,
+                    games.length,
+                    humanSize(pickedGames.reduce((sum, game) => sum + game.bytes, 0)),
+                  )}
+                  disabled={running}
+                  onClick={() => showChooseGames({ games, picked, onChange: setPicked })}
+                >
+                  Choose
+                </ButtonItem>
+              )}
+            </div>
           ))}
           <div style={{ fontSize: "13px", opacity: 0.8, margin: "8px 0" }}>
             {chosen

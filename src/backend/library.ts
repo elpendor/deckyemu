@@ -925,11 +925,17 @@ export const fullBackupDrives = callable<
 /** What each part of a full backup would carry. */
 export const fullBackupSizes = callable<
   [],
-  { ok: boolean; sizes: Record<string, { files: number; bytes: number }> }
+  {
+    ok: boolean;
+    sizes: Record<string, { files: number; bytes: number }>;
+    /** The games the ROMs part can be narrowed to. */
+    games?: RestoreGame[];
+    other_bytes?: number;
+  }
 >("full_backup_sizes");
 /** Start a full backup; it ends on `full_backup_done`. */
 export const startFullBackup = callable<
-  [drive: string, include: string[], replaceFirst?: boolean],
+  [drive: string, include: string[], replaceFirst?: boolean, games?: string[] | null],
   { ok: boolean; error?: string; started?: boolean }
 >("start_full_backup");
 /** Stop a running full backup. */
@@ -1008,7 +1014,7 @@ export const fullRestoreFinished = callable<[], { ok: boolean }>("full_restore_f
 /** Offer a backup as a download to a phone or PC; each download ends on
  * `full_backup_done`. */
 export const startFullBackupNetwork = callable<
-  [include: string[]],
+  [include: string[], games?: string[] | null],
   { ok: boolean; error?: string } & Partial<FileServerStatus>
 >("start_full_backup_network");
 export const endFullBackupNetwork = callable<[], { ok: boolean }>("end_full_backup_network");
