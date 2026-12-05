@@ -81,7 +81,7 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
   const leaving = todo.leaving ?? [];
   if (leaving.length > 0) {
     const named = leaving.length === 1 ? "1 game" : `${leaving.length} games`;
-    await attempt(`Removing ${named} the backup doesn't have`, async () => {
+    await attempt(`Removing ${named} the archive doesn't have`, async () => {
       await unfileGames(leaving);
       for (const game of leaving) removeShortcut(game.app_id);
       await sweepEmptyCollections();
@@ -290,8 +290,8 @@ export function RestoreEverythingModal({
           purpose="backup"
           expecting={[
             {
-              label: "DeckyEmu backup",
-              expects: "The DeckyEmu-backup .zip made by Back up DeckyEmu.",
+              label: "DeckyEmu archive",
+              expects: "The DeckyEmu-backup .zip made by Make an archive.",
             },
           ]}
           onRestore={() => openModal(<RestoreEverythingModal />)}
@@ -358,7 +358,7 @@ export function RestoreEverythingModal({
   // One confirmation, saying what the answers on the page before will do.
   const confirm = (path: string, pick: Pick, from?: string) => {
     const here = `this ${device()}`;
-    const theirs = from ? `${from}'s` : "the backup's";
+    const theirs = from ? `${from}'s` : "the archive's";
     const removing = pick.removing === 1 ? "1 game" : `${pick.removing} games`;
     const what = pick.merge
       ? `What you picked is added to ${here}, beside its own games, and its settings stay. ` +
@@ -374,7 +374,7 @@ export function RestoreEverythingModal({
       : " Saves it replaces can't be got back.";
     openModal(
       <ConfirmModal
-        strTitle={from ? `Bring this over from ${from}?` : "Restore this backup?"}
+        strTitle={from ? `Bring this over from ${from}?` : "Restore this archive?"}
         strDescription={what + saves}
         strOKButtonText={noun}
         onOK={() => start(path, pick)}
@@ -392,7 +392,7 @@ export function RestoreEverythingModal({
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
       <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "8px" }}>
-        {transfer ? "Get from another Deck or PC" : "Restore DeckyEmu"}
+        {transfer ? "Get from another Deck or PC" : "Restore an archive"}
       </div>
 
       {drives !== null && !running && !transfer && (
@@ -420,14 +420,14 @@ export function RestoreEverythingModal({
 
       {drives !== null && !running && !network && !live && backups.length === 0 && (
         <div style={{ padding: "8px 0", fontSize: "13px", opacity: 0.8 }}>
-          No backup on this drive.
+          No archive on this drive.
         </div>
       )}
 
       {drives !== null && !running && network && (
         <Focusable style={{ marginBottom: "8px" }}>
           <DialogButton autoFocus={backups.length === 0 && drives.length === 0} onClick={sendOne}>
-            Send a backup to this {device()}
+            Send an archive to this {device()}
           </DialogButton>
         </Focusable>
       )}

@@ -859,7 +859,7 @@ def _fill(out, include, entries, total, progress, games=None):
         return {"ok": False, "cancelled": True, "error": "Cancelled."}
     except OSError as error:
         out.abandon()
-        return {"ok": False, "error": "The backup could not be written: %s" % error}
+        return {"ok": False, "error": "The archive could not be written: %s" % error}
     if progress:
         progress("Done", 100)
     return {"ok": True, "files": len(entries) - skipped, "bytes": total, "skipped": skipped}
@@ -962,9 +962,9 @@ def describe(path):
         with open_backup(path) as bundle:
             manifest = _manifest(bundle)
     except (OSError, zipfile.BadZipFile, ValueError) as error:
-        return {"ok": False, "error": "This backup can't be read: %s" % error}
+        return {"ok": False, "error": "This archive can't be read: %s" % error}
     if not manifest:
-        return {"ok": False, "error": "This isn't a DeckyEmu backup this version can read."}
+        return {"ok": False, "error": "This isn't a DeckyEmu archive this version can read."}
     return {"ok": True, **manifest}
 
 
@@ -1458,13 +1458,13 @@ def contents(path):
             manifest = _manifest(bundle)
             if not manifest:
                 return {"ok": False,
-                        "error": "This isn't a DeckyEmu backup this version can read."}
+                        "error": "This isn't a DeckyEmu archive this version can read."}
             sizes = {info.filename: info.file_size for info in bundle.infolist()
                      if not info.is_dir() and info.filename != MANIFEST}
             library = _library_of(bundle)
             owned = _games_in(bundle, library, _old_home(manifest, bundle))
     except (OSError, zipfile.BadZipFile, ValueError) as error:
-        return {"ok": False, "error": "This backup can't be read: %s" % error}
+        return {"ok": False, "error": "This archive can't be read: %s" % error}
     parts = {}
     for name, size in sizes.items():
         part = _part(name)
@@ -1708,11 +1708,11 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
     try:
         bundle = open_backup(path)
     except (OSError, zipfile.BadZipFile, ValueError) as error:
-        return {"ok": False, "error": "This backup can't be read: %s" % error}
+        return {"ok": False, "error": "This archive can't be read: %s" % error}
     with bundle:
         manifest = _manifest(bundle)
         if not manifest:
-            return {"ok": False, "error": "This isn't a DeckyEmu backup this version can read."}
+            return {"ok": False, "error": "This isn't a DeckyEmu archive this version can read."}
         allowed, dropped, missing, external = _selection(bundle, manifest, parts, games)
         library_before = _library_of(bundle)
         total = sum(info.file_size for info in bundle.infolist() if info.filename in allowed)
@@ -1853,13 +1853,13 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
     if absent:
         appenv.logger.info("Restore left off %d game(s) the backup has no files for: %s",
                            len(absent), ", ".join(absent))
-        notes.append((hardware.say("1 game wasn't in this backup and isn't on this Deck, so "
+        notes.append((hardware.say("1 game wasn't in what came over and isn't on this Deck, so "
                                    "it was left off: %s.") if len(absent) == 1 else
-                      hardware.say("%d games weren't in this backup and aren't on this Deck, "
+                      hardware.say("%d games weren't in what came over and aren't on this Deck, "
                                    "so they were left off: %%s.") % len(absent))
                      % ", ".join(absent))
     if nowhere:
-        notes.append(hardware.say("%d file(s) had no place on this Deck, so the backup was kept.")
+        notes.append(hardware.say("%d file(s) had no place on this Deck, so they were left out.")
                      % len(nowhere))
     if already:
         names = sorted((library_before.get(key) or {}).get("title") or "Game"

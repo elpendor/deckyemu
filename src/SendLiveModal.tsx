@@ -94,8 +94,8 @@ export function SendLiveModal({ closeModal }: { closeModal?: () => void }) {
       ) : (
         <>
           <div style={TEXT}>
-            {`On the other Deck or PC, press Get from another Deck or PC in DeckyEmu's ` +
-              `Library tab, pick ${name ? `"${name}"` : `this ${device()}`}, and type this code:`}
+            {`On the other Deck or PC, press Receive under Add a game in DeckyEmu, ` +
+              `pick ${name ? `"${name}"` : `this ${device()}`}, and type this code:`}
           </div>
           <div style={CODE}>{code || "······"}</div>
           <div style={TEXT}>{state}</div>

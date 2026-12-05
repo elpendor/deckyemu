@@ -905,7 +905,7 @@ export function TransferModal({
           use different words for the same thing, so arriving here read as
           having gone somewhere else. */}
       <div style={{ fontSize: "18px", fontWeight: 600 }}>
-        Send from a phone or computer
+        Send from a phone or PC
       </div>
 
       {/* Shown while sending, not only in the panel that opened this: the

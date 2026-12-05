@@ -84,7 +84,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
     fullRestoreContents(path)
       .then((result) => {
         if (!result.ok) {
-          setError(result.error ?? "This backup can't be read.");
+          setError(result.error ?? "This archive can't be read.");
           return;
         }
         setContents(result);
@@ -93,7 +93,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
       })
       .catch((readError) => {
         logError("could not read the backup's contents", readError);
-        setError("This backup can't be read.");
+        setError("This archive can't be read.");
       });
   }, [path]);
 
@@ -123,7 +123,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
     return (
       <ModalRoot closeModal={closeModal}>
         <div style={TITLE}>{from ? "What to bring over" : "What to restore"}</div>
-        <div style={NOTE}>{error || "Reading the backup…"}</div>
+        <div style={NOTE}>{error || "Reading the archive…"}</div>
         <Focusable style={FOOTER}>
           <DialogButton autoFocus onClick={() => closeModal?.()}>
             Close
@@ -160,7 +160,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
       <div style={TITLE}>{from ? "What to bring over" : "What to restore"}</div>
       <div
         style={SUBTITLE}
-      >{`${from ? `From ${from}` : `Backup from ${when(name)}`} · ${humanSize(backupBytes)}`}</div>
+      >{`${from ? `From ${from}` : `Archive from ${when(name)}`} · ${humanSize(backupBytes)}`}</div>
 
       {contents.parts.map((part, index) => {
         const label = LABELS[part.id] ?? { label: part.id };
@@ -240,7 +240,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
             merge
               ? `What you pick is added to the games already on this ${device()}. Its settings stay.`
               : `This ${device()} ends up with only what you pick, and ` +
-                `${from ? `${from}'s` : "the backup's"} settings. Its other ` +
+                `${from ? `${from}'s` : "the archive's"} settings. Its other ` +
                 `${onlyHere === 1 ? "game is" : `${onlyHere} games are`} deleted with ` +
                 `${onlyHere === 1 ? "its files" : "their files"}; saves stay.`
           }

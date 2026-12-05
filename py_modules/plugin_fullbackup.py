@@ -100,11 +100,11 @@ class FullBackup(plugin_base.PluginContext):
         live = await self._run(livetransfer.known, path)
         if path not in known + sent and not live:
             if not os.path.isfile(path):
-                return {"ok": False, "error": "That backup is no longer there."}
+                return {"ok": False, "error": "That archive is no longer there."}
             described = await self._run(fullbackup.describe, path)
             if not described.get("ok"):
                 return {"ok": False, "error": described.get("error")
-                        or "That file isn't a DeckyEmu backup."}
+                        or "That file isn't a DeckyEmu archive."}
         loop = asyncio.get_running_loop()
 
         def progress(text, percent):
@@ -262,7 +262,7 @@ class FullBackup(plugin_base.PluginContext):
         await self._run(
             lambda: fileserver.offer_download(
                 name=fullbackup.default_name(), size=total, producer=producer,
-                emulators=[_PART_NAMES[part] for part in include], heading="DeckyEmu backup"))
+                emulators=[_PART_NAMES[part] for part in include], heading="DeckyEmu archive"))
         return {"ok": True, **await self._run(fileserver.status)}
 
     async def end_full_backup_network(self):

@@ -32,11 +32,10 @@ import { DANGER_CLASS, DANGER_CSS } from "./danger";
 import { InstallProgress } from "./InstallProgress";
 import { OrphanModal } from "./OrphanModal";
 import { CloudSetupModal } from "./CloudSetupModal";
-import { SaveBackupModal } from "./SaveBackupModal";
 import { RestoreSavesModal } from "./RestoreSavesModal";
-import { SendLiveModal } from "./SendLiveModal";
 import { FullBackupModal } from "./FullBackupModal";
 import { CompressModal } from "./CompressModal";
+import { SendLiveModal } from "./SendLiveModal";
 import { RestoreEverythingModal } from "./RestoreEverythingModal";
 import { callWithRetry } from "./timeout";
 import { humanSize } from "./TransferModal";
@@ -548,7 +547,7 @@ export function LibraryPanel({ onRefresh }: Props) {
                   .catch((error) => logError("could not start the copy", error));
               }}
             >
-              Copy saves now
+              Upload saves now
             </ButtonItem>
           </PanelSectionRow>
         )}
@@ -581,21 +580,12 @@ export function LibraryPanel({ onRefresh }: Props) {
           </PanelSectionRow>
         )}
 
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={() => openModal(<SaveBackupModal />)}
-            description="To a phone or PC on this network, or to your cloud storage. Nothing here is changed."
-          >
-            Back up saves
-          </ButtonItem>
-        </PanelSectionRow>
 
         <PanelSectionRow>
           <ButtonItem
             layout="below"
             onClick={() => openModal(<RestoreSavesModal />)}
-            description={`From your cloud storage or a backup on this ${device()}. Nothing here is overwritten unless you ask.`}
+            description={`From your cloud storage, or the copies kept on this ${device()} when saves were replaced. Nothing here is overwritten unless you ask.`}
           >
             Restore saves
           </ButtonItem>
@@ -614,12 +604,17 @@ export function LibraryPanel({ onRefresh }: Props) {
         </PanelSectionRow>
       </PanelSection>
 
-      <PanelSection title="Backup and restore">
+      {/* Two sections, because they are two different things. A live
+          transfer goes straight to another device running DeckyEmu and
+          makes no file; an archive is one .zip, kept somewhere and
+          restored later. Four buttons under one heading read as one thing four ways
+          and nobody could tell them apart. */}
+      <PanelSection title="Live transfer">
         <PanelSectionRow>
           <ButtonItem
             layout="below"
             onClick={() => openModal(<SendLiveModal />)}
-            description="Straight to another Deck or PC on this network, with no backup. The other one picks what to take."
+            description="Straight to another Deck or PC on your network. No file."
           >
             Send to another Deck or PC
           </ButtonItem>
@@ -628,27 +623,30 @@ export function LibraryPanel({ onRefresh }: Props) {
           <ButtonItem
             layout="below"
             onClick={() => openModal(<RestoreEverythingModal transfer />)}
-            description="Pick what to bring over from another Deck or PC on this network."
+            description="Pick what to bring from another Deck or PC on your network."
           >
             Get from another Deck or PC
           </ButtonItem>
         </PanelSectionRow>
+      </PanelSection>
+
+      <PanelSection title="Archives">
         <PanelSectionRow>
           <ButtonItem
             layout="below"
             onClick={() => openModal(<FullBackupModal />)}
-            description="ROMs, saves, emulators and settings, to an SD card, USB drive, phone or PC."
+            description="Everything in one .zip, on an SD card, USB drive, phone or PC."
           >
-            Back up DeckyEmu
+            Make an archive
           </ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem
             layout="below"
             onClick={() => openModal(<RestoreEverythingModal />)}
-            description="From a backup on an SD card, USB drive, phone or PC."
+            description="From a DeckyEmu archive .zip made here or on another device."
           >
-            Restore DeckyEmu
+            Restore an archive
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>

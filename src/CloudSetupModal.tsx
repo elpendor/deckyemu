@@ -431,7 +431,7 @@ export function CloudSetupModal({ closeModal }: Props) {
   return (
     /*
      * `bAllowFullSize` because this is a list modal, the same reason
-     * `SaveBackupModal` sets it: without it the dialog is a smaller box than the
+     * `SaveBackupModal` set it: without it the dialog is a smaller box than the
      * content needs, and the buttons at the bottom are simply cut off.
      */
     <ModalRoot closeModal={closeModal} bAllowFullSize>

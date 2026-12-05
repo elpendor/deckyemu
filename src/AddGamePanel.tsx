@@ -1,4 +1,4 @@
-import { ButtonItem, Field, PanelSection, PanelSectionRow } from "./steamui";
+import { ButtonItem, DialogButton, Field, Focusable, PanelSection, PanelSectionRow } from "./steamui";
 import { FileSelectionType, openFilePicker, useQuickAccessVisible } from "./host";
 import { useCallback, useEffect, useState } from "react";
 
@@ -16,6 +16,8 @@ import {
 import { startBatch } from "./batchImport";
 import { BatchImportModal } from "./BatchImportModal";
 import { PackagedGameEntries } from "./PackageRows";
+import { RestoreEverythingModal } from "./RestoreEverythingModal";
+import { SendLiveModal } from "./SendLiveModal";
 import { TransferModal } from "./TransferModal";
 import { logError } from "./logError";
 import { closeOpenModals, openModal } from "./modalStack";
@@ -127,7 +129,7 @@ export function AddGamePanel({ status, onGameAdded }: Props) {
           onClick={() => void openTransfer()}
           description="Shows a code to scan, or an address to open. Over your local network."
         >
-          Send from a phone or computer
+          Send from a phone or PC
         </ButtonItem>
       </PanelSectionRow>
       <PanelSectionRow>
@@ -138,6 +140,30 @@ export function AddGamePanel({ status, onGameAdded }: Props) {
         >
           Choose a file on this {device()}
         </ButtonItem>
+      </PanelSectionRow>
+      {/* The live transfer, both ways, as one row: two short one-line
+          buttons keep the panel's rhythm where two full-width rows with
+          descriptions doubled its height. The same dialogs as Live transfer
+          on the Library tab. */}
+      <PanelSectionRow>
+        {/* No title: the buttons say the direction and this line says
+            what moves and between what. */}
+        <Field
+          description="Move games, saves and settings to or from another device running DeckyEmu on your network."
+          childrenLayout="below"
+        >
+          <Focusable style={{ display: "flex", gap: "8px" }} flow-children="row">
+            <DialogButton style={{ flex: 1, minWidth: 0 }} onClick={() => openModal(<SendLiveModal />)}>
+              Send
+            </DialogButton>
+            <DialogButton
+              style={{ flex: 1, minWidth: 0 }}
+              onClick={() => openModal(<RestoreEverythingModal transfer />)}
+            >
+              Receive
+            </DialogButton>
+          </Focusable>
+        </Field>
       </PanelSectionRow>
       <PackagedGameEntries
         ps3Count={ps3Count}

@@ -617,7 +617,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
           expecting={[
             {
               label: "DeckyEmu save backup",
-              expects: "The .zip made by Back up saves, sent from wherever you kept it.",
+              expects: "A saves .zip from an earlier version of DeckyEmu, sent from wherever you kept it.",
             },
           ]}
         />,
@@ -695,7 +695,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
       {files?.length === 0 && accounts.length === 0 && (
         <Field
           label="Nothing waiting"
-          description="A backup is the .zip made by Back up saves. Send one with the button below and it appears here."
+          description="A saves .zip from an earlier version of DeckyEmu goes here. Send one with the button below. To keep saves now, make an archive with only Saves ticked."
         />
       )}
 

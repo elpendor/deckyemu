@@ -588,7 +588,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
                   ))}
                   <div style={MUTED}>
                     These are your own dumps; DeckyEmu never downloads them. Send them
-                    from a phone or computer once the emulator is installed.
+                    from a phone or PC once the emulator is installed.
                   </div>
                 </div>
               )}
@@ -1124,7 +1124,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
         <div style={{ marginTop: "12px" }}>
           <ButtonItem
             layout="below"
-            description={`A .deckyemu.json sent from a phone or computer. You see what it installs first.`}
+            description={`A .deckyemu.json sent from a phone or PC. You see what it installs first.`}
             onClick={() =>
               openModal(
                 <ImportDefinitionModal

@@ -157,7 +157,7 @@ export function ImportDefinitionModal({ closeModal, onImported }: Props) {
           }}
           style={{ flex: 2 }}
         >
-          Send from a phone or computer
+          Send from a phone or PC
         </DialogButton>
         <DialogButton onClick={() => closeModal?.()} style={{ flex: 1 }}>
           Close

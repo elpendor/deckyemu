@@ -28,7 +28,7 @@ install all three from here.
 If your ROMs are already on the device or on an SD card, skip this step. The
 picker in step 3 can reach them where they are.
 
-Otherwise, press **Send from a phone or computer** under **Add a game**. Your
+Otherwise, press **Send from a phone or PC** under **Add a game**. Your
 Deck starts a small web server on your local network and shows you two ways in:
 
 - Scan the QR code with your phone. It carries the full address, so you go

@@ -385,7 +385,7 @@ try:
     check("the game list has the picked game, and not one with no files anywhere",
           sorted(json.load(open(_library_path))), ["3100000002"])
     check("which is said by name", _back["missing"], ["Installed"])
-    check("in words", "1 game wasn't in this backup" in _back["error"], True)
+    check("in words", "1 game wasn't in what came over" in _back["error"], True)
     check("only the picked game's artwork waits for Steam",
           sorted(os.listdir(fullbackup.ART_DIR)), ["3100000002_hero.png"])
 
@@ -732,10 +732,10 @@ try:
 
             fileserver.offer_download(
                 name="DeckyEmu-backup-x.zip", size=1, producer=_producer,
-                emulators=["ROMs"], heading="DeckyEmu backup")
+                emulators=["ROMs"], heading="DeckyEmu archive")
             _url = "http://127.0.0.1:%d/%s/" % (_served["port"], fileserver.current_token())
             with urllib.request.urlopen(_url, timeout=5) as _page:
-                check("the page names it", b"<h1>DeckyEmu backup</h1>" in _page.read(), True)
+                check("the page names it", b"<h1>DeckyEmu archive</h1>" in _page.read(), True)
             with urllib.request.urlopen(_url + "download", timeout=30) as _response:
                 _got = _response.read()
                 _chunked = _response.headers.get("Transfer-Encoding")

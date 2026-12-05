@@ -757,7 +757,7 @@ def download_page(name, size, token, emulators, heading=""):
     if heading:
         # A full backup: the list is what it holds, not where it came from.
         size_line = "%s: %s" % (human_size(size), ", ".join(emulators))
-        keep = hardware.say("Keep it somewhere that is not the Deck. To restore, send it back with Restore DeckyEmu.")
+        keep = hardware.say("Keep it somewhere that is not the Deck. To restore, send it back with Restore an archive.")
     else:
         size_line = "%s, from %s" % (human_size(size), listed)
         keep = hardware.say("Keep it somewhere that is not the Deck. Restoring it later is the whole reason it exists.")

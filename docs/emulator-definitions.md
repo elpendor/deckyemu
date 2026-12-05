@@ -11,7 +11,7 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
 ## Using one
 
-1. Press **Send from a phone or computer** in the Quick Access panel and send
+1. Press **Send from a phone or PC** in the Quick Access panel and send
    the `.deckyemu.json` from your phone or laptop. The suffix makes the panel
    offer **Import** instead of **Add**.
 2. Press **Import**. You get a confirmation first, showing what the definition
@@ -22,7 +22,7 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 You can also start from **Emulators → Install an emulator → Import a
 definition**, which lists every `.deckyemu.json` waiting in your transfer
 folder, including ones you sent in an earlier session. That dialog has its own
-**Send from a phone or computer** button, so you can send and import a
+**Send from a phone or PC** button, so you can send and import a
 definition without leaving it.
 
 Importing takes the file out of your transfer folder, because DeckyEmu keeps

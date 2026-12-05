@@ -1,91 +1,9 @@
-import type { SaveBackupContents, SaveSource } from "./backend";
+import type { SaveBackupContents } from "./backend";
 import { device } from "./device";
-
-/**
- * What a save backup would carry, once the user has finished unticking.
- *
- * Out here rather than in the modal so it can be checked: the sums are the only
- * thing on that screen anybody makes a decision from, and a total that quietly
- * counts an unticked emulator is the kind of wrong that is never noticed until
- * the archive is on the other device.
- */
-
-export interface BackupTotals {
-  files: number;
-  bytes: number;
-  /** The emulators actually going in, in the order they were listed. */
-  names: string[];
-  /**
-   * Selected emulators that declare no save directory, so what they contribute
-   * is everything they keep. Named rather than counted because the sentence
-   * says which ones.
-   */
-  whole: string[];
-}
-
-export function totals(sources: SaveSource[], selected: Set<string>): BackupTotals {
-  const chosen = sources.filter((source) => selected.has(source.id));
-  return {
-    files: chosen.reduce((sum, source) => sum + source.files, 0),
-    bytes: chosen.reduce((sum, source) => sum + source.bytes, 0),
-    names: chosen.map((source) => source.name),
-    whole: chosen.filter((source) => source.whole).map((source) => source.name),
-  };
-}
-
-/**
- * Everything, on the first open.
- *
- * Predictable beats clever here. A default that dropped the large rows would be
- * defensible right up to the moment somebody restored a backup and found the one
- * emulator they cared about missing from it -- and the sizes are on screen, so
- * unticking is one press and needs no guessing on this side.
- */
-export function defaultSelection(sources: SaveSource[]): Set<string> {
-  return new Set(sources.map((source) => source.id));
-}
 
 /** "1 file", "12 files". */
 export function fileCount(count: number): string {
   return `${count} file${count === 1 ? "" : "s"}`;
-}
-
-/**
- * The line under the button, in the words the decision needs.
- *
- * `size` is passed in rather than formatted here so this module stays free of
- * the component file `humanSize` lives in -- importing that would pull React
- * into a test run that has no React.
- */
-export function backupSummary(totals: BackupTotals, size: string): string {
-  if (totals.names.length === 0) return "Nothing selected.";
-  // **The figures, and nothing the rows have already said.** This carried a
-  // second sentence naming the emulators that contribute their whole directory
-  // rather than a save folder -- which every one of those rows says on itself,
-  // where somebody deciding whether to untick it is already looking. Repeated
-  // underneath, it was the longest thing on the screen and told nobody
-  // anything they had not just read.
-  return `${fileCount(totals.files)}, ${size}, from ${listNames(totals.names)}.`;
-}
-
-/** How many get named before a sentence turns into a list of the whole Deck. */
-const NAMED = 3;
-
-/**
- * "A", "A and B", "A, B and C", "A, B, C and 11 more".
- *
- * The plugin writes lists this way everywhere, and stops at three for the same
- * reason the differences dialog stops at five: a Deck with fourteen emulators
- * set up turned every one of these sentences into a roll-call of all of them,
- * which is a report rather than a summary, and it is the one thing nobody is
- * reading the line for. The count still says how many there are.
- */
-export function listNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  if (names.length <= NAMED) {
-    return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  }
-  return `${names.slice(0, NAMED).join(", ")} and ${names.length - NAMED} more`;
 }
 
 /**

@@ -159,10 +159,10 @@ function warningsOf(row: BatchRow): string[] {
       ? `${row.needs.emulator} needs ${row.needs.download.map((one) => one.name).join(" and ")}; it downloads from Sony as the game is added.`
       : "",
     blockingFor(row.needs, row.path).length
-      ? `${row.needs.emulator} will not start a game without ${blockingFor(row.needs, row.path).join(", ")}, and it was not found. Send it from a phone or computer and install it as it arrives; if it is already set up under another name, add the game anyway.`
+      ? `${row.needs.emulator} will not start a game without ${blockingFor(row.needs, row.path).join(", ")}, and it was not found. Send it from a phone or PC and install it as it arrives; if it is already set up under another name, add the game anyway.`
       : "",
     sendFor(row).length
-      ? `${row.needs.emulator} asks for ${sendFor(row).join(", ")}. Many games run without it; if this one does not, send it from a phone or computer.`
+      ? `${row.needs.emulator} asks for ${sendFor(row).join(", ")}. Many games run without it; if this one does not, send it from a phone or PC.`
       : "",
     ...packageWarnings(row),
   ].filter(Boolean);

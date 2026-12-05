@@ -1,109 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { SaveBackupContents, SaveSource } from "./backend";
+import type { SaveBackupContents } from "./backend";
 import {
-  backupSummary,
-  defaultSelection,
-  listNames,
   missingCount,
   missingIds,
   notInstalled,
   presentCount,
   restoreSummary,
   sourceLine,
-  totals,
 } from "./saveBackup";
-
-const source = (over: Partial<SaveSource> & { id: string }): SaveSource => ({
-  name: over.id,
-  whole: false,
-  paths: [],
-  files: 0,
-  bytes: 0,
-  ...over,
-});
-
-const sources: SaveSource[] = [
-  source({ id: "retroarch", name: "RetroArch", files: 12, bytes: 400_000 }),
-  source({ id: "rpcs3", name: "RPCS3", files: 3, bytes: 28_000 }),
-  source({ id: "plain", name: "DuckStation", files: 40, bytes: 9_000_000, whole: true }),
-];
-
-describe("totals", () => {
-  it("counts only what is still ticked", () => {
-    const sum = totals(sources, new Set(["retroarch", "rpcs3"]));
-    expect(sum.files).toBe(15);
-    expect(sum.bytes).toBe(428_000);
-    expect(sum.names).toEqual(["RetroArch", "RPCS3"]);
-  });
-
-  it("is zero once everything is unticked", () => {
-    expect(totals(sources, new Set())).toEqual({
-      files: 0,
-      bytes: 0,
-      names: [],
-      whole: [],
-    });
-  });
-
-  // The row whose size can dwarf every other one. The modal has to be able to
-  // say which emulator that is, so it is carried through rather than counted.
-  it("names the emulators contributing their whole directory", () => {
-    expect(totals(sources, new Set(["plain", "rpcs3"])).whole).toEqual(["DuckStation"]);
-  });
-});
-
-describe("defaultSelection", () => {
-  it("starts with everything ticked", () => {
-    expect([...defaultSelection(sources)]).toEqual(["retroarch", "rpcs3", "plain"]);
-  });
-});
-
-describe("backupSummary", () => {
-  it("says what is going in", () => {
-    const text = backupSummary(totals(sources, new Set(["retroarch", "rpcs3"])), "418 KB");
-    expect(text).toBe("15 files, 418 KB, from RetroArch and RPCS3.");
-  });
-
-  // The row for such an emulator says so itself, which is where the decision to
-  // untick it gets made. Repeating it here made the summary the longest thing on
-  // the screen for no new information.
-  it("leaves the whole-directory warning to the row it belongs to", () => {
-    const text = backupSummary(totals(sources, new Set(["plain"])), "9 MB");
-    expect(text).toBe("40 files, 9 MB, from DuckStation.");
-  });
-
-  it("says nothing is selected rather than reporting an empty backup", () => {
-    expect(backupSummary(totals(sources, new Set()), "0 KB")).toBe("Nothing selected.");
-  });
-
-  // A Deck with everything set up made this line a roll-call of fourteen
-  // emulators. The figures are the point; which ones is a courtesy that stops
-  // being one somewhere around the fourth name.
-  it("counts the rest rather than naming every emulator", () => {
-    const many = Array.from({ length: 14 }, (_, at) =>
-      source({ id: `e${at}`, name: `Emulator ${at}`, files: 1, bytes: 1000 }),
-    );
-    const text = backupSummary(totals(many, defaultSelection(many)), "14 KB");
-    expect(text).toBe(
-      "14 files, 14 KB, from Emulator 0, Emulator 1, Emulator 2 and 11 more.",
-    );
-  });
-});
-
-describe("listNames", () => {
-  it("reads as a sentence up to three", () => {
-    expect(listNames([])).toBe("");
-    expect(listNames(["A"])).toBe("A");
-    expect(listNames(["A", "B"])).toBe("A and B");
-    expect(listNames(["A", "B", "C"])).toBe("A, B and C");
-  });
-
-  it("counts the rest past that", () => {
-    expect(listNames(["A", "B", "C", "D"])).toBe("A, B, C and 1 more");
-    expect(listNames(["A", "B", "C", "D", "E"])).toBe("A, B, C and 2 more");
-  });
-});
 
 const inBackup = (
   over: Partial<SaveBackupContents> & { id: string },

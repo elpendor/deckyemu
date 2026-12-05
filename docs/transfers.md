@@ -11,7 +11,7 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 file listed below it.](images/sending-a-game.jpg)
 
 Without this, getting a ROM onto a Deck takes Desktop Mode or a shell. Press
-**Send from a phone or computer** in the Quick Access panel and your Deck starts
+**Send from a phone or PC** in the Quick Access panel and your Deck starts
 a small HTTP server on your local network, with two ways in:
 
 - A QR code, for anything with a camera. It carries the full token URL, so
@@ -166,10 +166,10 @@ Two things travel the other way over the same server, and you reach both from
 DeckyEmu, not from the upload page:
 
 - The [diagnostic report](updates.md#reporting-a-problem).
-- A [backup of your save data](saves.md#backing-up-save-data).
+- An [archive](backup.md#making-an-archive), when you make one for a phone or PC.
 
 Each starts the server if it isn't already running, and a server started for
-either of them **accepts no files**. Someone you show a report or a backup to
+either of them **accepts no files**. Someone you show a report or an archive to
 shouldn't also get a writable folder on your Deck without knowing it.
 
 ### Keeping the same address

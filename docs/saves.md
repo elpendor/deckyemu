@@ -5,40 +5,30 @@ back when something goes wrong.
 
 Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
-Resetting your Deck or moving to another? [Back up everything](backup.md)
+Resetting your Deck or moving to another? [Make an archive](backup.md#making-an-archive)
 instead: ROMs, emulators and settings go with the saves.
 
 ## Backing up save data
 
-Press **Back up saves** under **Save data** on the Library tab. It gathers the
-saves of every emulator on your Deck into one file and sends it to your phone or
-PC over your network, with the same QR code and six-digit code that [send files
-the other way](transfers.md#sending-files-from-another-device).
-
-It doesn't change or remove anything on your Deck.
+To keep your saves somewhere safe, [make an archive](backup.md#making-an-archive)
+under **Archives** on the Library tab and untick everything but **Saves**. To
+keep a copy in cloud storage of your own, [set it up](#setting-up-cloud-storage):
+saves then go up after you play, or when you press **Upload saves now**.
 
 > Back up before anything that deletes. Removing a game, removing everything,
 > and uninstalling an emulator with its data all delete saves, and you can't
 > undo any of it.
 
-Every emulator is a row you can untick. What each one includes:
-
-| | |
-| --- | --- |
-| **Most emulators** | Just the save folders. RPCS3's saves are 28 KB next to 367 MB of games and firmware in the same folder, and the games aren't in your backup |
-| **Some emulators** | Everything they keep, configuration included. The row tells you, because that can mean the whole emulator directory and not a few megabytes |
-
 DeckyEmu asks RetroArch where its saves are, so if you or another setup tool
-moved them from the default, the backup reads the folder actually in use.
-
-> Download it before you press Done, which deletes the file from your Deck. It's
-> also deleted when the transfer server times out.
+moved them from the default, it reads the folder actually in use.
 
 If you moved an emulator's saves to your SD card and linked them back, they
-aren't included, and you'll be told. Neither the .zip nor the copy to cloud
-storage follows links. The emulator's row names the folders it skipped, and
-so does the diagnostic report. Move the files back under the emulator's own
-folder if you want them carried.
+aren't included. Neither an archive nor the copy to cloud storage follows
+links. The diagnostic report names the folders skipped. Move the files back
+under the emulator's own folder if you want them carried.
+
+A saves `.zip` made by an earlier version of DeckyEmu still goes back with
+**Restore saves**.
 
 ## Setting up cloud storage
 
@@ -147,14 +137,7 @@ earlier copies.
 
 ## Sending saves to the cloud
 
-This is also under **Back up saves**, because it's the same choice of which
-emulators and where to.
-
-Tick what you want and you get two destinations:
-
-- **Copy to a device** makes the .zip and hands it to your phone or PC.
-- **Copy to Dropbox** (or whichever storage is in use) sends the same saves
-  straight up.
+Saves go up after each game closes, or when you press **Upload saves now**.
 
 What goes up is loose files in one folder per emulator, so only what changed is
 sent.
@@ -210,12 +193,12 @@ sends a few kilobytes.
 To check it's working, look at the **Cloud saves** row, which says when saves last went
 up, and reads *Copying...* while a copy is running. Turn off *Sync
 automatically* if you're on a hotspot and would rather choose when to spend the
-connection; **Copy saves now** then appears, for doing it by hand.
+connection; **Upload saves now** then appears, for doing it by hand.
 
 ### Some of my saves haven't been copied
 
 The **Cloud saves** row says so: *RetroArch and DuckStation have saves not
-copied yet*, and **Copy saves now** appears under it. Press it and they go up
+copied yet*, and **Upload saves now** appears under it. Press it and they go up
 at once.
 
 This matters because the copy after a game only covers the emulator you were
@@ -228,7 +211,7 @@ front panel tells you too, with the same button.
 After you restore a backup, saves that your storage already has are marked as
 copied, so only the ones that really differ are listed.
 
-> Only one copy runs at a time. Press **Copy saves now** or start a restore
+> Only one copy runs at a time. Press **Upload saves now** or start a restore
 > while one is going and you'll be asked to try again in a moment.
 
 Copying doesn't run in the launcher, so your library tile goes back to
@@ -255,7 +238,7 @@ saves already there.
 
 *Sync automatically* covers this half too, and it's on by default. Turn it off
 and games start straight away on whatever's on your Deck, and nothing goes up
-when you stop playing. **Copy saves now** copies by hand. This helps on a slow
+when you stop playing. **Upload saves now** copies by hand. This helps on a slow
 connection.
 
 ### I was asked to choose between two saves
@@ -305,7 +288,7 @@ on the saves it already has.
 Closing a game still tries to copy. A copy that can't reach your storage waits
 out a short outage, and if it fails, nothing is recorded as sent, so that save
 goes up on the next copy, whether that's the next game you
-close or **Copy saves now**.
+close or **Upload saves now**.
 
 ## Restoring from the cloud
 

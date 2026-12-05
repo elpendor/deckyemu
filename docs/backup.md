@@ -1,7 +1,8 @@
-# Backing up everything
+# Live transfers and archives
 
-How to move DeckyEmu straight to another Deck or PC, or put all of it on an
-SD card, a USB drive, or a phone or PC and bring it back after a reset.
+How to move DeckyEmu straight to another Deck or PC, or put all of it in an
+archive on an SD card, a USB drive, or a phone or PC and bring it back after
+a reset.
 
 Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
@@ -11,12 +12,13 @@ This is the quickest way between two devices that both run DeckyEmu. Files
 go straight across the network, so neither device makes a backup file or
 needs room for one.
 
-1. On the device you're moving from, press **Send to another Deck or PC**
-   under **Backup and restore** on the Library tab. It shows a six-digit
-   code. Keep that dialog open.
-2. On the device you're moving to, press **Get from another Deck or PC**.
-   The other device shows up in the list after a few seconds. Pick it and
-   type the code.
+1. On the device you're moving from, press **Send** under **Add a game**
+   (or **Send to another Deck or PC** under **Live transfer** on the Library
+   tab). It shows a six-digit code. Keep that dialog open.
+2. On the device you're moving to, press **Receive** under **Add a game**
+   (or **Get from another Deck or PC** on the Library tab). The other
+   device shows up in the list after a few seconds. Pick it and type the
+   code.
 3. Choose what to bring over, as for [a restore](#restoring): parts, and
    the games under ROMs, then press **Continue** and **Transfer**.
 
@@ -55,17 +57,17 @@ move is done. After five wrong codes, the sending device stops accepting
 codes. Close its dialog and send again to get a new code. Closing the dialog
 on the sending device stops the move.
 
-## Backing up
+## Making an archive
 
-Press **Back up DeckyEmu** under **Backup and restore** on the Library tab, and
+Press **Make an archive** under **Archives** on the Library tab, and
 pick where it goes: a connected SD card or USB drive, or **Phone or PC**.
-To move to another Deck or PC, you don't need a backup: see [Moving to
+To move to another Deck or PC, you don't need an archive: see [Moving to
 another Deck or PC](#moving-to-another-deck-or-pc).
 
 Everything starts ticked: ROMs, saves, emulators, BIOS and firmware, settings
 and games, and cloud sign-ins. Untick what you don't want. Emulators you leave
 out are downloaded again when you restore. The sign-ins are login tokens for
-your cloud storage, so keep a backup that holds them somewhere safe.
+your cloud storage, so keep an archive that holds them somewhere safe.
 
 BIOS and firmware includes the BIOS files and keys already installed into
 each emulator, and a restore installs them again. Firmware an emulator
@@ -74,7 +76,7 @@ installed again at the end of the restore. One that has to be installed
 from the emulator's own window, such as the Switch firmware, is named when
 the restore finishes.
 
-To back up only some games, press **Choose** beside **Games**, under ROMs.
+To archive only some games, press **Choose** beside **Games**, under ROMs.
 Each system is a row, and a system with several games opens its own list.
 A game's ROMs come with everything they need wherever they are kept: the
 discs a playlist names, patches, updates and DLC, a PS4 game's folder, a PS3
@@ -82,7 +84,7 @@ or Vita game installed into its emulator with its licence, and ROMs you added
 from another folder, such as another app's library. On restore, those last
 ones are put in DeckyEmu's own ROMs folder.
 
-The backup is one uncompressed file. On a drive that can't hold files over 4 GB
+The archive is one uncompressed file. On a drive that can't hold files over 4 GB
 it's written in pieces (`.zip.001`, `.zip.002`, …), which belong together. You
 don't need to format anything first.
 
@@ -96,19 +98,19 @@ PC and press Download. The zip is made as it downloads, so the Deck needs no
 free space for it, and it stays awake until the download ends. Leave the dialog
 open while it downloads.
 
-A drive keeps one DeckyEmu backup. The old one is deleted once the new one is
-complete, so a backup that fails or that you cancel leaves the old one in place.
+A drive keeps one DeckyEmu archive. The old one is deleted once the new one is
+complete, so an archive that fails or that you cancel leaves the old one in place.
 If the drive has no room for both, you're asked before the old one goes. Nothing
 else on the drive is touched.
 
-A backup leaves out what removed games left behind: their updates and DLC,
+An archive leaves out what removed games left behind: their updates and DLC,
 ROM hacks and icons. **Check the library** lists those and offers to delete
 them, along with removed games still sitting in Steam collections.
 
 ## Restoring
 
-Insert the drive with your backup, then press **Restore DeckyEmu** under
-**Backup and restore** and pick the backup by its date.
+Insert the drive with your archive, then press **Restore an archive** under
+**Archives** and pick the archive by its date.
 
 Next you choose what to bring back. Everything starts ticked. Untick a part
 to leave it out. To bring back only some games, press **Choose** beside
@@ -120,35 +122,35 @@ game list either, unless its ROM is already on this Deck or PC. Its saves
 still come back with **Saves**, so they're there if you restore the game
 later.
 
-A game the backup has no files for, and that isn't on this Deck or PC
+A game the archive has no files for, and that isn't on this Deck or PC
 either, is left off the game list. The restore names those games when it
-finishes. This happens with backups made before DeckyEmu backed up games kept
+finishes. This happens with archives made before DeckyEmu archived games kept
 outside its own folders.
 
-A backup on a phone or PC goes back with **Phone or PC**, then **Send a
-backup to this Deck**. Send the zip, then press **Restore** beside it. While it restores, the
+An archive on a phone or PC goes back with **Phone or PC**, then **Send an
+archive to this Deck**. Send the zip, then press **Restore** beside it. While it restores, the
 Deck needs room for the zip and for what it holds. The zip is deleted once the
 restore is done, unless you left something out, so you can still restore the
 rest from it.
 
-A backup that's already on the machine, in Downloads for example, goes back with
-**Choose a file**. Pick the `.zip`, or the `.zip.001` of a backup in pieces with
+An archive that's already on the machine, in Downloads for example, goes back with
+**Choose a file**. Pick the `.zip`, or the `.zip.001` of an archive in pieces with
 the other pieces beside it. That file is kept after the restore.
 
 Two more choices are on the same page. If this Deck or PC has games the
-backup doesn't, **Start from scratch** is shown, and it starts off. Off adds
-the backup's games beside the ones already here and keeps this machine's
+archive doesn't, **Start from scratch** is shown, and it starts off. Off adds
+the archive's games beside the ones already here and keeps this machine's
 settings. On, this machine ends up with only what you pick: its other games
 are removed from Steam with their files, as removing a game does, and it
-takes the backup's settings. Their saves stay.
+takes the archive's settings. Their saves stay.
 
 **Keep a copy of saves it replaces** also starts on. It puts each save the
 restore overwrites under *This Deck — earlier copies* in **Restore saves**,
-so a newer save isn't lost to an older backup.
+so a newer save isn't lost to an older archive.
 
 **Continue** then asks once, saying what the restore will do, and
 **Restore** starts it. Made to match, it replaces DeckyEmu's settings, games
-and saves on this Deck with the backup's. Then it
+and saves on this Deck with the archive's. Then it
 installs RetroArch, its cores and your emulators
 if they're missing, rebuilds the launchers, and adds your games back to Steam
 with their artwork and collections. That part downloads, so it needs a network

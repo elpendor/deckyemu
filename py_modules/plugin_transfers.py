@@ -914,7 +914,7 @@ class Transfers(plugin_base.PluginContext):
         nothing at all.
 
         The server itself only stops when nothing is moving, the same rule and
-        the same guard as `end_report` and `end_save_backup`. It may have been
+        the same guard as `end_report`. It may have been
         up for a transfer that is still running, and cutting off a
         multi-gigabyte ROM because somebody closed an unrelated dialog is the
         failure that guard exists for.
@@ -1871,82 +1871,6 @@ class Transfers(plugin_base.PluginContext):
         )
         return {"ok": True, "started": True}
 
-    async def save_backup_sources(self):
-        """What a save backup would carry, per emulator, measured on the device.
-
-        Asked before anything is built, because the sizes are the whole of the
-        decision: an emulator that declares its save directory contributes
-        kilobytes, and one that does not contributes everything it keeps. The
-        panel shows both and lets the second be unticked.
-        """
-        return {"ok": True, "sources": await self._run(savedata.sources)}
-
-    async def start_save_backup(self, ids=None):
-        """Build a save backup and put it where another device can read it.
-
-        The same errand as `start_report` and deliberately the same shape: a
-        server that hands one thing out and accepts nothing, a QR code for a
-        camera and six digits for anything else. What differs is that this one
-        writes a real file, so it has a lifetime -- `end_save_backup` deletes it,
-        and so does the next backup, because two copies of somebody's saves in
-        the runtime directory is one more than anybody asked for.
-        """
-        await self._run(self._clear_backups)
-
-        destination = os.path.join(savedata.BACKUP_DIR, savedata.default_name())
-        built = await self._run(savedata.build, destination, ids)
-        if not built.get("ok"):
-            return built
-
-        serving = await self._run(fileserver.status)
-        if not serving.get("running"):
-            # Started to hand a backup out and nothing else. Same rule as the
-            # report: showing somebody a file must not also hand them somewhere
-            # to write, and they could not tell they had been given one.
-            started = await self._serve(False)
-            if started.get("error"):
-                await self._run(self._clear_backups)
-                return {"ok": False, "error": started["error"]}
-
-        await self._run(
-            fileserver.offer_download,
-            destination,
-            os.path.basename(destination),
-            built.get("bytes", 0),
-            built.get("emulators") or [],
-        )
-        appenv.logger.info(
-            "Save backup ready: %s (%d bytes)", os.path.basename(destination),
-            built.get("bytes", 0),
-        )
-        return {"ok": True, "backup": built, **await self._run(fileserver.status)}
-
-    async def end_save_backup(self):
-        """Withdraw the backup, delete it, and stop the server if that was all it did.
-
-        The deletion is the part that matters. A report is a log tail held in
-        memory; this is a copy of somebody's save files sitting in DeckyEmu's
-        runtime directory, and leaving it there means the next person to read
-        that directory finds it. Pressing Done means it is gone.
-
-        The server itself only stops when nothing is moving in either direction.
-        It may have been up for a transfer that is still running -- cutting off a
-        multi-gigabyte ROM because somebody closed an unrelated dialog is the
-        failure this guard exists for -- and it may be streaming this very backup
-        to the device that asked for it. That second half was missing: the report
-        this borrowed its shape from is one page load and is in the reader's
-        browser before anything can interrupt it, and 75MB over a phone's wifi is
-        not.
-        """
-        await self._run(fileserver.offer_download, "")
-        await self._run(self._clear_backups)
-        status = await self._run(fileserver.status)
-        if status.get("running") and not (
-            status.get("uploading") or status.get("paused") or status.get("downloading")
-        ):
-            return await self.stop_file_server()
-        return {"ok": True, **await self._run(fileserver.status)}
-
     async def list_save_backups(self):
         """Backups on this Deck, newest first.
 
@@ -2046,27 +1970,6 @@ class Transfers(plugin_base.PluginContext):
             # could not be deleted is untidy, not a failed restore.
             appenv.logger.warning("Restored from %s but could not remove it: %s", path, error)
         return result
-
-    @staticmethod
-    def _clear_backups():
-        """Delete every archive left in the staging directory.
-
-        Everything in there is this plugin's own, named by `savedata`, and each
-        one is a full copy of the saves it was taken from. Cleared before
-        building and again when the dialog closes, so the only time one exists is
-        while somebody is looking at the address it is offered on.
-        """
-        try:
-            names = os.listdir(savedata.BACKUP_DIR)
-        except OSError:
-            return
-        for name in names:
-            path = os.path.join(savedata.BACKUP_DIR, name)
-            try:
-                if os.path.isfile(path):
-                    os.remove(path)
-            except OSError as error:
-                appenv.logger.warning("Could not remove old backup %s: %s", path, error)
 
     async def end_report(self):
         """Withdraw the report, and stop the server if it was only serving that.

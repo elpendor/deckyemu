@@ -30,7 +30,7 @@ const PARTS: { id: string; label: string; note?: string }[] = [
   { id: "emulators", label: "Emulators", note: "Reinstalled if left out" },
   { id: "firmware", label: "BIOS and firmware" },
   { id: "settings", label: "Settings and games" },
-  { id: "signins", label: "Cloud sign-ins", note: "Login tokens, keep the backup safe" },
+  { id: "signins", label: "Cloud sign-ins", note: "Login tokens, keep the archive safe" },
 ];
 
 /**
@@ -114,7 +114,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
         const network = offered.current;
         openModal(
           <ConfirmModal
-            strTitle={ok ? "Backup finished" : cancelled ? "Backup cancelled" : "Backup failed"}
+            strTitle={ok ? "Archive made" : cancelled ? "Archive cancelled" : "Archive failed"}
             strDescription={
               ok
                 ? network
@@ -125,7 +125,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
                 : cancelled
                   ? network
                     ? "Download it again when you're ready."
-                    : "Any earlier backup on the drive is kept."
+                    : "Any earlier archive on the drive is kept."
                   : error
             }
             strOKButtonText="Close"
@@ -169,7 +169,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
           if (!result.ok) {
             openModal(
               <ConfirmModal
-                strTitle="The backup did not start"
+                strTitle="The archive did not start"
                 strDescription={result.error ?? ""}
                 strOKButtonText="Close"
                 bAlertDialog
@@ -186,8 +186,8 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
     if (roomOnlyWithoutOld) {
       openModal(
         <ConfirmModal
-          strTitle="Delete the old backup first?"
-          strDescription="There isn't room for both. Until this one finishes, the drive has no backup."
+          strTitle="Delete the old archive first?"
+          strDescription="There isn't room for both. Until this one finishes, the drive has no archive."
           strOKButtonText="Delete and back up"
           onOK={() => begin(true)}
         />,
@@ -213,7 +213,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
           failed();
           openModal(
             <ConfirmModal
-              strTitle="The backup did not start"
+              strTitle="The archive did not start"
               strDescription={result.error ?? ""}
               strOKButtonText="Close"
               bAlertDialog
@@ -226,7 +226,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
         logError("could not start the backup", error);
         openModal(
           <ConfirmModal
-            strTitle="Backup failed"
+            strTitle="Archive failed"
             strDescription={String(error)}
             strOKButtonText="Close"
             bAlertDialog
@@ -238,10 +238,10 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
       <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "4px" }}>
-        Back up DeckyEmu
+        Make an archive
       </div>
       <div style={{ opacity: 0.7, fontSize: "13px", marginBottom: "8px" }}>
-        One file, to restore after a reset or on another {device()}.
+        Everything in one .zip, to restore after a reset or on another {device()}.
       </div>
 
       {drives !== null && drives.length === 0 && unreadable.length > 0 && (
@@ -308,7 +308,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
           <div style={{ fontSize: "13px", opacity: 0.8, margin: "8px 0" }}>
             {chosen
               ? `${humanSize(total)} to ${chosen.label} · ${humanSize(chosen.free)} free` +
-                (chosen.backups.length ? " · replaces the backup there" : "")
+                (chosen.backups.length ? " · replaces the archive there" : "")
               : `${humanSize(total)} to a phone or PC on this network`}
           </div>
         </>
@@ -324,7 +324,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
       <Focusable flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
         {!served && (
           <DialogButton onClick={start} disabled={running || include.length === 0}>
-            {running ? "Backing up..." : "Start"}
+            {running ? "Making the archive..." : "Start"}
           </DialogButton>
         )}
         {!served && drives?.length === 0 && (

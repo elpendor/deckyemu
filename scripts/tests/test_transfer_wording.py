@@ -70,12 +70,12 @@ section("the page is named after the button that opened it")
 #
 # Each side names it from where its reader is. The panel is held by the person
 # receiving, so its button and dialog say where files come from ("Send from a
-# phone or computer"); "Transfer to PC" there, under "From a phone or PC", read
+# phone or PC"); "Transfer to PC" there, under "From a phone or PC", read
 # as a PC sending to itself. The page is read on the sending device, where
 # "Transfer to Deck" is the right way round.
 check("the panel's button and heading say it",
-      _modal.count("Send from a phone or computer") >= 1
-      and _frontend("AddGamePanel.tsx").count("Send from a phone or computer") >= 1, True)
+      _modal.count("Send from a phone or PC") >= 1
+      and _frontend("AddGamePanel.tsx").count("Send from a phone or PC") >= 1, True)
 _button = "Transfer to %s" % hardware.word()
 check("the upload page's heading says it",
       _page.count("<h1>%s</h1>" % _button), 1)

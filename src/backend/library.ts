@@ -518,41 +518,6 @@ export const endCloudSetup = callable<
   [],
   { ok: boolean } & Partial<FileServerStatus>
 >("end_cloud_setup");
-/**
- * What a save backup would carry, per emulator, measured on the device.
- *
- * Asked before anything is built: the sizes are the whole of the decision, since
- * an emulator that declares its save directory contributes kilobytes and one
- * that does not contributes everything it keeps.
- */
-export const saveBackupSources = callable<
-  [],
-  { ok: boolean; sources: SaveSource[] }
->("save_backup_sources");
-/**
- * Build a backup of the listed emulators' saves and offer it for download.
- *
- * `ids` empty means every emulator with something to back up. Starts the
- * transfer server if it is not running, exactly as the report does, and for the
- * same reason.
- */
-export const startSaveBackup = callable<
-  [ids: string[] | null],
-  { ok: boolean; error?: string; backup?: { files: number; bytes: number; emulators: string[] } } &
-    Partial<FileServerStatus>
->("start_save_backup");
-/**
- * Done with the backup: withdraw it, **delete it**, and stop the server if it
- * was only there for that.
- *
- * The deletion is the point. A report is a log tail held in memory; this is a
- * copy of the user's save files on disk, and leaving it behind is a copy nobody
- * asked to keep.
- */
-export const endSaveBackup = callable<
-  [],
-  { ok: boolean } & Partial<FileServerStatus>
->("end_save_backup");
 
 /** One emulator's saves inside a backup, as this Deck would receive them. */
 export interface SaveBackupContents {
