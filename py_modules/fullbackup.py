@@ -1900,7 +1900,43 @@ def still_to_do():
                    for entry in library.values() if entry.get("core_id"))
     return {"emulators": missing,
             "retroarch": libretro and not ra_detect.detect(),
-            "games": sorted(int(key) for key in library if str(key).isdigit())}
+            "games": sorted(int(key) for key in library if str(key).isdigit()),
+            "firmware": firmware_to_install(library)}
+
+
+def firmware_to_install(library=None):
+    """[{id, emulator, requirement, fetch, waiting}]: what the games' emulators
+    still need. A transfer carries the files DeckyEmu copied into an
+    emulator, but not what an emulator unpacked itself (the Vita and PS3
+    firmware), so a game moved over finds its emulator without it. `fetch`
+    is whether DeckyEmu can download it; `waiting` whether the file is
+    already in the firmware folder. Optional ones are left out."""
+    import emu_firmware
+    import emulator_catalog
+    import emulators
+    import store
+
+    library = store.get_library() if library is None else library
+    used = {emulators.emulator_id(entry.get("core_id") or "")
+            for entry in library.values()
+            if isinstance(entry, dict) and emulators.is_emulator_id(entry.get("core_id") or "")}
+    files = emu_firmware.available()
+    state = emu_firmware.read_state()
+    out = []
+    for emulator_id in sorted(used):
+        entry = emulator_catalog.find(emulator_id)
+        if not entry or not entry.get("firmware"):
+            continue
+        rows = {row["name"]: row for row in emu_firmware.status(entry, files, state)}
+        for requirement in entry["firmware"]:
+            row = rows.get(requirement.get("name", "")) or {}
+            if requirement.get("optional") or row.get("installed"):
+                continue
+            out.append({"id": entry["id"], "emulator": entry["name"],
+                        "requirement": requirement.get("name", ""),
+                        "fetch": bool(requirement.get("fetch")),
+                        "waiting": bool(row.get("waiting"))})
+    return out
 
 
 #: Steam's grid file suffixes, by the artwork slot each fills.

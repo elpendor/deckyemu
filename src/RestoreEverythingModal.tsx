@@ -10,8 +10,10 @@ import {
   fullRestoreGames,
   fullRestoreRekey,
   gameIcon,
+  fetchFirmware,
   installCore,
   installEmulator,
+  installFirmware,
   installRetroArch,
   rebuildLaunchers,
   startFileServer,
@@ -112,6 +114,26 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
       if (!started.ok) throw new Error(started.error);
       const [, ok, message] = await done;
       if (!ok) throw new Error(message ?? "failed");
+    });
+  }
+  // After the emulators, which do the unpacking. Downloaded where DeckyEmu
+  // can (Sony's Vita and PS3 firmware), else installed from the firmware
+  // folder; a dump only the user can supply is named in the end report.
+  for (const item of todo.firmware ?? []) {
+    if (!item.fetch && !item.waiting) {
+      problems.push(
+        `${item.emulator} still needs ${item.requirement}. Send it to this ${device()}, ` +
+          `then install it from ${item.emulator}'s firmware in the Emulators tab.`,
+      );
+      continue;
+    }
+    await attempt(`Installing ${item.requirement} for ${item.emulator}`, async () => {
+      if (!item.waiting) {
+        const fetched = await fetchFirmware(item.id, item.requirement);
+        if (!fetched.ok) throw new Error(fetched.error ?? "download failed");
+      }
+      const installed = await installFirmware(item.id, item.requirement);
+      if (!installed.ok) throw new Error(installed.error ?? "failed");
     });
   }
   await attempt("Rebuilding launchers", async () => {

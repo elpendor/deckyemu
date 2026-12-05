@@ -966,6 +966,18 @@ export interface RestoreTodo {
    * and files are already gone; the panel takes them out of Steam.
    */
   leaving?: { app_id: number; title: string; collection: string }[];
+  /**
+   * Firmware the games' emulators still need: what an emulator unpacked
+   * itself doesn't come with a transfer. `fetch`: DeckyEmu can download it.
+   * `waiting`: the file is already in the firmware folder.
+   */
+  firmware?: {
+    id: string;
+    emulator: string;
+    requirement: string;
+    fetch: boolean;
+    waiting: boolean;
+  }[];
 }
   /** Restored games' app ids; the panel asks Steam which are missing. */
 /** How many games here the backup lacks: 0 means a restore need not ask. */

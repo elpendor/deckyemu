@@ -613,6 +613,22 @@ try:
           (False, False, True))
     _drop(_library_path, _library_before)
 
+    section("firmware an emulator unpacked itself is installed after a restore")
+    _drop(_library_path, json.dumps({
+        "700": {"title": "Vita Game", "core_id": "emu:vita3k", "rom_path": "/x/eboot.bin"},
+        "701": {"title": "NES Game", "core_id": "fceumm", "rom_path": "/x/a.nes"},
+    }))
+    _need = fullbackup.firmware_to_install()
+    check("the Vita game's emulator is missing its firmware and fonts",
+          [(item["id"], item["requirement"], item["fetch"]) for item in _need],
+          [("vita3k", "PS Vita firmware", True), ("vita3k", "PS Vita font package", True)])
+    _drop(os.path.join(_home, ".local", "share", "Vita3K", "Vita3K", "os0",
+                       "psp2bootconfig.skprx"), "fw")
+    check("installed firmware is not asked for again",
+          [item["requirement"] for item in fullbackup.firmware_to_install()],
+          ["PS Vita font package"])
+    _drop(_library_path, _library_before)
+
     section("a drive that fails mid-write")
     _before = fullbackup.backups_on(_drive)
     _real_write = fullbackup._Pieces._write
