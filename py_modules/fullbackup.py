@@ -1160,7 +1160,7 @@ def contents(path):
     """What a backup holds, for picking what to restore.
 
     {ok, parts: [{id, bytes}], games: [{id, title, platform, bytes}],
-    other_bytes}: the parts present, and the games whose files it carries,
+    other_bytes, free}: the parts present, and the games whose files it carries,
     by system, then title. `other_bytes` is the ROM files no game
     on the list owns; they come back with the ROMs part unless every game is
     picked off.
@@ -1193,9 +1193,13 @@ def contents(path):
     games.sort(key=lambda game: (game["platform"].lower(), game["title"].lower()))
     other = sum(size for name, size in sizes.items()
                 if _part(name) == "roms" and name not in claimed)
+    try:
+        free = shutil.disk_usage(sysenv.user_home()).free
+    except OSError:
+        free = 0
     return {"ok": True,
             "parts": [{"id": part, "bytes": parts[part]} for part in PARTS if part in parts],
-            "games": games, "other_bytes": other}
+            "games": games, "other_bytes": other, "free": free}
 
 
 def _selection(bundle, manifest, parts=None, games=None):

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickedOrAll, systemsOf } from "./restorePick";
+import { gamesSummary, pickedOrAll, systemsOf } from "./restorePick";
 
 const game = (id: string, platform: string) => ({
   id,
@@ -38,5 +38,12 @@ describe("picking what to restore", () => {
     ]);
     expect(pickedOrAll(contents, ["saves"], ["a"])).toEqual([["saves"], null]);
     expect(pickedOrAll(contents, ["roms", "saves"], [])).toEqual([null, []]);
+  });
+
+  it("says whether a list is whole, in part or left out", () => {
+    expect(gamesSummary(3, 3, "1 GB").split(" · ")[0]).toBe("All 3 games");
+    expect(gamesSummary(2, 3, "1 GB").split(" · ")[0]).toBe("2 of 3 games");
+    expect(gamesSummary(0, 3, "0 B")).toBe("None of 3 games");
+    expect(gamesSummary(1, 1, "1 GB").split(" · ")[0]).toBe("1 game");
   });
 });

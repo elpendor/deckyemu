@@ -30,6 +30,7 @@ import { keepAwake } from "./keepAwake";
 import { BackupPlaces, NETWORK } from "./BackupPlaces";
 import { device } from "./device";
 import { RestorePickModal } from "./RestorePickModal";
+import { when } from "./restorePick";
 
 /** What to restore: null parts or games is all of them. */
 type Pick = { parts: string[] | null; games: string[] | null };
@@ -39,15 +40,6 @@ let awake = () => {};
 
 function stayAwake() {
   awake = keepAwake();
-}
-
-/** "DeckyEmu-backup-20261109-190426.zip" as "9 Nov 2026, 19:04". */
-function when(name: string): string {
-  const found = /(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(name);
-  if (!found) return name;
-  const [, y, m, d, hh, mm] = found;
-  const date = new Date(Number(y), Number(m) - 1, Number(d));
-  return `${date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}, ${hh}:${mm}`;
 }
 
 /** The next event of `name` whose arguments `match`. */

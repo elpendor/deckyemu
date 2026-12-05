@@ -963,6 +963,8 @@ export interface RestoreContents {
   parts: { id: string; bytes: number }[];
   games: RestoreGame[];
   other_bytes: number;
+  /** Free space where it would go. */
+  free: number;
 }
 
 export const fullRestoreContents = callable<[path: string], RestoreContents>(
