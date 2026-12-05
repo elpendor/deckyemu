@@ -14,6 +14,7 @@ import stat
 import appenv
 
 import cheevos
+import hardware
 import ra_detect
 
 
@@ -44,11 +45,23 @@ OVERRIDE_CONFIG = os.path.join(appenv.DATA_DIR, "retroarch-overrides.cfg")
 # RetroArch's own folder had its profile all along (Dec 2026). A Deck with a
 # second pad plugged in is the same case.
 #
-# The `udev` folder is right, and must not be "fixed" by naming a joypad driver.
-# RetroArch looks in `<dir>/<driver>`, so with `sdl2` (EmuDeck's choice) it
-# finds nothing here, which is fine: SDL recognises the virtual pad and needs
-# no profile. Forcing udev would make every controller depend on this file.
+# The `udev` folder is right for a Deck, and must not be "fixed" there by
+# naming a joypad driver. RetroArch looks in `<dir>/<driver>`, so with `sdl2`
+# (EmuDeck's choice) it finds nothing here, which is fine: SDL recognises the
+# virtual pad and needs no profile. Forcing udev would make every controller
+# depend on this file. A desktop does name `sdl2`, for another reason: see
+# `_DESKTOP_JOYPAD_DRIVER`.
 AUTOCONFIG_DIR = os.path.join(appenv.DATA_DIR, "autoconfig")
+
+# On a desktop, RetroArch reads pads through SDL2, because only SDL honours
+# the list Steam hands every game of pads Steam Input is already wrapping
+# (SDL_GAMECONTROLLER_IGNORE_DEVICES). Under udev RetroArch took the raw pad
+# as player 1 beside Steam's virtual one as player 2: one 8BitDo Ultimate was
+# two players, Steam Input's layout did not reach player 1, and its stock
+# profile opened RetroArch's menu on Home as Steam opened its own (Fedora, Dec
+# 2026; with the list, SDL skipped that 8BitDo). A Deck's own controls are
+# never a raw pad, so it keeps RetroArch's choice.
+_DESKTOP_JOYPAD_DRIVER = "sdl2"
 
 _STEAM_PAD_PROFILE = """\
 input_driver = "udev"
@@ -347,6 +360,9 @@ def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
     # window fullscreen whatever RetroArch asked for, and RetroArch's own
     # default is a window.
     settings.append(("video_fullscreen", "true"))
+
+    if not hardware.detect()["deck"]:
+        settings.append(("input_joypad_driver", _DESKTOP_JOYPAD_DRIVER))
 
     # Nothing to add: no --appendconfig at all.
     if not settings:

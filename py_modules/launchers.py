@@ -161,7 +161,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #      desktop too
 #  59  on a desktop, a launch with Steam outside gamescope stops and asks for
 #      Game Mode
-FORMAT_VERSION = 59
+#  60  on a desktop, RetroArch reads pads through SDL2, which skips the raw
+#      pads Steam Input wraps
+FORMAT_VERSION = 60
 
 
 def _slug(title):
