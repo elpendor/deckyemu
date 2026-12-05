@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmModal, DialogButton, Focusable, ModalRoot } from "./steamui";
-import { addEventListener, removeEventListener } from "./host";
+import { FileSelectionType, addEventListener, openFilePicker, removeEventListener } from "./host";
 
 import {
   cancelFullBackup,
@@ -270,6 +270,25 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
       });
   };
 
+  // A backup already on this machine, wherever it was saved: Downloads, a
+  // folder a phone synced. Only the drives and the backups folder are listed.
+  const chooseFile = async () => {
+    let picked: { path: string; realpath: string } | undefined;
+    try {
+      picked = await openFilePicker(
+        FileSelectionType.FILE, arrivals ? arrivals.replace(/\/deckyemu\/backups\/?$/, "") : "/",
+        true, true, undefined, ["zip", "001"], false, true,
+      );
+    } catch (pickError) {
+      if (!String(pickError ?? "").toLowerCase().includes("cancel")) {
+        logError("file picker failed", pickError);
+      }
+      return;
+    }
+    const path = picked?.realpath || picked?.path || "";
+    if (path) restore(path);
+  };
+
   // The same choice, in the same words, as replacing saves in Restore saves.
   const restore = (path: string) =>
     openModal(
@@ -336,6 +355,9 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
 
       <Focusable flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
         {!running && drives?.length === 0 && <DialogButton onClick={load}>Look for drives</DialogButton>}
+        {!running && drives !== null && (
+          <DialogButton onClick={() => void chooseFile()}>Choose a file</DialogButton>
+        )}
         {running ? (
           <DialogButton onClick={() => void cancelFullBackup()}>Cancel</DialogButton>
         ) : (

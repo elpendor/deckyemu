@@ -65,13 +65,23 @@ class FullBackup(plugin_base.PluginContext):
         return {"ok": True, "started": True}
 
     async def start_full_restore(self, path: str, keep: bool = True):
-        """Start restoring a backup found on a connected drive; it reports on
-        `full_restore_progress` and ends on `full_restore_done`."""
+        """Start restoring a backup found on a connected drive, sent here, or
+        chosen with the file browser; it reports on `full_restore_progress`
+        and ends on `full_restore_done`.
+
+        A chosen file is accepted when it reads as a backup. Only one sent here
+        is removed afterwards: a chosen one is the user's own copy.
+        """
         known = [os.path.join(drive["path"], name)
                  for drive in await self._run(fullbackup.drives) for name in drive["backups"]]
         sent = [one["path"] for one in await self._run(fullbackup.on_deck)]
         if path not in known + sent:
-            return {"ok": False, "error": "That backup is not on a connected drive."}
+            if not os.path.isfile(path):
+                return {"ok": False, "error": "That backup is no longer there."}
+            described = await self._run(fullbackup.describe, path)
+            if not described.get("ok"):
+                return {"ok": False, "error": described.get("error")
+                        or "That file isn't a DeckyEmu backup."}
         loop = asyncio.get_running_loop()
 
         def progress(text, percent):

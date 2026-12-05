@@ -44,6 +44,10 @@ same dialog. Send the zip, then press **Restore** beside it. While it restores, 
 Deck needs room for the zip and for what it holds. The zip is deleted once the
 restore is done.
 
+A backup that's already on the machine, in Downloads for example, goes back with
+**Choose a file**. Pick the `.zip`, or the `.zip.001` of a backup in pieces with
+the other pieces beside it. That file is kept after the restore.
+
 It replaces DeckyEmu's settings, games and saves on this Deck with the backup's.
 It asks first, the same way **Restore all** does in **Restore saves**: **Keep a
 copy first** puts the saves it overwrites under *This Deck — earlier copies*, so
