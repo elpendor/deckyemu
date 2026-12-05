@@ -370,6 +370,8 @@ py_modules/                 Backend logic. Plain Python, no third-party
                             how the emulator ended
   launchdiag.py             Why a game closed at once, from that note and its
                             launch log
+  gldriver.py               Flatpak's copy of the NVIDIA driver: whether it
+                            lags the system's, and the install that fixes it
   ra_overrides.py           The override file RetroArch reads at our launches
   cheevos.py                RetroAchievements login, and the per-launch config
   store.py                  settings / library / emulators / collections records

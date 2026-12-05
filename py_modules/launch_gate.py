@@ -202,6 +202,31 @@ def ended_note():
 ENDED_SECONDS = 120
 
 
+def mark_quit(app_id):
+    """Record that the player asked this game to quit (Steam's Exit game).
+
+    RetroArch then exits cleanly and at once, which on its own looks like a
+    game that closed by itself.
+    """
+    try:
+        os.makedirs(LAUNCH_GATE_DIR, exist_ok=True)
+        with open(_gate_file("quit", app_id), "w", encoding="utf-8") as handle:
+            handle.write("1")
+    except OSError:
+        pass
+
+
+def take_quit(app_id):
+    """Whether the player asked this game to quit, recently. Consumed."""
+    path = _gate_file("quit", app_id)
+    try:
+        fresh = (time.time() - os.stat(path).st_mtime) <= ENDED_SECONDS
+        os.remove(path)
+    except OSError:
+        return False
+    return fresh
+
+
 def take_ended(app_id):
     """How this game's emulator last ended: (status, seconds), or None.
 

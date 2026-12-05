@@ -69,11 +69,3 @@ describe("why a game did not start", () => {
     }
   });
 });
-
-describe("a graphics driver out of step", () => {
-  it("names the version and the one command that fixes it", () => {
-    const body = missingPieceMessage("driver", "Golden Sun", "620.73.04").body;
-    expect(body).toContain("620.73.04");
-    expect(body).toContain("flatpak update");
-  });
-});

@@ -16,28 +16,11 @@ import { openModal } from "./modalStack";
  * one note or the other and exits.
  */
 export function showMissingPiece(
-  piece: MissingPiece,
+  piece: Exclude<MissingPiece, "driver">,
   title: string,
   name = "",
-  onLaunch?: () => void,
 ) {
   const message = missingPieceMessage(piece, title, name);
-  // A driver out of step is the one stop the game might survive -- it draws
-  // without the card, slowly or not at all -- so that one offers to try.
-  if (onLaunch) {
-    openModal(
-      <ConfirmModal
-        strTitle={message.heading}
-        strDescription={message.body}
-        // On OK, not Cancel: B and the X cancel too, and leaving must never
-        // start the game.
-        strOKButtonText="Start anyway"
-        onOK={onLaunch}
-        strCancelButtonText="Close"
-      />,
-    );
-    return;
-  }
   openModal(
     <ConfirmModal
       strTitle={message.heading}

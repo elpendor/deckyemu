@@ -19,6 +19,7 @@ import time
 import appenv
 import cheevos
 import ingame
+import launch_gate
 import launchers
 import platforms
 import plugin_base
@@ -120,6 +121,9 @@ class InGame(plugin_base.PluginContext):
         try:
             if not stat.S_ISFIFO(os.fstat(fd).st_mode):
                 return {"ok": False}
+            # So the clean, quick exit that follows is not taken for a game
+            # that closed by itself. See `launchdiag`.
+            await self._run(launch_gate.mark_quit, int(appid))
             for index in range(2):
                 if index:
                     await asyncio.sleep(ingame.STEP_SECONDS)

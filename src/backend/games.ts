@@ -974,6 +974,11 @@ export const launchMissing = callable<
 export interface LaunchEnded {
   ended: boolean;
   failed?: boolean;
+  /** "start": within half a minute of starting; "crash": a crash later on. */
+  kind?: "start" | "crash";
+  /** "driver" when updating flatpak's NVIDIA driver copy is the fix. */
+  action?: "" | "driver";
+  driver?: string;
   status?: number;
   seconds?: number;
   cause?: string;

@@ -43,7 +43,7 @@ vi.mock("./host", () => ({
 // DOM here on purpose -- see the repo's test notes.
 vi.mock("./CloudFetchModal", () => ({ showCloudFetch: () => () => undefined }));
 vi.mock("./LaunchFailedModal", () => ({
-  showLaunchFailed: (title: string) => {
+  showLaunchFailed: (_appId: number, title: string) => {
     ends.shown.push(title);
   },
 }));

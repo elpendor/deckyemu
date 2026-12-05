@@ -25,6 +25,7 @@ const showFixNotice = vi.fn();
 const showMissingPiece = vi.fn();
 const launchMissing = vi.fn();
 const showGameModeSetup = vi.fn();
+const showDriverUpdate = vi.fn();
 
 vi.mock("./LaunchConflictModal", () => ({
   showLaunchConflict: (...args: unknown[]) => showLaunchConflict(...args),
@@ -37,6 +38,10 @@ vi.mock("./FixNoticeModal", () => ({
 // Same boundary again: the dialog that says a game's file or emulator has gone.
 vi.mock("./MissingPieceModal", () => ({
   showMissingPiece: (...args: unknown[]) => showMissingPiece(...args),
+}));
+// And the one that offers the NVIDIA driver update.
+vi.mock("./DriverUpdateModal", () => ({
+  showDriverUpdate: (...args: unknown[]) => showDriverUpdate(...args),
 }));
 // And for the question a desktop asks when Steam is outside Game Mode.
 vi.mock("./GameModeSetupModal", () => ({
@@ -85,7 +90,7 @@ const settle = async () => {
 beforeEach(() => {
   for (const spy of [showLaunchConflict, launchBounced, approveLaunch, addedGame,
                      launchNoticesForGame, showFixNotice, showMissingPiece,
-                     launchMissing, showGameModeSetup]) {
+                     launchMissing, showGameModeSetup, showDriverUpdate]) {
     spy.mockReset();
   }
   addedGame.mockReturnValue(undefined);
@@ -309,11 +314,11 @@ describe("a game whose file or emulator has gone", () => {
     fire!(1, "gid-100", "LaunchApp");
     await settle();
     // The name comes from the launcher, which recorded it when it was written.
-    expect(showMissingPiece).toHaveBeenCalledWith("emulator", OURS.title, "shadPS4", undefined);
+    expect(showMissingPiece).toHaveBeenCalledWith("emulator", OURS.title, "shadPS4");
     expect(showLaunchConflict).not.toHaveBeenCalled();
   });
 
-  it("offers to start anyway when only the graphics driver is out of step", async () => {
+  it("offers the driver update when flatpak's driver copy is behind", async () => {
     const launched = installSteam();
     addedGame.mockReturnValue(OURS);
     launchMissing.mockResolvedValue({ missing: "driver", name: "620.73.04" });
@@ -321,12 +326,21 @@ describe("a game whose file or emulator has gone", () => {
     fire!(1, "gid-100", "LaunchApp");
     await settle();
 
-    const call = showMissingPiece.mock.calls[0];
-    expect(call.slice(0, 3)).toEqual(["driver", OURS.title, "620.73.04"]);
-    call[3]();
+    expect(showMissingPiece).not.toHaveBeenCalled();
+    const offer = showDriverUpdate.mock.calls[0][0];
+    expect([offer.title, offer.driver]).toEqual([OURS.title, "620.73.04"]);
+
+    // Once the driver is in, the game starts as any launch does.
+    offer.onLaunch();
+    await settle();
+    expect(approveLaunch).not.toHaveBeenCalled();
+    expect(launched).toEqual(["gid-100"]);
+
+    // Start anyway gets past the launcher's check once.
+    offer.onStartAnyway();
     await settle();
     expect(approveLaunch).toHaveBeenCalledWith(100);
-    expect(launched).toEqual(["gid-100"]);
+    expect(launched).toEqual(["gid-100", "gid-100"]);
   });
 
   it("stays quiet when nothing is missing", async () => {

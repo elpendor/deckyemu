@@ -9,6 +9,7 @@ import {
 import { showFixNotice } from "./FixNoticeModal";
 import { showGameModeSetup } from "./GameModeSetupModal";
 import { showLaunchConflict } from "./LaunchConflictModal";
+import { showDriverUpdate } from "./DriverUpdateModal";
 import { showMissingPiece } from "./MissingPieceModal";
 import type { MissingPiece } from "./missingPiece";
 import { launchApp, onGameLaunch, runningGames, type RunningGame } from "./steam";
@@ -177,12 +178,16 @@ async function handleLaunch(appId: number): Promise<void> {
     return;
   }
   if (stopped.reason === "missing") {
-    showMissingPiece(
-      stopped.piece,
-      game.title,
-      stopped.name,
-      stopped.piece === "driver" ? () => launchApproved(appId) : undefined,
-    );
+    if (stopped.piece === "driver") {
+      showDriverUpdate({
+        title: game.title,
+        driver: stopped.name,
+        onLaunch: () => launchApp(appId),
+        onStartAnyway: () => launchApproved(appId),
+      });
+      return;
+    }
+    showMissingPiece(stopped.piece, game.title, stopped.name);
     return;
   }
   const bounced = stopped.others;

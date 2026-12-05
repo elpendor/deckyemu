@@ -70,18 +70,22 @@ under Updates, for that reason.
 
 ## A game that closes as soon as it starts
 
-DeckyEmu says why instead of leaving you back at the library. A dialog names
-the cause when it recognises one, such as a missing core, missing BIOS or
-firmware, or a game file that would not open, and says what to do. It also
-shows the exit code, the last lines the emulator wrote and where the full log
-is, with a button that opens **Report a problem**. Quitting a game yourself,
-however soon, never opens it.
+If a game closes within half a minute of starting, or crashes later on,
+DeckyEmu opens a dialog saying why. When it recognises the cause (a missing
+core, missing BIOS, firmware or keys, a game file that won't open) it says
+what to do. It always shows the exit code, the emulator's last messages and
+where the full log is, and its Send a report button opens
+**Report a problem**.
+
+Quitting a game yourself never opens it, whether through Steam's Exit game
+or the emulator's own menu.
 
 On a PC with an NVIDIA card, flatpak programs use their own copy of the
-driver, which has to match the system's. After a system update it can lag
-behind, and a game would start without your graphics card. DeckyEmu checks
-this before the game starts and asks you to run `flatpak update` in a
-terminal. **Start anyway** lets the game try.
+driver, and it has to match the system's driver exactly. A system update can
+leave that copy behind, and a game would then run without your graphics
+card. DeckyEmu checks this before the game starts. **Update driver**
+downloads the matching copy from Flathub, a few hundred megabytes, and then
+starts the game. **Start anyway** lets the game try without it.
 
 ## Reporting a problem
 

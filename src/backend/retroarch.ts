@@ -57,6 +57,21 @@ export const uninstallCore = callable<
 export const canInstallRetroArch = callable<[], { flatpak_available: boolean }>(
   "can_install_retroarch",
 );
+/** The NVIDIA driver's version, and whether flatpak's copy of it lags. */
+export const glDriverState = callable<[], { driver: string; out_of_step: boolean }>(
+  "gl_driver_state",
+);
+
+/**
+ * Fetch flatpak's copy of the NVIDIA driver. Progress arrives as
+ * `gl_driver_progress` (text, percent), the end as `gl_driver_done`
+ * (ok, message).
+ */
+export const installGlDriver = callable<
+  [],
+  { ok: boolean; error?: string; started?: boolean; driver?: string }
+>("install_gl_driver");
+
 export const installRetroArch = callable<
   [],
   { ok: boolean; error?: string; started?: boolean }

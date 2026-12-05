@@ -32,6 +32,7 @@ import appenv
 import plugin_base
 
 import flatpak_progress
+import gldriver
 import installer
 import procout
 import ra_cores
@@ -177,6 +178,69 @@ class RetroArchInstall(plugin_base.PluginContext):
             self._run_retroarch_install(steps), "retroarch_install_done", once=True
         )
         return {"ok": True, "started": True}
+
+    async def gl_driver_state(self):
+        """The NVIDIA driver's version, and whether flatpak's copy lags it."""
+        driver = await self._run(gldriver.version)
+        lagging = await self._run(gldriver.out_of_step)
+        return {"driver": driver, "out_of_step": bool(lagging)}
+
+    async def install_gl_driver(self):
+        """Fetch flatpak's copy of the system's NVIDIA driver, with progress.
+
+        Streams `gl_driver_progress` (text, percent) and ends with
+        `gl_driver_done` (ok, message). See `gldriver`.
+        """
+        driver = await self._run(gldriver.out_of_step)
+        if not driver:
+            return {"ok": False, "error": "Flatpak's copy of the driver is already up to date."}
+        steps = await self._run(gldriver.install_argv, driver)
+        if not steps:
+            return {"ok": False, "error": "Flatpak isn't installed, so DeckyEmu can't fetch the driver."}
+        self._detach(self._run_gl_driver_install(driver, steps),
+                     "gl_driver_done", once=True)
+        return {"ok": True, "started": True, "driver": driver}
+
+    async def _run_gl_driver_install(self, driver, steps):
+        env = self._subprocess_env()
+        try:
+            for argv in steps:
+                appenv.logger.info("Running: %s", " ".join(argv))
+                try:
+                    process = await asyncio.create_subprocess_exec(
+                        *argv,
+                        stdin=asyncio.subprocess.DEVNULL,
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.STDOUT,
+                        env=env,
+                    )
+                except (OSError, NotImplementedError) as error:
+                    appenv.logger.exception("Could not start %s", argv[0])
+                    await appenv.emit("gl_driver_done", False,
+                                      "Couldn't run flatpak: %s" % error)
+                    return
+                output = procout.Output()
+                progress = flatpak_progress.Progress(
+                    gldriver.extension_id(driver), "the NVIDIA driver")
+                async for text in output.segments(process.stdout):
+                    appenv.logger.info("flatpak: %s", text)
+                    shown = progress.feed(text)
+                    if shown:
+                        await appenv.emit("gl_driver_progress", *shown)
+                code = await process.wait()
+                # remote-add may fail: the remote is usually there already.
+                if code != 0 and "install" in argv:
+                    await appenv.emit(
+                        "gl_driver_done", False,
+                        "Flatpak stopped with code %d: %s" % (code, output.reason))
+                    return
+            ok = await self._run(gldriver.installed, driver)
+            await appenv.emit(
+                "gl_driver_done", ok,
+                "" if ok else "Flatpak finished, but the driver copy still isn't there.")
+        except OSError as error:
+            appenv.logger.exception("Driver install failed")
+            await appenv.emit("gl_driver_done", False, str(error))
 
     async def _run_retroarch_install(self, steps):
         """RetroArch is a large download, so progress is streamed to the UI."""

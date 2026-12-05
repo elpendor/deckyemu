@@ -79,7 +79,7 @@ const ENDED_WAIT_S = 3;
 async function explainEnd(appId: number, wait: number): Promise<boolean> {
   try {
     const ended = await launchEnded(appId, wait);
-    if (ended?.failed) showLaunchFailed(addedGame(appId)?.title ?? "The game", ended);
+    if (ended?.failed) showLaunchFailed(appId, addedGame(appId)?.title ?? "The game", ended);
     return !!ended?.ended;
   } catch (error) {
     logError("could not read how the game ended", error);
