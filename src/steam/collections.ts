@@ -161,6 +161,10 @@ export function findGoneInCollections(
   for (const collection of allCollections()) {
     const tag = collection.displayName;
     if (!tag || !matches(tag)) continue;
+    // A collection with no game that resolves is offered for deleting as
+    // empty (`findEmptyCollections`), which takes these with it.
+    const extras = collection as unknown as CollectionExtras;
+    if (Array.isArray(extras.allApps) && extras.allApps.length === 0) continue;
     const apps = collection.apps as unknown as { keys?: () => Iterable<number> };
     if (typeof apps.keys !== "function") continue;
     const appIds = Array.from(apps.keys()).filter(
