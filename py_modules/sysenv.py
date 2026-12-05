@@ -221,8 +221,45 @@ def session_env(path=None):
                 if name in SESSION_KEYS:
                     found[name] = value.strip().strip("'\"")
     except OSError:
+        pass
+    # Only SteamOS's session writes that file. Anywhere else Game Mode is a
+    # gamescope some other script started (DeckyEmu's own, on a desktop),
+    # and the file never exists. Steam running inside it has the display in
+    # its environment on every system, so that is asked instead.
+    return found or _steam_session_env()
+
+
+#: Where processes are listed; a constant so tests can give their own.
+PROC = "/proc"
+
+
+def _steam_session_env():
+    """SESSION_KEYS from the environment of this user's Steam running inside
+    gamescope (it has GAMESCOPE_WAYLAND_DISPLAY), or {}."""
+    try:
+        uid = os.getuid()
+        pids = [name for name in os.listdir(PROC) if name.isdigit()]
+    except (AttributeError, OSError):
         return {}
-    return found
+    for pid in pids:
+        base = os.path.join(PROC, pid)
+        try:
+            if os.stat(base).st_uid != uid:
+                continue
+            with open(os.path.join(base, "comm"), encoding="utf-8", errors="replace") as handle:
+                if handle.read().strip() != "steam":
+                    continue
+            with open(os.path.join(base, "environ"), "rb") as handle:
+                pairs = handle.read().split(b"\0")
+        except OSError:
+            continue
+        env = {}
+        for pair in pairs:
+            name, _, value = pair.decode("utf-8", "replace").partition("=")
+            env[name] = value
+        if env.get("GAMESCOPE_WAYLAND_DISPLAY") and env.get("DISPLAY"):
+            return {name: env[name] for name in SESSION_KEYS if env.get(name)}
+    return {}
 
 
 def directory_bytes(path):
