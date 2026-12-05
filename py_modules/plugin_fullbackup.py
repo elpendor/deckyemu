@@ -6,6 +6,7 @@ import threading
 
 import appenv
 
+import cloudsync
 import fileserver
 import fullbackup
 import plugin_base
@@ -126,6 +127,15 @@ class FullBackup(plugin_base.PluginContext):
                 if left:
                     appenv.logger.info("Restore removed %d game(s) it no longer lists: %s",
                                        len(left), ", ".join(g["title"] for g in left))
+            # The restored saves against the storage, once: what already
+            # matches is marked sent rather than listed as "not copied".
+            settings = await self._run(store.get_settings)
+            remote = (settings.get("cloud_remote") or "").rstrip(":")
+            if result.get("written") and settings.get("cloud_saves") and remote:
+                progress("Checking your cloud saves", 99)
+                adopted = await self._run(cloudsync.adopt_matching, remote)
+                appenv.logger.info("After the restore, %d emulator(s) already match %s: %s",
+                                   len(adopted), remote, ", ".join(adopted) or "none")
             if result.get("ok") and not result.get("nowhere") and path in sent:
                 # Sent over for this restore and now spent; it is also where it
                 # came from, and holding 10 GB twice on the Deck helps nobody.

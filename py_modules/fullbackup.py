@@ -722,11 +722,13 @@ _USER_FOLDERS = ("roms", "patches", "updates-dlc", "firmware", "emulators", "ico
 ART_DIR = os.path.join(appenv.DATA_DIR, "restored-art")
 
 
-def _destinations(bundle, saves):
+def _destinations(bundle, saves, keep_machine=False):
     """([(member, local path)], [members with no place here]).
 
     Everything but saves, or only saves: those are placed once the restored
-    settings have brought back the emulators they belong to.
+    settings have brought back the emulators they belong to. With
+    `keep_machine` (a merge), a file `saves_machine` names that this machine
+    already has is left as it is: it is this machine's screen or pad.
     """
     landing = {}
     under: dict = {}
@@ -765,6 +767,9 @@ def _destinations(bundle, saves):
                 source, root = hit
                 one = savedata.file_root(root, source) or under[(emulator, segment)] == [segment]
                 target = savedata._safe_member(os.path.dirname(root) if one else root, inside)
+                if (keep_machine and target and os.path.exists(target)
+                        and savedata.kept_here(source, inside)):
+                    continue
         if target:
             placed.append((info, target))
         else:
@@ -1109,7 +1114,7 @@ def restore(path, progress=None, keep=True, merge=False):
                 import emulator_catalog
 
                 emulator_catalog.reload_imported()
-            placed, more = _destinations(bundle, saves=True)
+            placed, more = _destinations(bundle, saves=True, keep_machine=merge)
             nowhere += more
             overwritten = [(target, info.filename) for info, target in placed
                            if os.path.isfile(target) and _differs(info, target)]

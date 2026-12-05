@@ -37,6 +37,11 @@ ENTRY = {
         {"dir": "deckyemu/emulators/shipwright/Save"},
         {"file": "deckyemu/emulators/shipwright/shipofharkinian.json"},
     ],
+    # The port's whole configuration in one file: the window, the pads, and
+    # the enhancements chosen in its menu. The backup keeps it; the cloud and a
+    # merging restore leave each device its own, because a Deck's window and
+    # pad bindings are wrong on a PC and the two would overwrite each other.
+    "saves_machine": ["shipofharkinian.json"],
     "menu_key": "esc",
     "plays": "The Legend of Zelda: Ocarina of Time",
     "first_run": {

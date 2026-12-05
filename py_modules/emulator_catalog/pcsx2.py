@@ -116,6 +116,15 @@ ENTRY = {
     # multi-disc, one of them marked TODO. Offering a 360 set as one entry would
     # be one library entry that can only ever play disc one.
     "changes_disc": True,
+    # The ini holds the screen, the renderer and the pads; the cache is this
+    # GPU's shaders. Memory cards and play time travel.
+    "saves_machine": [
+        "PCSX2.ini",
+        "QtProject.conf",
+        "inputprofiles/",
+        "cache/",
+        "logs/",
+    ],
     "databases": ["Sony - PlayStation 2"],
     # -nogui hides the main window, which otherwise appears for a second
     # before the game does, and PCSX2's own help says it implies batch mode

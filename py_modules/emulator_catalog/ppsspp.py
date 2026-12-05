@@ -16,6 +16,14 @@ ENTRY = {
     "name": "PPSSPP",
     "summary": "PlayStation Portable.",
     "source": {"kind": "flatpak", "id": "org.ppsspp.PPSSPP"},
+    # The screen, the renderer and the pads, and PPSSPP's GPU cache. Its
+    # SAVEDATA and PPSSPP_STATE travel.
+    "saves_machine": [
+        "ppsspp.ini",
+        "controls.ini",
+        "FailedGraphicsBackends.txt",
+        "CACHE/",
+    ],
     "databases": ["Sony - PlayStation Portable"],
     # --pause-menu-exit is PPSSPP's answer to the problem -nogui solves for
     # PCSX2: without it the pause menu's only way out is "Exit to menu",

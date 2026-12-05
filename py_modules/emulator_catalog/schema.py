@@ -111,6 +111,13 @@ OPTIONAL = {
                     "Names only, matched wherever they appear: a config is not "
                     "a save, and one that binds a controller by device id "
                     "breaks the pad when restored onto another device.",
+    "saves_machine": "Names among the saves that describe this machine rather "
+                     "than the player: the screen, the controllers, the GPU's "
+                     "caches, logs. Same form as `saves_except`. The full "
+                     "backup still carries them, so a reset Deck gets them "
+                     "back, but nothing copies them between devices: not the "
+                     "cloud sync, either way, and not a restore that merges. "
+                     "A Deck's resolution and pad bindings are wrong on a PC.",
     "seed": "Files the package ships that the application cannot find, as "
             "{source under the flatpak's `files` directory: destination "
             "relative to home}. Copied after installing and again at startup, "
@@ -807,12 +814,13 @@ def validate(entry, known_platforms=(), imported=False):
     # user's ssh keys. It has to be inside something the entry already owns,
     # which for anything but a flatpak means declaring `data` first.
     roots = owned_roots(entry)
-    for name in entry.get("saves_except") or ():
-        stripped = name[:-1] if isinstance(name, str) and name.endswith("/") else name
-        if (not isinstance(stripped, str) or not stripped or "/" in stripped
-                or stripped in (".", "..")):
-            bad("saves_except %r is not a filename, a pattern, or a directory "
-                "name ending in /" % (name,))
+    for field in ("saves_except", "saves_machine"):
+        for name in entry.get(field) or ():
+            stripped = name[:-1] if isinstance(name, str) and name.endswith("/") else name
+            if (not isinstance(stripped, str) or not stripped or "/" in stripped
+                    or stripped in (".", "..")):
+                bad("%s %r is not a filename, a pattern, or a directory "
+                    "name ending in /" % (field, name))
     for path, kind in saves_of(entry):
         if not isinstance(path, str) or not path:
             bad("a saves entry must be a path, or {'dir': <path>} or "
@@ -1162,6 +1170,8 @@ def needs_format(entry):
     for name in entry.get("saves_except") or ():
         if not isinstance(name, str) or name.endswith("/") or "*" in name or "?" in name:
             return 2
+    if entry.get("saves_machine"):
+        return 2
     spec = entry.get("game_config") or {}
     if spec and not (spec.get("format") and spec.get("path")):
         return 2

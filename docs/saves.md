@@ -159,6 +159,13 @@ Tick what you want and you get two destinations:
 What goes up is loose files in one folder per emulator, so only what changed is
 sent.
 
+Emulator settings stay on the Deck or PC they were made on. The screen,
+renderer and controller files of Dolphin, PCSX2, PPSSPP, Cemu, DuckStation,
+xemu and Supermodel, and the settings file of each native port, aren't sent
+or brought down, because a Deck's resolution and pad bindings are wrong on a
+PC. A backup to a drive or device still carries them, so a Deck you reset
+gets them back.
+
 You can open your own storage in its website or app and look around. It's laid
 out as `DeckyEmu/saves/<emulator>/`, and you can delete an emulator's saves from
 there without any tool.
@@ -217,6 +224,9 @@ you next play *that* emulator, which might be never.
 
 If something's still waiting after a later copy has come and gone, DeckyEmu's
 front panel tells you too, with the same button.
+
+After you restore a backup, saves that your storage already has are marked as
+copied, so only the ones that really differ are listed.
 
 > Only one copy runs at a time. Press **Copy saves now** or start a restore
 > while one is going and you'll be asked to try again in a moment.

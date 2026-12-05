@@ -157,6 +157,12 @@ ENTRY = {
     "name": "xemu",
     "summary": "Original Xbox.",
     "source": {"kind": "flatpak", "id": "app.xemu.xemu"},
+    # xemu.toml is the screen, the pads, and the paths to the BIOS and the
+    # disk image -- a Deck's /home/deck paths on a PC. The disk image, which
+    # holds the saves, travels.
+    "saves_machine": [
+        "xemu.toml",
+    ],
     "databases": ["Microsoft - Xbox"],
     "args": "-dvd_path {rom}",
     "fullscreen_args": "-full-screen",

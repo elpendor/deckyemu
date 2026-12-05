@@ -218,6 +218,14 @@ ENTRY = {
     "name": "Cemu",
     "summary": "Wii U.",
     "source": {"kind": "flatpak", "id": "info.cemu.Cemu"},
+    # settings.xml is the screen and the renderer, controllerProfiles the pads
+    # by device, `precompiled` this GPU's shaders. Saves and keys travel.
+    "saves_machine": [
+        "settings.xml",
+        "controllerProfiles/",
+        "log.txt",
+        "precompiled/",
+    ],
     "databases": ["Nintendo - Wii U"],
     "args": "-g {rom}",
     "fullscreen_args": "--fullscreen",

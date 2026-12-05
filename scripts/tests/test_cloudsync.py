@@ -789,6 +789,26 @@ check("a named fetch lists exactly those files and keeps nothing as existing",
        open(_argv[_argv.index("--files-from") + 1], encoding="utf-8").read()
        if "--files-from" in _argv else ""),
       (True, False, "here.srm"))
+_listing = _named[0].get("listing", "") if _named else ""
+check("the step names its file list, so the copy can delete it after",
+      (bool(_listing), _listing == (_argv[_argv.index("--files-from") + 1]
+                                    if "--files-from" in _argv else None)), (True, True))
+cloudsync.forget_listing(_listing)
+check("and deleting it removes it", os.path.exists(_listing), False)
+_stale = os.path.join(cloudsync.STATE_DIR, "gone-saves.fetching")
+with open(_stale, "w", encoding="utf-8") as _handle:
+    _handle.write("old")
+cloudsync.forget_listing(os.path.join(cloudsync.STATE_DIR, "retroarch.json"))
+check("only a file list is ever deleted, never a record",
+      os.path.exists(os.path.join(cloudsync.STATE_DIR, "retroarch.json")), True)
+_again, _ = with_run(FakeRun(), lambda: cloudsync.pull_steps(
+    "dropbox", ["retroarch"], True, "", {("retroarch", "saves")}, ["saves/here.srm"]),
+    sources=ONE)
+check("a list a fetch that never ran left behind is swept by the next",
+      os.path.exists(_stale), False)
+for _step in _again:
+    cloudsync.forget_listing(_step.get("listing", ""))
+
 # rclone refuses `--files-from` beside any other filter; on the Deck that was
 # "the usage of --files-from overrides all other filters".
 check("and carries no other filter, which rclone would refuse",

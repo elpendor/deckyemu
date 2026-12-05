@@ -109,6 +109,21 @@ def arrivals_dir(create=True):
 #: rebuilt from the game.
 _SKIP_TOP = ("cache", ".ld.so", "log", "shaders")
 
+#: What every flatpak keeps in its own folder about the machine it runs on: the
+#: sound server's cookie, the desktop's folder names and theme. Taken whole, as
+#: an emulator that declares no saves is, they went to the cloud with the saves
+#: and came down onto the other device. See `saves_machine` in the schema.
+FLATPAK_MACHINE = ("pulse/", "user-dirs.dirs", "user-dirs.locale", "kdeglobals")
+
+
+def kept_here(source, relative):
+    """Whether `relative` (a path under one of `source`'s roots) describes this
+    machine, by `saves_machine`, and so is never copied between devices."""
+    names, folders = split_except(source.get("machine"))
+    parts = relative.replace(os.sep, "/").split("/")
+    return (any(fnmatch.fnmatch(parts[-1], rule) for rule in names)
+            or any(fnmatch.fnmatch(part, rule) for part in parts[:-1] for rule in folders))
+
 #: Written beside the archive while it is being built, and renamed over only once
 #: every file is in. Same suffix and same reason as `unpack`: something scanning
 #: this folder must not find a half-written archive and believe it.
@@ -412,6 +427,8 @@ def _catalog_sources(empty=False, anywhere=False):
             "only": only,
             "whole": not declared,
             "except": tuple(entry.get("saves_except") or ()),
+            "machine": tuple(entry.get("saves_machine") or ())
+            + (FLATPAK_MACHINE if not declared else ()),
         })
     return found
 

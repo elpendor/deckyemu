@@ -248,6 +248,26 @@ ENTRY = {
     # the whole directory *is* the save data here, and naming four paths inside
     # it would buy 17KB in exchange for four facts that rot when Dolphin
     # reorganises. Verified against a real Wii save, 2026-08-28.
+    # Its config folder is this machine's: the screen, the backend, the pads
+    # and Wiimotes bound by device, and logs. Dolphin's saves (GC, Wii) and
+    # TimePlayed.ini travel; these stay where they were written.
+    "saves_machine": [
+        "Dolphin.ini",
+        "GFX.ini",
+        "GCPadNew.ini",
+        "GCKeyNew.ini",
+        "WiimoteNew.ini",
+        "Hotkeys.ini",
+        "Qt.ini",
+        "Logger.ini",
+        "Debugger.ini",
+        "DSUClient.ini",
+        "FreeLook.ini",
+        "FreeLookController.ini",
+        "GBA.ini",
+        "btdinf.bak",
+        "Logs/",
+    ],
     "databases": ["Nintendo - GameCube", "Nintendo - Wii"],
     # **Not a Game Boy.** The derived list takes `gb`, `gba` and `gbc` from
     # dolphin_libretro, which reads them for the GBA link cable; this Dolphin

@@ -40,6 +40,7 @@ by making you start again.
 """
 
 import fnmatch
+import glob
 import json
 import os
 import hardware
@@ -220,7 +221,9 @@ def _excludes(source):
     # and out of the record, and the copy up sent them anyway -- so the config
     # this field exists to hold back, the one that binds a controller by device
     # id, was sitting in the storage ready for another Deck to take.
-    names, folders = savedata.split_except(source.get("except"))
+    # And what describes the machine (`saves_machine`): a Deck's screen and
+    # pad bindings arrived on a PC through here, and the PC's went back.
+    names, folders = savedata.split_except(_kept_off(source))
     for name in names:
         args += ["--exclude", name, "--exclude", "**/%s" % name]
     for name in folders:
@@ -232,10 +235,16 @@ def _excludes(source):
     return args
 
 
+def _kept_off(source):
+    """Every rule that keeps a file out of the cloud: `saves_except`, which no
+    copy carries, and `saves_machine`, which only the full backup does."""
+    return tuple(source.get("except") or ()) + tuple(source.get("machine") or ())
+
+
 def _held_back(source, relative):
     """Whether `_excludes` keeps `relative` (a path under one root) out."""
     parts = relative.split("/")
-    names, folders = savedata.split_except(source.get("except"))
+    names, folders = savedata.split_except(_kept_off(source))
     if any(fnmatch.fnmatch(parts[-1], rule) for rule in names):
         return True
     if any(fnmatch.fnmatch(part, rule) for part in parts[:-1] for rule in folders):
@@ -928,7 +937,7 @@ def _local_files(source):
     # The same names the backup leaves behind. A config that shares a folder
     # with the saves is not a save, and syncing one carries another device's
     # controller bindings onto this one.
-    except_names = tuple(source.get("except") or ())
+    except_names = _kept_off(source)
     # A pattern's root is the directory holding it, so the filter has to come
     # along or the whole directory counts as saves. Built once, not per root.
     only = source.get("only") or {}
@@ -1049,6 +1058,66 @@ def changed_since_push(source_id, remote=""):
         if said.get("size") != size or said.get("mtime") != mtime:
             return True
     return False
+
+
+#: How far apart two records' times for one file may be and still be the same
+#: file. **Dropbox keeps whole seconds and rounds; this module truncates.** A
+#: Deck's save at 23:46:02.6 is recorded 02 by the Deck, stored as 03 by
+#: Dropbox, and lands on another device at 03 when it is downloaded --
+#: measured on Ryujinx saves restored onto a PC, every one exactly a second
+#: apart, same sizes. Only for comparing another device's record with the
+#: files here: this machine's own record comes from the same `stat` and stays
+#: exact.
+_CLOCK_SLACK = 1
+
+
+def _same_as(said, size, mtime):
+    """Whether another device's record of a file says it is this one."""
+    if not isinstance(said, dict) or said.get("size") != size:
+        return False
+    try:
+        return abs(int(said.get("mtime") or 0) - int(mtime)) <= _CLOCK_SLACK
+    except (TypeError, ValueError):
+        return False
+
+
+def adopt_matching(remote, ids=None):
+    """After a full restore: take the storage's record as this machine's own
+    for every emulator whose saves here are exactly what it lists. Returns the
+    ids taken.
+
+    **A restore made every save look unsent.** It brings another device's saves
+    while this machine's record of what it sent stays (`cloudstate` is never
+    restored), so every emulator read as changed -- fourteen of them, measured,
+    on a PC restored from a Deck that had sent the same files to the same
+    Dropbox an hour before. Where every file here matches the record by size
+    and time, there is nothing to send and nothing to ask at launch, so the
+    record is adopted: its device and time, so a launch sees no other device,
+    and this machine's own list of files, which `changed_since_push` compares.
+    Anything that differs is left as it was and still waits, which is true.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(source):
+        here = _local_files(source)
+        if not here or not changed_since_push(source["id"], remote):
+            return ""
+        theirs, error = _remote_state(remote, source["id"], LIST_SECONDS)
+        listed = (theirs or {}).get("files") or {}
+        if error or not listed:
+            return ""
+        for name, (size, mtime) in here.items():
+            if not _same_as(listed.get(name), size, mtime):
+                return ""
+        _keep_mine(source["id"], {
+            "device": theirs.get("device") or "", "at": int(theirs.get("at") or 0),
+            "files": {name: {"size": size, "mtime": mtime}
+                      for name, (size, mtime) in here.items()},
+        }, remote)
+        return source["id"]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return [found for found in pool.map(one, _sources(ids)) if found]
 
 
 def waiting_to_go(ids=None, remote="", covered=(), last_remote=""):
@@ -1531,7 +1600,7 @@ def compare(remote, source_id, seconds=BEFORE_PLAY_SECONDS):
         size, mtime = here_now[name]
         changed_here = was is None or (
             was.get("size") != size or was.get("mtime") != mtime)
-        changed_there = said.get("size") != size or said.get("mtime") != mtime
+        changed_there = not _same_as(said, size, mtime)
         if changed_here and changed_there:
             # The whole name, not the basename: this list is what decides
             # which files get preserved before they are overwritten, and a
@@ -1626,7 +1695,7 @@ def sync_differences(remote, source_id):
     names = []
     for name, said in (theirs.get("files") or {}).items():
         now = here_now.get(name)
-        if isinstance(said, dict) and now and (said.get("size"), said.get("mtime")) != now:
+        if isinstance(said, dict) and now and not _same_as(said, *now):
             names.append(name)
     newest = max((mtime for _size, mtime in here_now.values()), default=0)
     return {"names": sorted(names), "here": int(newest),
@@ -1746,6 +1815,11 @@ def pull_steps(remote, ids=None, replace=False, stamp="", known=None, names=None
         if relative:
             wanted.setdefault(segment, []).append(relative)
 
+    # The file lists a named fetch hands rclone are deleted once it has run
+    # (see `forget_listing`). Any still here are from a fetch that never got
+    # that far, and only one copy runs at a time, so none is in use.
+    for stale in glob.glob(os.path.join(STATE_DIR, "*.fetching")):
+        forget_listing(stale)
     steps = []
     for source in listed:
         for segment, path in _roots_of(source):
@@ -1798,8 +1872,22 @@ def pull_steps(remote, ids=None, replace=False, stamp="", known=None, names=None
                 args + _by_content(remote) + _FILES_AT_ONCE + _STATS)
             if not command:
                 return [], "The cloud transfer tool is missing."
-            steps.append({"id": source["id"], "name": source["name"], "argv": command})
+            step = {"id": source["id"], "name": source["name"], "argv": command}
+            if names is not None:
+                step["listing"] = listing
+            steps.append(step)
     return steps, ""
+
+
+def forget_listing(path):
+    """Delete a `--files-from` list once the copy that read it has run. They
+    were left behind, one per fetch, in the folder of cloud records."""
+    if not path or not path.endswith(".fetching"):
+        return
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 # ------------------------------------------------------------- speed test

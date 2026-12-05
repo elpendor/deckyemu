@@ -184,6 +184,9 @@ ENTRY = {
         ".var/app/io.github.ryubing.Ryujinx/config/Ryujinx/bis/user/saveMeta",
         ".var/app/io.github.ryubing.Ryujinx/config/Ryujinx/bis/system/save",
     ],
+    # Lock files Ryujinx leaves beside each save while it runs: no save, and
+    # one per save folder, so every launch made them all differ.
+    "saves_except": [".lock"],
     # Where Ryujinx reads each game's updates and DLC: a folder per base title
     # id holding `updates.json` and `dlc.json`, read at every boot. Its own
     # autoload folders never run for a game started from a shortcut -- see

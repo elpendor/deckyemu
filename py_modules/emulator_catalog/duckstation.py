@@ -124,6 +124,16 @@ ENTRY = {
     "name": "DuckStation",
     "summary": "PlayStation 1.",
     "source": {"kind": "flatpak", "id": "org.duckstation.DuckStation"},
+    # settings.ini is the screen, the renderer and the pads; inputprofiles the
+    # pads by device; cache and shaders this GPU's. Memory cards, save states
+    # and per-game settings travel.
+    "saves_machine": [
+        "settings.ini",
+        "inputprofiles/",
+        "cache/",
+        "shaders/",
+        "duckstation.log",
+    ],
     "databases": ["Sony - PlayStation"],
     # -nogui, in DuckStation's own words, "disables main window from being
     # shown, exits on shutdown" -- the same two problems it solves for PCSX2.

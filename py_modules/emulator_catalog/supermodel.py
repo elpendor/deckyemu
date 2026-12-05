@@ -176,6 +176,12 @@ ENTRY = {
     # No libretro database and no core: MAME has Model 3 drivers and they do not
     # play the games, so this is the only way any of these run. Hence a platform
     # label rather than `databases`, and `MANUAL_EXTENSIONS` carrying `zip`.
+    # Supermodel.ini is the resolution and the inputs: a Deck's 1280x800 is
+    # wrong on a PC. NVRAM travels.
+    "saves_machine": [
+        "Supermodel.ini",
+        "Log/",
+    ],
     "databases": [],
     "platform": "Sega - Model 3",
     # `-game-xml-file` is not a refinement. Without it this emulator installs

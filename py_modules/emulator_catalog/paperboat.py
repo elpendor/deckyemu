@@ -24,6 +24,11 @@ ENTRY = {
         {"dir": "deckyemu/emulators/paperboat/saves"},
         {"file": "deckyemu/emulators/paperboat/paperboat.cfg.json"},
     ],
+    # The port's whole configuration in one file: the window, the pads, and
+    # the enhancements chosen in its menu. The backup keeps it; the cloud and a
+    # merging restore leave each device its own, because a Deck's window and
+    # pad bindings are wrong on a PC and the two would overwrite each other.
+    "saves_machine": ["paperboat.cfg.json"],
     "databases": ["Nintendo - Nintendo 64"],
     "needs": {
         "what": "your own ROM of the game, US",

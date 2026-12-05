@@ -1025,6 +1025,7 @@ class Transfers(plugin_base.PluginContext):
                 )
 
             code = await process.wait()
+            await self._run(cloudsync.forget_listing, step.get("listing", ""))
             if code != 0:
                 # The last lines carry the reason; an exit code on its own has
                 # cost a debugging round elsewhere in this plugin already. Put
