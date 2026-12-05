@@ -77,7 +77,6 @@ input_l_btn = "4"
 input_r_btn = "5"
 input_select_btn = "6"
 input_start_btn = "7"
-input_menu_toggle_btn = "8"
 input_l3_btn = "9"
 input_r3_btn = "10"
 input_up_btn = "h0up"
@@ -100,6 +99,25 @@ input_r_y_minus_axis = "-4"
 #: Which copy of RetroArch's own profiles is in AUTOCONFIG_DIR, so a launcher
 #: rebuild of thirty games copies them once rather than thirty times.
 _MIRROR_STAMP = os.path.join(AUTOCONFIG_DIR, ".mirrored-from")
+
+#: Bumped when what the copy leaves out changes, so the next launch redoes it.
+_MIRROR_VERSION = "2"
+
+# **Home is Steam's, on every controller.** In Game Mode Steam opens its menu
+# on Home (Guide, PS) whether or not Steam Input wraps the pad, and when it
+# does not, the game reads that same press: RetroArch's stock profiles bind it
+# to RetroArch's menu, so both menus opened at once (an 8BitDo on a Fedora
+# desktop, Dec 2026). The bindings are left out of the copy, which covers
+# every pad in every player slot; DeckyEmu's own ways in, the menu combo and
+# the in-game page, are untouched. `_NO_HOME_MENU` does the same for a
+# binding in the player's own retroarch.cfg.
+_HOME_MENU_KEYS = ("input_menu_toggle_btn", "input_menu_toggle_axis")
+
+
+def _without_home_menu(text):
+    """A profile with its menu-toggle bindings left out."""
+    return "".join(line for line in text.splitlines(True)
+                   if not line.lstrip().startswith(_HOME_MENU_KEYS))
 
 
 def _own_autoconfig_dir(config_dir):
@@ -155,7 +173,7 @@ def _mirror_own_profiles(config_dir):
     drivers = [name for name in os.listdir(source) if os.path.isdir(os.path.join(source, name))]
     # The resolved path moves with a flatpak update; the folders' times move
     # when RetroArch's own "Update Controller Profiles" rewrites them.
-    key = "%s %d" % (os.path.realpath(source), max(
+    key = "v%s %s %d" % (_MIRROR_VERSION, os.path.realpath(source), max(
         [os.stat(source).st_mtime_ns] + [os.stat(os.path.join(source, d)).st_mtime_ns for d in drivers]))
     try:
         with open(_MIRROR_STAMP, encoding="utf-8") as handle:
@@ -170,8 +188,14 @@ def _mirror_own_profiles(config_dir):
         shutil.rmtree(target, ignore_errors=True)
         os.makedirs(target, exist_ok=True)
         for name in os.listdir(os.path.join(source, driver)):
-            if name.endswith(".cfg"):
-                shutil.copyfile(os.path.join(source, driver, name), os.path.join(target, name))
+            if not name.endswith(".cfg"):
+                continue
+            with open(os.path.join(source, driver, name), encoding="utf-8",
+                      errors="surrogateescape") as handle:
+                text = handle.read()
+            with open(os.path.join(target, name), "w", encoding="utf-8",
+                      errors="surrogateescape", newline="") as handle:
+                handle.write(_without_home_menu(text))
     with open(_MIRROR_STAMP, "w", encoding="utf-8") as handle:
         handle.write(key)
 
@@ -316,6 +340,9 @@ def _quit_bindings_that_collide(config_dir, combo):
     return settings
 
 
+_NO_HOME_MENU = tuple((key, "nul") for key in _HOME_MENU_KEYS)
+
+
 def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
                           config_dir=""):
     """Write the --appendconfig file for these settings, or '' to pass nothing.
@@ -344,6 +371,10 @@ def write_override_config(hide_osd, menu_combo="off", cheevos_settings=None,
     autoconfig = write_pad_profile(config_dir)
     if autoconfig:
         settings.append(("joypad_autoconfig_dir", autoconfig))
+
+    # Player 1's own binding, which would win over the profile's. See
+    # `_HOME_MENU_KEYS`.
+    settings.extend(_NO_HOME_MENU)
 
     # Global like the menu combo, so it rides in the same per-OSD-mode files.
     settings.extend(cheevos.config_lines(cheevos_settings or {}))

@@ -78,6 +78,41 @@ try:
           ra_overrides._own_autoconfig_dir(_cfg_dir) != os.path.join(_cfg_dir, "autoconfig"), True)
 finally:
     shutil.rmtree(_cfg_dir, ignore_errors=True)
+
+
+section("Home opens Steam's menu, never RetroArch's too")
+# In Game Mode Steam opens its menu on Home for every pad, and a pad Steam
+# Input does not wrap hands the same press to the game. RetroArch's stock
+# profiles bind it to RetroArch's menu, so both opened (an 8BitDo on a Fedora
+# desktop, Dec 2026). Measured that way on two drivers' profiles.
+_cfg_dir = tempfile.mkdtemp()
+_own = os.path.join(_cfg_dir, "own-autoconfig")
+for _driver, _btn in (("sdl2", "5"), ("udev", "12")):
+    os.makedirs(os.path.join(_own, _driver))
+    with open(os.path.join(_own, _driver, "Pad.cfg"), "w") as _h:
+        _h.write('input_device = "Pad"\ninput_a_btn = "0"\n'
+                 'input_menu_toggle_btn = "%s"\ninput_menu_toggle_btn_label = "Home"\n'
+                 '  input_menu_toggle_axis = "+9"\n' % _btn)
+with open(os.path.join(_cfg_dir, "retroarch.cfg"), "w") as _h:
+    _h.write('joypad_autoconfig_dir = "%s"\n' % _own)
+try:
+    _dir = launchers.write_pad_profile(_cfg_dir)
+    _copies = [open(os.path.join(_dir, d, "Pad.cfg"), encoding="utf-8").read()
+               for d in ("sdl2", "udev")]
+    check("every driver's copy keeps the pad's buttons and loses the menu on Home",
+          [("input_a_btn" in c, "menu_toggle" in c) for c in _copies],
+          [(True, False), (True, False)])
+    check("and so does the Steam pad's own profile",
+          "menu_toggle" in open(_pad_file, encoding="utf-8").read(), False)
+    _override = open(launchers.write_override_config("startup", "start_select"),
+                     encoding="utf-8").read()
+    check("player 1's own binding is cleared too, which would win over a profile",
+          ('input_menu_toggle_btn = "nul"' in _override,
+           'input_menu_toggle_axis = "nul"' in _override), (True, True))
+    check("while DeckyEmu's menu combo stays",
+          "input_menu_toggle_gamepad_combo" in _override, True)
+finally:
+    shutil.rmtree(_cfg_dir, ignore_errors=True)
     shutil.rmtree(launchers.AUTOCONFIG_DIR, ignore_errors=True)
 
 
