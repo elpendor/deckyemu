@@ -88,6 +88,14 @@ def _write_state(state):
         # The copy still happened; the only cost is that a later removal has to
         # say it cannot tell whose file it is.
         appenv.logger.warning("Could not record what was installed: %s", error)
+        return
+    # The launchers look for what was installed, so they look for this now.
+    import firmware_check
+
+    try:
+        firmware_check.write_needs(state)
+    except Exception as error:  # noqa: BLE001 - the install itself succeeded
+        appenv.logger.warning("Could not update the firmware lists: %s", error)
 
 
 def _recorded(entry_id, requirement_name, state=None):

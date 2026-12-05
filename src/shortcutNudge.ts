@@ -23,6 +23,8 @@ export interface ShortcutCounts {
   moved?: number;
   /** Games on the list whose ROM file is gone. */
   no_rom?: number;
+  /** BIOS files and keys DeckyEmu installed that are gone. */
+  firmware?: MissingFirmware[];
 }
 
 export interface Nudge {
@@ -81,5 +83,65 @@ export function shortcutNudge(counts: ShortcutCounts | null | undefined): Nudge 
         ? `${counts.unknown} Steam shortcut${counts.unknown === 1 ? "" : "s"} need${counts.unknown === 1 ? "s" : ""} attention`
         : `${noRom} game${noRom === 1 ? "" : "s"} can't start`,
     description: `${parts.join("; ")}. Library tab, Check the library.`,
+  };
+}
+
+/** A BIOS or key DeckyEmu installed that is no longer where it put it. */
+export interface MissingFirmware {
+  /** The emulator's id, or "retroarch". */
+  id: string;
+  emulator: string;
+  requirement: string;
+  label: string;
+  /** Games of this emulator, or of the cores that read the file. */
+  games: number;
+}
+
+export interface FirmwareNudge extends Nudge {
+  /** Where it is installed again. */
+  tab: "emulators" | "retroarch";
+}
+
+/**
+ * What to say about missing firmware, or null.
+ *
+ * Its own line, not a part of the shortcut one: that one sends people to the
+ * library check, and this is fixed in an emulator's firmware.
+ */
+export function firmwareNudge(
+  missing: MissingFirmware[] | null | undefined,
+): FirmwareNudge | null {
+  if (!missing?.length) return null;
+
+  // Counted once per emulator: two files missing for one emulator stop the
+  // same games, not twice as many.
+  const perEmulator = new Map<string, number>();
+  for (const item of missing) {
+    perEmulator.set(item.id, Math.max(perEmulator.get(item.id) ?? 0, item.games));
+  }
+  const games = [...perEmulator.values()].reduce((sum, count) => sum + count, 0);
+  const stopped = `${games} game${games === 1 ? "" : "s"} can't start`;
+  const retroarch = missing.every((item) => item.id === "retroarch");
+  const tab = retroarch ? "retroarch" : "emulators";
+  const where = retroarch ? "the RetroArch tab" : "the Emulators tab";
+
+  if (missing.length === 1) {
+    const [item] = missing;
+    return {
+      tab,
+      label: `${item.label} is missing`,
+      description:
+        `${item.emulator}'s ${item.label} is gone from where DeckyEmu ` +
+        `installed it, so ${stopped}. Send it again and install it from ` +
+        `${item.emulator}'s firmware in ${where}.`,
+    };
+  }
+  return {
+    tab,
+    label: `${missing.length} BIOS files or keys are missing`,
+    description:
+      `${missing.map((item) => `${item.label} for ${item.emulator}`).join(", ")}. ` +
+      `${stopped} until they're installed again from each emulator's ` +
+      `firmware in ${where}.`,
   };
 }

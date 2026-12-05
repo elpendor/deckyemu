@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { shortcutNudge, type ShortcutCounts } from "./shortcutNudge";
+import { shortcutNudge, type ShortcutCounts, firmwareNudge } from "./shortcutNudge";
+import { missingFirmwareMessage } from "./missingPiece";
 
 const counts = (over: Partial<ShortcutCounts> = {}): ShortcutCounts => ({
   unknown: 0,
@@ -93,5 +94,51 @@ describe("the grammar", () => {
     const nudge = shortcutNudge(counts({ unknown: 1, dead: 1, no_rom: 1 }));
     expect(nudge?.label).toBe("1 Steam shortcut needs attention");
     expect(nudge?.description).toContain("1 game's ROM file is missing");
+  });
+});
+
+describe("firmwareNudge", () => {
+  const bios = { id: "pcsx2", emulator: "PCSX2", requirement: "PS2 BIOS", label: "PS2 BIOS", games: 3 };
+
+  it("says nothing when nothing is missing", () => {
+    expect(firmwareNudge([])).toBeNull();
+    expect(firmwareNudge(undefined)).toBeNull();
+  });
+
+  it("names one file, its emulator and the games it stops", () => {
+    const nudge = firmwareNudge([bios]);
+    expect(nudge?.label).toBe("PS2 BIOS is missing");
+    expect(nudge?.description).toContain("so 3 games can't start");
+    expect(nudge?.description).toContain("PCSX2's firmware in the Emulators tab");
+    expect(nudge?.tab).toBe("emulators");
+  });
+
+  it("counts an emulator's games once however many of its files are gone", () => {
+    const keys = { id: "ryujinx", emulator: "Ryujinx", requirement: "prod.keys", label: "prod.keys", games: 2 };
+    const nudge = firmwareNudge([bios, keys, { ...keys, requirement: "x", label: "x" }]);
+    expect(nudge?.label).toBe("3 BIOS files or keys are missing");
+    expect(nudge?.description).toContain("5 games can't start");
+  });
+
+  it("sends RetroArch's to the RetroArch tab", () => {
+    const ps1 = { id: "retroarch", emulator: "RetroArch", requirement: "scph5501.bin", label: "PS1 BIOS", games: 1 };
+    expect(firmwareNudge([ps1])?.tab).toBe("retroarch");
+  });
+});
+
+describe("missingFirmwareMessage", () => {
+  it("names the file and where to install it", () => {
+    const message = missingFirmwareMessage("Okami", "PCSX2", "PS2 BIOS");
+    expect(message.heading).toBe("Okami did not start");
+    expect(message.body).toBe(
+      "PS2 BIOS is gone from where DeckyEmu installed it, and PCSX2 needs it. " +
+        "Send it again and install it from PCSX2's firmware in the Emulators tab.",
+    );
+  });
+
+  it("sends a core's to RetroArch", () => {
+    const message = missingFirmwareMessage("Crash", "The pcsx_rearmed core", "PS1 BIOS");
+    expect(message.tab).toBe("retroarch");
+    expect(message.body).toContain("RetroArch's firmware in the RetroArch tab");
   });
 });

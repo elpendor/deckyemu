@@ -441,8 +441,8 @@ class Shortcuts(plugin_base.PluginContext):
         Answers "rom" or "emulator", with the emulator's name as the launcher
         recorded it, since its record may be gone. Consumed by reading.
         """
-        kind, name = await self._run(launchers.take_missing, app_id)
-        return {"missing": kind, "name": name}
+        kind, name, what = await self._run(launchers.take_missing, app_id)
+        return {"missing": kind, "name": name, "what": what}
 
     async def launch_ended(self, app_id: int, wait: float = 0) -> dict:
         """How this game's emulator ended, and if it failed at once, why.

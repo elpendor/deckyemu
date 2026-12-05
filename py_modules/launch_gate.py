@@ -303,10 +303,12 @@ _LAUNCH_PREFLIGHT = r"""# What this game needs. See launchers.py -- a game whose
 # and dies with nothing on screen to say why.
 _dke_missing=''
 _dke_name={label}
+_dke_what=''
 {tests}
 if [ -n "$_dke_missing" ] && [ -n "$_dke_self" ]; then
   mkdir -p "$_dke_gate" 2>/dev/null
-  printf '%s\n%s' "$_dke_missing" "$_dke_name" > "$_dke_gate/missing-$_dke_self" 2>/dev/null
+  printf '%s\n%s\n%s' "$_dke_missing" "$_dke_name" "$_dke_what" \
+    > "$_dke_gate/missing-$_dke_self" 2>/dev/null
   # Nothing started. The panel takes it from here.
   exit 0
 fi
@@ -400,12 +402,45 @@ def _driver_test():
     return _DRIVER_TEST.replace("{absent}", "{ %s; }" % absent)
 
 
+#: A BIOS or key DeckyEmu installed for this emulator that is gone. The list
+#: of files is read at launch from `firmware_check.needs_path`, not written
+#: in here, as installing another file under another name changes it. A line
+#: is `label|path|path...`, and any one path being there is enough. A
+#: subshell, so splitting the line leaves the script's own arguments alone.
+#: "Start anyway" (`_dke_ok`) lets the game try, in case a file the list does
+#: not know of is doing the job.
+_FIRMWARE_TEST = r"""if [ -z "$_dke_missing" ] && [ -z "${_dke_ok:-}" ] && [ -r {needs} ]; then
+  _dke_fw=$(set -f; IFS='|'
+    while read -r _dke_line; do
+      set -- $_dke_line
+      _dke_label=$1; shift; _dke_has=''
+      for _dke_p in "$@"; do
+        if [ -e "$_dke_p" ]; then _dke_has=1; break; fi
+      done
+      if [ -z "$_dke_has" ]; then printf '%s' "$_dke_label"; break; fi
+    done < {needs})
+  if [ -n "$_dke_fw" ]; then
+    _dke_missing='firmware'
+    _dke_what="$_dke_fw"
+  fi
+fi"""
+
+
+def _firmware_test(key):
+    """The shell that stops a game whose recorded BIOS or keys are gone."""
+    import firmware_check
+
+    return _FIRMWARE_TEST.replace(
+        "{needs}", shlex.quote(firmware_check.needs_path(key)))
+
+
 def preflight(rom_path, emulator, install, core_path, title_id="",
-              flatpak=False):
+              flatpak=False, firmware_key=""):
     """The shell that refuses a launch whose pieces are missing, or "".
 
     With `title_id` (Vita3K) there is no ROM file to test. `flatpak` adds
-    the graphics driver check, see `_DRIVER_TEST`.
+    the graphics driver check, see `_DRIVER_TEST`. `firmware_key`, the
+    emulator's id or the core's, adds the check for its BIOS and keys.
     """
     tests = []
     if rom_path and not title_id:
@@ -419,6 +454,9 @@ def preflight(rom_path, emulator, install, core_path, title_id="",
         tests.append('if [ -z "$_dke_missing" ]; then\n'
                      "  %s || _dke_missing='emulator'\nfi" % presence)
 
+    if firmware_key:
+        tests.append(_firmware_test(firmware_key))
+
     if flatpak:
         tests.append(_driver_test())
 
@@ -430,11 +468,12 @@ def preflight(rom_path, emulator, install, core_path, title_id="",
 
 
 def take_missing(app_id):
-    """Which piece this game's launcher could not find: (kind, name).
+    """Which piece this game's launcher could not find: (kind, name, what).
 
-    `kind` is "rom", "emulator", "driver" or ""; `name` is the missing
+    `kind` is "rom", "emulator", "driver", "firmware" or ""; `name` is the
     emulator's name as the launcher recorded it, or the system's NVIDIA driver
-    version for "driver". Consumed by reading, and expires.
+    version for "driver"; `what` is the missing BIOS or key for "firmware".
+    Consumed by reading, and expires.
     """
     path = _gate_file("missing", app_id)
     try:
@@ -442,17 +481,18 @@ def take_missing(app_id):
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().split("\n")
     except (OSError, ValueError):
-        return "", ""
+        return "", "", ""
     finally:
         try:
             os.remove(path)
         except OSError:
             pass
     kind = lines[0].strip() if lines else ""
-    if not fresh or kind not in ("rom", "emulator", "driver"):
-        return "", ""
-    # Capped, as it goes straight into a sentence on screen.
-    return kind, (lines[1].strip()[:80] if len(lines) > 1 else "")
+    if not fresh or kind not in ("rom", "emulator", "driver", "firmware"):
+        return "", "", ""
+    # Capped, as they go straight into a sentence on screen.
+    return (kind, (lines[1].strip()[:80] if len(lines) > 1 else ""),
+            (lines[2].strip()[:80] if len(lines) > 2 else ""))
 
 
 #: How old a bounce note may be and still be answered: older ones belong to a

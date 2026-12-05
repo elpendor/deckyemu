@@ -10,6 +10,7 @@ import { showFixNotice } from "./FixNoticeModal";
 import { showGameModeSetup } from "./GameModeSetupModal";
 import { showLaunchConflict } from "./LaunchConflictModal";
 import { showDriverUpdate } from "./DriverUpdateModal";
+import { showMissingFirmware } from "./MissingFirmwareModal";
 import { showMissingPiece } from "./MissingPieceModal";
 import type { MissingPiece } from "./missingPiece";
 import { launchApp, onGameLaunch, runningGames, type RunningGame } from "./steam";
@@ -59,7 +60,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 type Stopped =
   | { reason: "gamemode" }
   | { reason: "conflict"; others: string }
-  | { reason: "missing"; piece: MissingPiece; name: string };
+  | { reason: "missing"; piece: MissingPiece; name: string; what: string };
 
 async function waitForStop(appId: number): Promise<Stopped | null> {
   const deadline = Date.now() + BOUNCE_TIMEOUT_MS;
@@ -76,7 +77,12 @@ async function waitForStop(appId: number): Promise<Stopped | null> {
       if (conflict?.game_mode) return { reason: "gamemode" };
       if (conflict?.bounced) return { reason: "conflict", others: conflict.others ?? "" };
       if (missing?.missing)
-        return { reason: "missing", piece: missing.missing, name: missing.name ?? "" };
+        return {
+          reason: "missing",
+          piece: missing.missing,
+          name: missing.name ?? "",
+          what: missing.what ?? "",
+        };
     } catch (error) {
       // The backend is the only thing that can answer this. If it cannot, the
       // launcher has already decided either way and nothing here improves on it.
@@ -183,6 +189,15 @@ async function handleLaunch(appId: number): Promise<void> {
         title: game.title,
         driver: stopped.name,
         onLaunch: () => launchApp(appId),
+        onStartAnyway: () => launchApproved(appId),
+      });
+      return;
+    }
+    if (stopped.piece === "firmware") {
+      showMissingFirmware({
+        title: game.title,
+        emulator: stopped.name,
+        what: stopped.what,
         onStartAnyway: () => launchApproved(appId),
       });
       return;

@@ -40,7 +40,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { closeModalsOnPress, closeOpenModals } from "./modalStack";
 import { HEADER_BUTTON, SwitchButton, TakeOverRows, onSwitched } from "./SwitchPanel";
 import { OrphanModal } from "./OrphanModal";
-import { shortcutNudge, type ShortcutCounts } from "./shortcutNudge";
+import { firmwareNudge, shortcutNudge, type ShortcutCounts } from "./shortcutNudge";
 import { CloudStatusPanel } from "./CloudStatusPanel";
 import { TransferStatusPanel } from "./TransferStatusPanel";
 import { ManagePage, openManagePage } from "./ManagePage";
@@ -225,6 +225,7 @@ function Content() {
 
 
   const nudge = shortcutNudge(health);
+  const firmware = firmwareNudge(health?.firmware);
   const badge = updateBadge(update);
   const restartingTo = useRestartingInto();
 
@@ -372,6 +373,22 @@ function Content() {
               }
             >
               Check the library
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
+
+        {/* A BIOS or key DeckyEmu installed that is gone. Said here because
+            otherwise the game starts and the emulator fails with a message
+            about a file installed long ago. See `firmware_check.py`. */}
+        {firmware && (
+          <PanelSectionRow>
+            <ButtonItem
+              layout="below"
+              label={firmware.label}
+              description={firmware.description}
+              onClick={() => openManagePage(firmware.tab)}
+            >
+              {firmware.tab === "retroarch" ? "Open RetroArch" : "Open Emulators"}
             </ButtonItem>
           </PanelSectionRow>
         )}

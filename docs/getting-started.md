@@ -207,6 +207,12 @@ ticked, because DeckyEmu finds these files by name, and a file you set up under
 another name looks missing. Where a BIOS comes one per region, only the game's
 own region is named.
 
+If a BIOS or key DeckyEmu installed goes missing later, for example deleted
+or left behind when an emulator's folder was copied, the panel says which file
+and how many games it stops. A game that needs it doesn't start; it says
+which file is gone and offers **Open Emulators** (or **Open RetroArch**) and
+**Start anyway**, for a file you put there yourself under another name.
+
 Games that RPCS3, shadPS4 or Vita3K have already installed are listed under
 **Add a game** too.
 
@@ -322,7 +328,7 @@ DeckyEmu warns about three layouts:
 | An emulator closes immediately | For an AppImage you supplied yourself, the execute bit is usually missing. Saving it again in the editor fixes that |
 | A game worked and stopped after an emulator update | Open that emulator's version dialog and pick an earlier build. Choosing one also holds it, so nothing moves it back |
 | An emulator you held updated anyway | The hold was released, or it isn't the one you held. A held row says *held* under its name |
-| A game won't boot and the system needs firmware | Check the emulator's row on the Emulators tab for a warning. A missing file looks exactly like a game failing |
+| A game won't boot and the system needs firmware | Check the emulator's row on the Emulators tab for a warning. A file DeckyEmu installed that has since gone is named in the panel and when the game starts; one it never installed looks exactly like a game failing |
 | A bookmarked transfer link stopped working | Either **Trusted devices** is set to a new link each session, or **Reset link** was pressed |
 | A ROM stayed in `transfer/` after adding | Something was missing or in the way: a disc the playlist names, or a different dump of the same name already filed |
 | The cover or the name is wrong | The pencil on its row in **Add games**, then pick the right match; or the pencil on an added game |

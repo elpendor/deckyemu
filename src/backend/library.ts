@@ -223,6 +223,7 @@ export const shortcutHealth = callable<
     orphan: number;
     moved?: number;
     no_rom?: number;
+    firmware?: import("../shortcutNudge").MissingFirmware[];
   }
 >("shortcut_health");
 

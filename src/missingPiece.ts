@@ -12,8 +12,11 @@
  * the one place to fix it.
  */
 
-/** "driver" has its own dialog, `DriverUpdateModal`. */
-export type MissingPiece = "rom" | "emulator" | "driver";
+/**
+ * "driver" has its own dialog, `DriverUpdateModal`; "firmware" too,
+ * `MissingFirmwareModal`, as both offer to start the game anyway.
+ */
+export type MissingPiece = "rom" | "emulator" | "driver" | "firmware";
 
 export interface MissingMessage {
   heading: string;
@@ -21,7 +24,7 @@ export interface MissingMessage {
 }
 
 export function missingPieceMessage(
-  piece: Exclude<MissingPiece, "driver">,
+  piece: Exclude<MissingPiece, "driver" | "firmware">,
   title: string,
   name = "",
 ): MissingMessage {
@@ -56,5 +59,34 @@ export function missingPieceMessage(
   return {
     heading,
     body: `${subject} is not installed. Install it from the Emulators tab — your saves are kept.`,
+  };
+}
+
+export interface FirmwareMessage extends MissingMessage {
+  /** Where it is installed again. */
+  tab: "emulators" | "retroarch";
+}
+
+/**
+ * A BIOS or key DeckyEmu installed for this game's emulator, gone since.
+ *
+ * `emulator` is what the launcher calls it: "PCSX2", or "The pcsx_rearmed
+ * core" for a RetroArch game, whose firmware is in the RetroArch tab.
+ */
+export function missingFirmwareMessage(
+  title: string,
+  emulator: string,
+  what: string,
+): FirmwareMessage {
+  const core = / core$/.test(emulator);
+  const owner = core ? "RetroArch" : emulator || "the emulator";
+  const file = what || "A file it needs";
+  return {
+    tab: core ? "retroarch" : "emulators",
+    heading: `${title} did not start`,
+    body:
+      `${file} is gone from where DeckyEmu installed it, and ${owner} ` +
+      `needs it. Send it again and install it from ${owner}'s firmware in ` +
+      `the ${core ? "RetroArch" : "Emulators"} tab.`,
   };
 }

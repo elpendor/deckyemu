@@ -20,6 +20,7 @@ import os
 import appenv
 
 import findfiles
+import firmware_check
 import fullbackup
 
 import plugin_base
@@ -129,7 +130,15 @@ class Audit(plugin_base.PluginContext):
         no_rom = sum(1 for entry in (library or {}).values()
                      if isinstance(entry, dict) and entry.get("rom_path")
                      and not os.path.exists(entry["rom_path"]))
-        return {"unknown": len(found), **counts, "no_rom": no_rom}
+        # A BIOS or key DeckyEmu installed and that is gone: the emulator
+        # would start and fail with its own message. See `firmware_check`.
+        try:
+            firmware = await self._run(firmware_check.missing, library)
+        except Exception as error:  # noqa: BLE001 - the rest still counts
+            appenv.logger.warning("audit: could not check firmware: %s", error)
+            firmware = []
+        return {"unknown": len(found), **counts, "no_rom": no_rom,
+                "firmware": firmware}
 
     async def delete_leftovers(self, paths: list):
         """Delete what removed games left: see `fullbackup.leftovers`."""

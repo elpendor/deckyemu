@@ -26,6 +26,7 @@ const showMissingPiece = vi.fn();
 const launchMissing = vi.fn();
 const showGameModeSetup = vi.fn();
 const showDriverUpdate = vi.fn();
+const showMissingFirmware = vi.fn();
 
 vi.mock("./LaunchConflictModal", () => ({
   showLaunchConflict: (...args: unknown[]) => showLaunchConflict(...args),
@@ -38,6 +39,10 @@ vi.mock("./FixNoticeModal", () => ({
 // Same boundary again: the dialog that says a game's file or emulator has gone.
 vi.mock("./MissingPieceModal", () => ({
   showMissingPiece: (...args: unknown[]) => showMissingPiece(...args),
+}));
+// And the one that says a BIOS or key DeckyEmu installed is gone.
+vi.mock("./MissingFirmwareModal", () => ({
+  showMissingFirmware: (...args: unknown[]) => showMissingFirmware(...args),
 }));
 // And the one that offers the NVIDIA driver update.
 vi.mock("./DriverUpdateModal", () => ({
@@ -316,6 +321,23 @@ describe("a game whose file or emulator has gone", () => {
     // The name comes from the launcher, which recorded it when it was written.
     expect(showMissingPiece).toHaveBeenCalledWith("emulator", OURS.title, "shadPS4");
     expect(showLaunchConflict).not.toHaveBeenCalled();
+  });
+
+  it("names the missing BIOS, and Start anyway gets past the check", async () => {
+    const launched = installSteam();
+    addedGame.mockReturnValue(OURS);
+    launchMissing.mockResolvedValue({ missing: "firmware", name: "PCSX2", what: "PS2 BIOS" });
+    watchLaunches();
+    fire!(1, "gid-100", "LaunchApp");
+    await settle();
+
+    expect(showMissingPiece).not.toHaveBeenCalled();
+    const said = showMissingFirmware.mock.calls[0][0];
+    expect([said.title, said.emulator, said.what]).toEqual([OURS.title, "PCSX2", "PS2 BIOS"]);
+    said.onStartAnyway();
+    await settle();
+    expect(approveLaunch).toHaveBeenCalledWith(100);
+    expect(launched).toEqual(["gid-100"]);
   });
 
   it("offers the driver update when flatpak's driver copy is behind", async () => {

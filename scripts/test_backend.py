@@ -6618,9 +6618,9 @@ _note = os.path.join(launchers.LAUNCH_GATE_DIR, "missing-4242")
 with open(_note, "w", encoding="utf-8") as _fh:
     _fh.write("emulator" + chr(10) + "Ryujinx")
 check("the note is read, with the name the launcher recorded",
-      launchers.take_missing(4242), ("emulator", "Ryujinx"))
+      launchers.take_missing(4242), ("emulator", "Ryujinx", ""))
 check("and consumed, so two askers cannot both be told",
-      (launchers.take_missing(4242), os.path.exists(_note)), (("", ""), False))
+      (launchers.take_missing(4242), os.path.exists(_note)), (("", "", ""), False))
 # The name is what makes the dialog useful, and the launcher is the only place
 # it is reliably known -- removing an emulator can take its record with it.
 check("the emulator's name is baked into the script when it is written",
@@ -6681,7 +6681,7 @@ check(
 with open(_note, "w", encoding="utf-8") as _fh:
     _fh.write("something else")
 check("a note that says something unexpected is ignored rather than shown",
-      launchers.take_missing(4242), ("", ""))
+      launchers.take_missing(4242), ("", "", ""))
 os.remove(_pf_rom)
 
 section("motion: a gyro server that lives exactly as long as the game")

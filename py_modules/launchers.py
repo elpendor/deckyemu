@@ -24,6 +24,7 @@ import emulator_catalog
 from emulator_catalog import hotkeys
 import emulators
 import ingame
+import ra_cores
 import ra_detect
 import ra_overrides
 import romshelf
@@ -174,7 +175,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  63  61 undone: Steam holds every pad open to read Home, wrapped or not,
 #      so that list hid the only pad a game had. RetroArch's profiles lose
 #      their Home-to-menu bindings instead (ra_overrides._HOME_MENU_KEYS)
-FORMAT_VERSION = 63
+#  64  a BIOS or key DeckyEmu installed and that is gone stops the launch and
+#      names it (firmware_check)
+FORMAT_VERSION = 64
 
 
 def _slug(title):
@@ -744,7 +747,9 @@ def write_launcher(
             "",
             launch_gate(),
             preflight(rom_path, emulator, install, core_path, title_id,
-                      flatpak=os.path.basename(argv[0]) == "flatpak"),
+                      flatpak=os.path.basename(argv[0]) == "flatpak",
+                      firmware_key=(emulator or {}).get("id")
+                      or (ra_cores._core_id(core_path) if core_path else "")),
             cloud_gate(),
             log_capture(path),
             ran_marker(),

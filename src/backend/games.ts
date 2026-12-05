@@ -962,7 +962,7 @@ export const approveLaunch = callable<[appId: number], { ok: boolean }>("approve
  */
 export const launchMissing = callable<
   [appId: number],
-  { missing: "" | "rom" | "emulator" | "driver"; name: string }
+  { missing: "" | "rom" | "emulator" | "driver" | "firmware"; name: string; what?: string }
 >("launch_missing");
 
 /**

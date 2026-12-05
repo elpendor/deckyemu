@@ -167,7 +167,7 @@ try:
         return "started" in out.stdout, said
 
     check("out of step: stopped, saying the system's version",
-          stopped(sys_nv), (False, "driver\n620.73.04"))
+          stopped(sys_nv), (False, "driver\n620.73.04\n"))
     check("Start anyway gets past it", stopped(sys_nv, ok="1"), (True, ""))
     check("no NVIDIA card: nothing to check", stopped(sys_amd), (True, ""))
     os.makedirs(os.path.join(flat_root, "user", "runtime",
@@ -176,7 +176,7 @@ try:
     check("and the note reads back as a driver",
           (sh("_dke_self=%d\n_dke_gate=%s\n%s" % (APP, launch_gate.LAUNCH_GATE_DIR,
               body.replace("nvidia-$(", "nvidia-old-$(")), _dke_sys=sys_nv).returncode,
-           launch_gate.take_missing(APP)), (0, ("driver", "620.73.04")))
+           launch_gate.take_missing(APP)), (0, ("driver", "620.73.04", "")))
 finally:
     sysenv.flatpak_roots = real_roots
 
