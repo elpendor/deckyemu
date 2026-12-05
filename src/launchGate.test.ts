@@ -24,6 +24,7 @@ const launchNoticesForGame = vi.fn();
 const showFixNotice = vi.fn();
 const showMissingPiece = vi.fn();
 const launchMissing = vi.fn();
+const showGameModeSetup = vi.fn();
 
 vi.mock("./LaunchConflictModal", () => ({
   showLaunchConflict: (...args: unknown[]) => showLaunchConflict(...args),
@@ -36,6 +37,10 @@ vi.mock("./FixNoticeModal", () => ({
 // Same boundary again: the dialog that says a game's file or emulator has gone.
 vi.mock("./MissingPieceModal", () => ({
   showMissingPiece: (...args: unknown[]) => showMissingPiece(...args),
+}));
+// And for the question a desktop asks when Steam is outside Game Mode.
+vi.mock("./GameModeSetupModal", () => ({
+  showGameModeSetup: (...args: unknown[]) => showGameModeSetup(...args),
 }));
 vi.mock("./backend", () => ({
   launchBounced: (...args: unknown[]) => launchBounced(...args),
@@ -80,7 +85,7 @@ const settle = async () => {
 beforeEach(() => {
   for (const spy of [showLaunchConflict, launchBounced, approveLaunch, addedGame,
                      launchNoticesForGame, showFixNotice, showMissingPiece,
-                     launchMissing]) {
+                     launchMissing, showGameModeSetup]) {
     spy.mockReset();
   }
   addedGame.mockReturnValue(undefined);
@@ -344,5 +349,32 @@ describe("a game whose file or emulator has gone", () => {
     fire!(1, "gid-100", "LaunchApp");
     await settle();
     expect(showMissingPiece).not.toHaveBeenCalled();
+  });
+});
+
+describe("a desktop whose Steam is outside Game Mode", () => {
+  it("asks about Game Mode, not about other games", async () => {
+    installSteam();
+    addedGame.mockReturnValue(OURS);
+    launchBounced.mockResolvedValue({ bounced: false, others: "", game_mode: true });
+    watchLaunches();
+
+    fire!(1, "gid-100", "LaunchApp");
+    await settle();
+    expect(showGameModeSetup).toHaveBeenCalledTimes(1);
+    expect(showGameModeSetup.mock.calls[0][0]).toBe(OURS.title);
+    expect(showLaunchConflict).not.toHaveBeenCalled();
+    expect(showMissingPiece).not.toHaveBeenCalled();
+  });
+
+  it("starts nothing by itself", async () => {
+    const launched = installSteam();
+    addedGame.mockReturnValue(OURS);
+    launchBounced.mockResolvedValue({ bounced: false, others: "", game_mode: true });
+    watchLaunches();
+
+    fire!(1, "gid-100", "LaunchApp");
+    await settle();
+    expect(launched).toEqual([]);
   });
 });

@@ -22,12 +22,16 @@ from harness import check, section, summary  # noqa: E402
 import appenv  # noqa: E402
 import game_mode  # noqa: E402
 import hardware  # noqa: E402
+import launch_gate  # noqa: E402
 import sysenv  # noqa: E402
 
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _home = tempfile.mkdtemp()
-_saved = {name: os.environ.get(name) for name in ("DECKYEMU_USER_HOME",)}
-_real = (hardware._dmi, appenv.ROOT, appenv.APP_DIR)
+_saved = {name: os.environ.get(name) for name in ("DECKYEMU_USER_HOME", "XDG_DATA_DIRS")}
+_real = (hardware._dmi, appenv.ROOT, appenv.APP_DIR, game_mode._refresh_menu,
+         launch_gate.LAUNCH_GATE_DIR)
+game_mode._refresh_menu = lambda: None
+launch_gate.LAUNCH_GATE_DIR = os.path.join(_home, "launch")
 os.environ["DECKYEMU_USER_HOME"] = _home
 appenv.ROOT = os.path.join(_home, ".local", "share", "deckyemu")
 appenv.APP_DIR = _REPO
@@ -96,15 +100,122 @@ try:
     check("is valid sh",
           subprocess.run(["sh", "-n", "-c", script]).returncode, 0)
     check("starts Big Picture inside gamescope with Steam's integration",
-          "exec gamescope $args -- steam -gamepadui" in script and 'args="-e -f"' in script,
+          "gamescope $args -- steam -gamepadui" in script and 'args="-e -f"' in script,
           True)
     # -steamos3 switched a desktop's Steam to the Deck's client branch, which
     # then crashed: Fedora, Dec 2026.
-    check("never with -steamos3",
-          "-steamos3" in [line for line in script.splitlines()
-                          if line.startswith("exec ")][0], False)
+    check("never with -steamos3", "-steamos3" in script.replace("No -steamos3", ""), False)
+
+    section("the script, run: what it starts in each case")
+    # Stand-ins for steam and gamescope, and only the tools the script uses, so
+    # whether gamescope "is installed" is up to each case.
+    stubs = os.path.join(_home, "bin")
+    os.makedirs(stubs)
+    for tool in ("sh", "cat", "tr", "grep", "date", "awk", "head", "sleep"):
+        found = shutil.which(tool)
+        if found:
+            os.symlink(found, os.path.join(stubs, tool))
+    log = os.path.join(_home, "ran.log")
+
+    def stub(name, body):
+        path = os.path.join(stubs, name)
+        with open(path, "w") as handle:
+            handle.write("#!/bin/sh\necho \"%s $*\" >> '%s'\n%s\n" % (name, log, body))
+        os.chmod(path, 0o755)
+
+    def run_script(*args, gamescope=None):
+        if os.path.exists(log):
+            os.remove(log)
+        gamescope_path = os.path.join(stubs, "gamescope")
+        if os.path.exists(gamescope_path):
+            os.remove(gamescope_path)
+        if gamescope is not None:
+            stub("gamescope", gamescope)
+        subprocess.run(["sh", os.path.join(_REPO, "assets", game_mode.SCRIPT_NAME)] + list(args),
+                       env={"PATH": stubs, "HOME": _home}, timeout=30, check=False)
+        ran = open(log).read().splitlines() if os.path.exists(log) else []
+        return [line for line in ran if line.split(" ")[0] in ("steam", "gamescope")]
+
+    stub("steam", "exit 0")
+    stub("pgrep", "exit 1")
+    stub("xrandr", "exit 0")
+    if os.path.exists(_pid):
+        os.remove(_pid)
+    check("a steam:// link goes straight to Steam",
+          run_script("steam://open/games", gamescope="exit 0"), ["steam steam://open/games"])
+    check("without gamescope, ordinary Steam rather than nothing",
+          run_script(), ["steam "])
+    check("a gamescope that fails at once falls back to ordinary Steam",
+          run_script(gamescope="exit 1"), ["gamescope -e -f -- steam -gamepadui", "steam "])
+    check("leaving Game Mode normally starts nothing else",
+          run_script(gamescope="exit 0"), ["gamescope -e -f -- steam -gamepadui"])
+
+    section("Steam's own icon opening Game Mode")
+    hardware._dmi = _desktop
+    system = os.path.join(_home, "share")
+    os.makedirs(os.path.join(system, "applications"))
+    os.environ["XDG_DATA_DIRS"] = system
+    with open(os.path.join(system, "applications", "steam.desktop"), "w") as handle:
+        handle.write("[Desktop Entry]\nName=Steam\nName[de]=Steam\nExec=/usr/bin/steam %U\n"
+                     "TryExec=/usr/bin/steam\nMimeType=x-scheme-handler/steam;\n"
+                     "Actions=Library;\n\n[Desktop Action Library]\nName=Library\n"
+                     "Exec=/usr/bin/steam steam://open/games\n")
+    check("off until chosen", game_mode.always_on(), False)
+    check("turned on", game_mode.set_always(True), (True, ""))
+    override = open(game_mode._override_path()).read()
+    check("Steam's entry runs the script", "Exec=%s %%U" % game_mode.script_path() in override, True)
+    check("and keeps its name, translations and steam:// handler",
+          all(line in override for line in ("Name=Steam", "Name[de]=Steam",
+                                             "MimeType=x-scheme-handler/steam;")), True)
+    check("its actions still go to Steam itself",
+          "Exec=/usr/bin/steam steam://open/games" in override, True)
+    check("without a TryExec", "TryExec" in override, False)
+    plain = open(game_mode._plain_path()).read()
+    check("the ordinary window keeps an entry",
+          "Name=Steam (Desktop)" in plain and "Exec=/usr/bin/steam %U" in plain, True)
+    check("the separate Game Mode entry is hidden, not doubled",
+          "NoDisplay=true" in open(game_mode.desktop_path()).read(), True)
+    check("on", game_mode.always_on(), True)
+    check("turned off", game_mode.set_always(False), (True, ""))
+    check("Steam's entry is the system one again", os.path.exists(game_mode._override_path()), False)
+    check("and the extra entry is gone", os.path.exists(game_mode._plain_path()), False)
+    check("Game Mode is listed again", "NoDisplay=false" in open(game_mode.desktop_path()).read(), True)
+
+    section("a steam.desktop that is not ours")
+    with open(game_mode._override_path(), "w") as handle:
+        handle.write("[Desktop Entry]\nName=My Steam\nExec=steam -silent\n")
+    ok, error = game_mode.set_always(True)
+    check("is refused", ok, False)
+    check("and left exactly as it was",
+          open(game_mode._override_path()).read(), "[Desktop Entry]\nName=My Steam\nExec=steam -silent\n")
+    game_mode.set_always(False)
+    check("turning off does not delete it either", os.path.exists(game_mode._override_path()), True)
+    os.remove(game_mode._override_path())
+
+    section("at start, and on uninstall")
+    check("a start never replaces Steam's icon unasked", game_mode.sync(), (False, ""))
+    check("still off", game_mode.always_on(), False)
+    game_mode.set_always(True)
+    check("one the user turned on is kept up to date", game_mode.sync(), (True, ""))
+    stamp = os.stat(game_mode._override_path()).st_mtime_ns
+    game_mode.sync()
+    check("and an unchanged one is not rewritten",
+          os.stat(game_mode._override_path()).st_mtime_ns, stamp)
+    hardware._dmi = _deck
+    check("a Deck's start does nothing", game_mode.sync(), (False, ""))
+    hardware._dmi = _desktop
+    game_mode.uninstall()
+    check("uninstall leaves none of the three",
+          [os.path.exists(path) for path in (game_mode._override_path(), game_mode._plain_path(),
+                                             game_mode.desktop_path())], [False, False, False])
+
+    section("the launcher asks for Game Mode on a desktop only")
+    check("a desktop's gate asks", "gamemode" in launch_gate.launch_gate(), True)
+    hardware._dmi = _deck
+    check("a Deck's does not", "gamemode" in launch_gate.launch_gate(), False)
 finally:
-    hardware._dmi, appenv.ROOT, appenv.APP_DIR = _real
+    (hardware._dmi, appenv.ROOT, appenv.APP_DIR, game_mode._refresh_menu,
+     launch_gate.LAUNCH_GATE_DIR) = _real
     for name, value in _saved.items():
         if value is None:
             os.environ.pop(name, None)

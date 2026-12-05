@@ -15,6 +15,7 @@ import plugin_base
 import emulators
 import fileserver
 import findfiles
+import launch_gate
 import launchers
 import libretro_meta
 import ra_cores
@@ -421,6 +422,9 @@ class Shortcuts(plugin_base.PluginContext):
         happened. Consumed by reading.
         """
         others = await self._run(launchers.take_bounce, app_id)
+        # On a desktop the same gate also stops a launch outside Game Mode.
+        if others == launch_gate.GAME_MODE_BOUNCE:
+            return {"bounced": False, "game_mode": True, "others": ""}
         return {"bounced": bool(others), "others": others}
 
     async def approve_launch(self, app_id: int) -> dict:

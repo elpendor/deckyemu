@@ -13,6 +13,7 @@ import time
 import appenv
 
 import emulator_catalog
+import hardware
 import sysenv
 
 
@@ -45,7 +46,7 @@ if [ -n "$_dke_self" ]; then
   _dke_ok=$(find "$_dke_gate/approved-$_dke_self" -newermt '-{approved} seconds' 2>/dev/null)
   rm -f "$_dke_gate/approved-$_dke_self" 2>/dev/null
   if [ -z "$_dke_ok" ]; then
-    _dke_others=$(pgrep -af 'SteamLaunch AppId=' 2>/dev/null \
+{gamemode}    _dke_others=$(pgrep -af 'SteamLaunch AppId=' 2>/dev/null \
       | sed -n 's/.*AppId=\([0-9][0-9]*\).*/\1/p' \
       | grep -v "^$_dke_self\$" | sort -u | tr '\n' ' ')
     if [ -n "$(printf %s "$_dke_others" | tr -d ' ')" ]; then
@@ -58,6 +59,23 @@ if [ -n "$_dke_self" ]; then
 fi
 """
 
+
+# A desktop's Steam outside gamescope, which would run the game without the
+# Steam button's menu (game_mode.py). Spliced into the gate above on a desktop
+# only. Fails open like the rest: no pid or an unreadable environment lets the
+# game start.
+_GAME_MODE_GATE = r"""    _dke_steam=$(cat '{steampid}' 2>/dev/null)
+    if [ -n "$_dke_steam" ] \
+        && [ -r "/proc/$_dke_steam/environ" ] \
+        && ! tr '\0' '\n' < "/proc/$_dke_steam/environ" | grep -q '^GAMESCOPE_WAYLAND_DISPLAY='; then
+      mkdir -p "$_dke_gate" 2>/dev/null
+      printf gamemode > "$_dke_gate/bounced-$_dke_self" 2>/dev/null
+      exit 0
+    fi
+"""
+
+#: What the Game Mode gate writes in place of the running games' ids.
+GAME_MODE_BOUNCE = "gamemode"
 
 #: The most a launch will wait to be woken, in seconds: a watchdog, generous
 #: because a person may be reading a dialog. A plugin that is gone is caught by
@@ -171,8 +189,14 @@ def took_off(app_id):
 
 
 def launch_gate():
-    """The two-games gate, with this install's paths in it."""
-    return (_LAUNCH_GATE.replace("{gate}", LAUNCH_GATE_DIR)
+    """The two-games gate, with this install's paths in it.
+
+    On a desktop it asks for Game Mode first; a Deck is always in it.
+    """
+    game_mode = "" if hardware.detect()["deck"] else _GAME_MODE_GATE.replace(
+        "{steampid}", os.path.join(sysenv.user_home(), ".steam", "steam.pid"))
+    return (_LAUNCH_GATE.replace("{gamemode}", game_mode)
+            .replace("{gate}", LAUNCH_GATE_DIR)
             .replace("{approved}", str(APPROVAL_SECONDS)))
 
 

@@ -137,6 +137,9 @@ class Service:
             appenv.logger.warning("Turned on Steam's debugging port; it takes effect when Steam next starts")
         if game_mode.install():
             appenv.logger.info("Steam (Game Mode) is in the app menu: %s", game_mode.desktop_path())
+            ok, error = game_mode.sync()
+            if not ok and error:
+                appenv.logger.warning("Steam's icon does not open Game Mode: %s", error)
         if sysenv.only_flatpak_steam():
             appenv.logger.warning(
                 "Only the Flatpak build of Steam is installed. Its sandbox cannot run "
@@ -487,6 +490,12 @@ def uninstall():
     for link in (selfupdate.CURRENT, selfupdate.PREVIOUS, selfupdate.PENDING):
         if os.path.lexists(link):
             os.remove(link)
+    # Before the versions go: it is their code that knows these files.
+    try:
+        import game_mode
+        game_mode.uninstall()
+    except Exception as error:  # noqa: BLE001 -- uninstalling goes on regardless
+        print("Could not remove Steam's Game Mode entries: %s" % error)
     shutil.rmtree(selfupdate.APP, ignore_errors=True)
     shutil.rmtree(os.path.join(appenv.ROOT, "run"), ignore_errors=True)
     for name in selfupdate.STABLE + ("rolled-back.json",):

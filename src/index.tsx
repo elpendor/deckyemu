@@ -344,7 +344,9 @@ function Content() {
 
         {/* Right under the status: on a desktop outside Game Mode, every game's
             Steam menu and controller depend on it. */}
-        {status.needs_game_mode && <GameModeRow />}
+        {status.needs_game_mode && (
+          <GameModeRow gamescopeMissing={!!status.gamescope_missing} />
+        )}
 
         {/* Only when there is something to say. This exists because the problem
             it reports cannot be found by looking: a shortcut whose launcher and

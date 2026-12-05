@@ -159,7 +159,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #      undone
 #  58  a flatpak gets no Wayland, so it draws through gamescope's X11 on a
 #      desktop too
-FORMAT_VERSION = 58
+#  59  on a desktop, a launch with Steam outside gamescope stops and asks for
+#      Game Mode
+FORMAT_VERSION = 59
 
 
 def _slug(title):

@@ -281,7 +281,9 @@ def stored_keys():
 #: necessary was a credential -- and because `get_settings` merges whatever is
 #: stored over the defaults, so a key nothing declares any more is still handed
 #: to every reader, including the frontend.
-REMOVED_SETTINGS = ("github_token",)
+# steam_game_mode_always: a desktop's Steam icon opens Game Mode, which is not
+# a choice -- DeckyEmu needs it (game_mode.sync). Lived for one dev build.
+REMOVED_SETTINGS = ("github_token", "steam_game_mode_always")
 
 
 def forget_removed():

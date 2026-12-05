@@ -938,6 +938,8 @@ export const clearLibrary = callable<[], ClearedLibrary>("clear_library");
 export interface LaunchBounce {
   bounced: boolean;
   others: string;
+  /** On a desktop: stopped because Steam is outside Game Mode. */
+  game_mode?: boolean;
 }
 
 export const launchBounced = callable<[appId: number], LaunchBounce>("launch_bounced");

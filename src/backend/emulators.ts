@@ -22,6 +22,8 @@ export interface RetroArchStatus {
    * and controller do not reach a flatpak emulator. See py_modules/game_mode.
    */
   needs_game_mode?: boolean;
+  /** With `needs_game_mode`: gamescope is not installed, so it cannot start. */
+  gamescope_missing?: boolean;
   kind: "" | "flatpak" | "native" | "appimage";
   exe: string;
   config_dir: string;
@@ -192,8 +194,26 @@ export const removeEmulator = callable<
   { ok: boolean; error?: string }
 >("remove_emulator");
 
-/** Restart Steam inside gamescope, as on a Deck. Closes this Steam. */
-export const startGameMode = callable<[], { ok: boolean; error?: string }>("start_game_mode");
+/**
+ * Restart Steam inside gamescope, as on a Deck. Closes this Steam. With
+ * `always`, Steam's icon opens Game Mode from then on.
+ */
+export const startGameMode = callable<[always?: boolean], { ok: boolean; error?: string }>(
+  "start_game_mode",
+);
+
+/** Whether Steam's icon opens Game Mode; `available` is false on a Deck. */
+export const getGameModeAlways = callable<
+  [],
+  { available: boolean; on: boolean; gamescope_missing?: boolean }
+>(
+  "get_game_mode_always",
+);
+
+/** Make Steam's icon open Game Mode, or the usual window again. */
+export const setGameModeAlways = callable<[on: boolean], { ok: boolean; error?: string }>(
+  "set_game_mode_always",
+);
 
 /** "Deck" or "PC": what the panel's text calls this machine. */
 export const getDeviceWord = callable<[], string>("get_device_word");

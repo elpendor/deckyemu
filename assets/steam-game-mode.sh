@@ -7,7 +7,28 @@
 # included. Without gamescope both depend on Steam's overlay loading inside
 # the game, which never happens in a flatpak. See sysenv.steam_in_gamescope.
 #
-# Installed by DeckyEmu on a desktop, with an app-menu entry that runs it.
+# Installed by DeckyEmu on a desktop, with an app-menu entry that runs it. With
+# "Always open Steam in Game Mode" on, Steam's own app-menu entry runs it too
+# (game_mode.set_always), so it also has to behave as plain `steam` would.
+
+# A steam:// link: the app-menu entry is the handler for those, and they are
+# for whichever Steam is running, so they go straight to it.
+if [ "$#" -gt 0 ]; then
+  exec steam "$@"
+fi
+
+# Already in Game Mode: nothing to restart. `steam` hands over to the running
+# copy, as clicking the icon of a running Steam always has.
+pid=$(cat "$HOME/.steam/steam.pid" 2>/dev/null)
+if [ -n "$pid" ] && tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
+    | grep -q '^GAMESCOPE_WAYLAND_DISPLAY='; then
+  exec steam
+fi
+
+# No gamescope: ordinary Steam rather than nothing. The panel says why.
+if ! command -v gamescope >/dev/null 2>&1; then
+  exec steam
+fi
 
 # The primary display's size and refresh rate, so the session fills it at full
 # speed: nested gamescope otherwise draws 1280x720 at 60Hz. Read through
@@ -47,5 +68,17 @@ fi
 
 # No -steamos3: on a desktop it moves Steam to the Steam Deck's client branch,
 # and that client crashed here (Fedora, Dec 2026).
+#
+# Not `exec`: a gamescope that fails to start (a driver update, a bad mode)
+# would otherwise leave no Steam at all, with the desktop one already closed.
+# One that ends within seconds and with an error is taken as that, and ordinary
+# Steam starts instead. Leaving Game Mode from Steam's own menu ends gamescope
+# with no error, and stays closed.
+started=$(date +%s)
 # shellcheck disable=SC2086
-exec gamescope $args -- steam -gamepadui
+gamescope $args -- steam -gamepadui
+status=$?
+if [ "$status" -ne 0 ] && [ $(( $(date +%s) - started )) -lt 20 ]; then
+  exec steam
+fi
+exit "$status"

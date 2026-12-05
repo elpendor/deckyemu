@@ -49,13 +49,18 @@ Mode does that.
 
 DeckyEmu also runs on a Linux PC, with Steam in **Game Mode**: Big Picture
 inside gamescope, the way a Steam Deck runs it. Install DeckyEmu with the same
-command in a terminal, then open **Steam (Game Mode)** from your app menu.
+command in a terminal. You need gamescope installed (on Fedora,
+`sudo dnf install gamescope`).
 
 Game Mode is what makes the Steam button's menu and your controller work in
-games. Without it, Steam can't reach emulators installed as Flatpaks, which is
-most of them. DeckyEmu adds the app-menu entry, and the panel offers to restart
-Steam in Game Mode when it isn't. You need gamescope installed (on Fedora,
-`sudo dnf install gamescope`).
+games, and DeckyEmu doesn't work properly without it: Steam can't reach
+emulators installed as Flatpaks otherwise, which is most of them. While Steam is
+outside Game Mode, the panel shows **Switch to Game Mode**, and starting one of
+your games asks for it first. Either way you get the same dialog: it restarts
+Steam in Game Mode, and **Always open Steam in Game Mode**, if you turn it on, makes Steam's own icon open it from then on, with **Steam (Desktop)** in
+your app menu for the usual window. You can change that later in **Settings →
+Library**, and uninstalling DeckyEmu puts Steam's icon back. If gamescope fails
+to start, you get the usual window instead of no Steam at all.
 
 Steam has to be your distribution's own package. The Flatpak build of Steam
 can't run the games DeckyEmu adds, because its sandbox keeps them out.

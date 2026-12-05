@@ -7,6 +7,7 @@ import {
   sourceNoticeShown,
 } from "./backend";
 import { showFixNotice } from "./FixNoticeModal";
+import { showGameModeSetup } from "./GameModeSetupModal";
 import { showLaunchConflict } from "./LaunchConflictModal";
 import { showMissingPiece } from "./MissingPieceModal";
 import type { MissingPiece } from "./missingPiece";
@@ -55,6 +56,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * that stop at the first yes.
  */
 type Stopped =
+  | { reason: "gamemode" }
   | { reason: "conflict"; others: string }
   | { reason: "missing"; piece: MissingPiece; name: string };
 
@@ -70,6 +72,7 @@ async function waitForStop(appId: number): Promise<Stopped | null> {
         launchBounced(appId),
         launchMissing(appId),
       ]);
+      if (conflict?.game_mode) return { reason: "gamemode" };
       if (conflict?.bounced) return { reason: "conflict", others: conflict.others ?? "" };
       if (missing?.missing)
         return { reason: "missing", piece: missing.missing, name: missing.name ?? "" };
@@ -169,6 +172,10 @@ async function handleLaunch(appId: number): Promise<void> {
   const stopped = await waitForStop(appId);
   if (stopped === null) return;
 
+  if (stopped.reason === "gamemode") {
+    showGameModeSetup(game.title);
+    return;
+  }
   if (stopped.reason === "missing") {
     showMissingPiece(stopped.piece, game.title, stopped.name);
     return;

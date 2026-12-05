@@ -44,6 +44,7 @@ import { logError } from "./logError";
 import { openModal } from "./modalStack";
 import { showFailure } from "./showFailure";
 import { device } from "./device";
+import { GameModeSetting } from "./GameModeRow";
 
 interface Props {
   onRefresh: () => void;
@@ -487,6 +488,10 @@ export function LibraryPanel({ onRefresh }: Props) {
             Check the library
           </ButtonItem>
         </PanelSectionRow>
+
+        {/* A PC only. Here because it is about how Steam's library is opened,
+            and the panel's setup row goes away once Steam is in Game Mode. */}
+        <GameModeSetting />
       </PanelSection>
 
       {/* Where saves go and whether they are there, in one row; the copy

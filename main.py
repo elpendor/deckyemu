@@ -531,9 +531,35 @@ class Plugin(
         """"Deck" or "PC", for the panel's text; see `hardware.word`."""
         return await self._run(hardware.word)
 
-    async def start_game_mode(self):
-        """Restart Steam inside gamescope; see `game_mode`."""
+    async def start_game_mode(self, always=False):
+        """Restart Steam inside gamescope; see `game_mode`.
+
+        `always` is the setup dialog's "Always open Steam in Game Mode",
+        applied first so the restart is the last thing this does. A failure
+        there is logged and does not stop the restart.
+        """
+        if always:
+            ok, error = await self._run(game_mode.set_always, True)
+            if not ok:
+                appenv.logger.warning("Steam's icon not changed: %s", error)
         ok, error = await self._run(game_mode.start)
+        return {"ok": ok, "error": error}
+
+    async def get_game_mode_always(self):
+        """Whether Steam's icon opens Game Mode, read off the app menu itself.
+
+        `available` is false on a Deck, which has nothing to change.
+        `gamescope_missing` is for the setup dialog: without gamescope a
+        restart can only fail, so it says what to install instead.
+        """
+        deck = await self._run(lambda: hardware.detect()["deck"])
+        on = False if deck else await self._run(game_mode.always_on)
+        missing = False if deck else await self._run(game_mode.gamescope_missing)
+        return {"available": not deck, "on": on, "gamescope_missing": missing}
+
+    async def set_game_mode_always(self, on):
+        """Steam's icon opens Game Mode, or the desktop window again."""
+        ok, error = await self._run(game_mode.set_always, bool(on))
         return {"ok": ok, "error": error}
 
     async def get_status(self):
@@ -571,10 +597,12 @@ class Plugin(
             # A desktop's Steam outside gamescope: the panel says how to fix it.
             self._run(game_mode.needed),
         )
+        gamescope_missing = needs_game_mode and await self._run(game_mode.gamescope_missing)
         if not self._install:
             return {
                 "found": False,
                 "needs_game_mode": needs_game_mode,
+                "gamescope_missing": gamescope_missing,
                 "kind": "",
                 "exe": "",
                 "config_dir": "",
@@ -589,6 +617,7 @@ class Plugin(
         return {
             "found": True,
             "needs_game_mode": needs_game_mode,
+            "gamescope_missing": gamescope_missing,
             "kind": self._install["kind"],
             "exe": self._install["exe"],
             "config_dir": self._install["config_dir"],
