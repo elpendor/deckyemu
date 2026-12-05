@@ -30,31 +30,60 @@ if ! command -v gamescope >/dev/null 2>&1; then
   exec steam
 fi
 
-# The primary display's size and refresh rate, so the session fills it at full
-# speed: nested gamescope otherwise draws 1280x720 at 60Hz. Read through
-# XWayland, which every desktop this targets has: the current mode line
-# ("2560x1440  239.88*+") of the primary output, else of the first connected
-# one.
-mode=$(xrandr --current 2>/dev/null | awk '
-  / connected/ { out++; primary = ($0 ~ / primary /); next }
-  /^[^ ]/ { out = 0 }
-  out && /\*/ { if (primary) { print; done = 1; exit } if (!first) first = $0 }
-  END { if (!done && first) print first }
+# The screens, primary first: the order SDL's X11 driver numbers them, so a
+# line's position is its --display-index. Read through XWayland, which every
+# desktop this targets has. Each line: name, size, refresh rate. Saved for the
+# panel, which lists them and writes the one picked to game-mode-display.
+here=$(dirname "$0")
+screens=$(xrandr --current 2>/dev/null | awk '
+  / connected/ { name = $1; primary = ($0 ~ / primary /); next }
+  /^[^ ]/ { name = "" }
+  name != "" && /\*/ {
+    rate = ""
+    for (i = 2; i <= NF; i++) if ($i ~ /\*/) { rate = $i; gsub(/[*+]/, "", rate) }
+    line = name " " $1 " " rate
+    if (primary) first = line; else rest = rest line "\n"
+    name = ""
+  }
+  END { if (first != "") print first; printf "%s", rest }
 ')
-size=$(printf '%s\n' "$mode" | awk '{ print $1 }')
-rate=$(printf '%s\n' "$mode" | grep -o '[0-9.]*\*' | head -1 | tr -d '*')
+printf '%s\n' "$screens" > "$here/game-mode-screens" 2>/dev/null
+
+# The one picked in the panel, if it is connected; else the primary. Pinned
+# with gamescope's SDL backend: its default Wayland one leaves the screen to
+# the desktop, which moved Game Mode to whichever screen was clicked last,
+# each time a game closed (KDE, Dec 2026). SDL places it once, by index.
+wanted=$(cat "$here/game-mode-display" 2>/dev/null)
+index=0
+chosen=$(printf '%s\n' "$screens" | head -1)
+n=0
+for name in $(printf '%s\n' "$screens" | awk '{ print $1 }'); do
+  if [ -n "$wanted" ] && [ "$name" = "$wanted" ]; then
+    index=$n
+    chosen=$(printf '%s\n' "$screens" | sed -n "$((n + 1))p")
+  fi
+  n=$((n + 1))
+done
+size=$(printf '%s\n' "$chosen" | awk '{ print $2 }')
+rate=$(printf '%s\n' "$chosen" | awk '{ print $3 }')
 width=${size%x*}
 height=${size#*x}
 
+# The size and refresh rate, so the session fills the screen at full speed:
+# nested gamescope otherwise draws 1280x720 at 60Hz.
 args="-e -f"
 case "$width$height" in
   *[!0-9]*|"") ;;
   *) args="$args -W $width -H $height" ;;
 esac
 case "$rate" in
-  "") ;;
+  ""|*[!0-9.]*) ;;
   *) args="$args -r $(printf '%.0f' "$rate")" ;;
 esac
+pin=""
+if [ -n "$chosen" ]; then
+  pin="--backend sdl --display-index $index"
+fi
 
 # Steam runs one copy at a time: the one on the desktop has to close first.
 if pgrep -x steam >/dev/null 2>&1; then
@@ -74,11 +103,24 @@ fi
 # One that ends within seconds and with an error is taken as that, and ordinary
 # Steam starts instead. Leaving Game Mode from Steam's own menu ends gamescope
 # with no error, and stays closed.
+#
+# Pinned first. A gamescope that cannot start that way (a build without the
+# SDL backend, no X11) is tried the default way, which only loses the pin.
+# SDL_VIDEODRIVER is for gamescope's own window; Steam and the games inside
+# do not get it.
+ended_early() {
+  [ "$status" -ne 0 ] && [ $(( $(date +%s) - started )) -lt 20 ]
+}
+if [ -n "$pin" ]; then
+  started=$(date +%s)
+  # shellcheck disable=SC2086
+  SDL_VIDEODRIVER=x11 gamescope $pin $args -- env -u SDL_VIDEODRIVER steam -gamepadui
+  status=$?
+  ended_early || exit "$status"
+fi
 started=$(date +%s)
 # shellcheck disable=SC2086
 gamescope $args -- steam -gamepadui
 status=$?
-if [ "$status" -ne 0 ] && [ $(( $(date +%s) - started )) -lt 20 ]; then
-  exec steam
-fi
-exit "$status"
+ended_early || exit "$status"
+exec steam

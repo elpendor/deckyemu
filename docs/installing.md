@@ -63,6 +63,11 @@ app menu opens the usual window. You can change that later in **Settings →
 Library**, and uninstalling DeckyEmu puts Steam's icon back. If gamescope fails
 to start, you get the usual window instead of no Steam at all.
 
+With more than one screen, Game Mode opens on your desktop's primary screen
+and stays there when a game closes. To use another one, pick it under **Game
+Mode screen** in **Settings → Library**; it applies the next time Game Mode
+starts. That setting appears once Game Mode has started at least once.
+
 Steam has to be your distribution's own package. The Flatpak build of Steam
 can't run the games DeckyEmu adds, because its sandbox keeps them out.
 

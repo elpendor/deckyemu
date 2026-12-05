@@ -236,6 +236,9 @@ try:
     check("a Deck's panel, without asking", hardware.screen_size(), (1280, 800))
     hardware._dmi = lambda name: {"sys_vendor": "ASUS"}.get(name, "")
     check("a desktop's primary output, not the first one", hardware.screen_size(), (2560, 1440))
+    check("the screen picked for Game Mode, when it is connected",
+          hardware.screen_size("DP-1"), (1920, 1080))
+    check("not one that is unplugged", hardware.screen_size("HDMI-1"), (2560, 1440))
     _answer["out"] = _XRANDR.replace(" primary", "")
     check("else the first connected output", hardware.screen_size(), (1920, 1080))
     _answer["out"] = None
@@ -245,6 +248,14 @@ try:
           emu_config._expand({"XResolution": emu_config.SCREEN_WIDTH_TOKEN,
                               "YResolution": emu_config.SCREEN_HEIGHT_TOKEN}),
           {"XResolution": "2560", "YResolution": "1440"})
+    _real_chosen = emu_config.game_mode.chosen_screen
+    emu_config.game_mode.chosen_screen = lambda: "DP-1"
+    try:
+        check("and they follow the screen picked for Game Mode",
+              emu_config._expand({"XResolution": emu_config.SCREEN_WIDTH_TOKEN}),
+              {"XResolution": "1920"})
+    finally:
+        emu_config.game_mode.chosen_screen = _real_chosen
 finally:
     hardware.subprocess.run = _real_run
     hardware._dmi = _real_dmi

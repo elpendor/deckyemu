@@ -116,6 +116,61 @@ def gamescope_missing():
     return not shutil.which("gamescope")
 
 
+#: What the Game Mode script saw last time it ran: the screens, primary
+#: first, one per line as "name size rate". Read here rather than asked of
+#: the desktop, as the service may not run where xrandr can reach it.
+SCREENS_NAME = "game-mode-screens"
+
+#: The screen picked in the panel, by name; absent means the primary.
+DISPLAY_NAME = "game-mode-display"
+
+
+def screens():
+    """[{name, size, rate, primary}] as the script last saw them."""
+    found = []
+    try:
+        with open(os.path.join(appenv.ROOT, SCREENS_NAME), encoding="utf-8") as handle:
+            lines = [line.split() for line in handle if line.strip()]
+    except OSError:
+        return []
+    for index, parts in enumerate(lines):
+        found.append({
+            "name": parts[0],
+            "size": parts[1] if len(parts) > 1 else "",
+            "rate": parts[2] if len(parts) > 2 else "",
+            "primary": index == 0,
+        })
+    return found
+
+
+def chosen_screen():
+    """The screen picked for Game Mode, or "" for the primary."""
+    try:
+        with open(os.path.join(appenv.ROOT, DISPLAY_NAME), encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
+
+
+def choose_screen(name):
+    """Pick a screen for Game Mode by name; "" goes back to the primary.
+
+    Takes effect the next time Game Mode starts.
+    """
+    path = os.path.join(appenv.ROOT, DISPLAY_NAME)
+    name = (name or "").strip()
+    try:
+        if not name:
+            if os.path.exists(path):
+                os.remove(path)
+            return True, ""
+        os.makedirs(appenv.ROOT, exist_ok=True)
+        _write(path, name + "\n")
+    except OSError as error:
+        return False, str(error)
+    return True, ""
+
+
 def needed():
     """True on a desktop whose Steam is running outside gamescope."""
     return not hardware.detect()["deck"] and not sysenv.steam_in_gamescope()

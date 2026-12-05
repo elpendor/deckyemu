@@ -38,6 +38,7 @@ import os
 import re
 
 import appenv
+import game_mode
 import hardware
 
 import jsonstore
@@ -1059,7 +1060,7 @@ def _expand(value):
         if XENIA_PROFILE_TOKEN in value:
             value = value.replace(XENIA_PROFILE_TOKEN, _xenia_profile())
         if SCREEN_WIDTH_TOKEN in value or SCREEN_HEIGHT_TOKEN in value:
-            width, height = hardware.screen_size()
+            width, height = hardware.screen_size(game_mode.chosen_screen())
             value = value.replace(SCREEN_WIDTH_TOKEN, str(width))
             value = value.replace(SCREEN_HEIGHT_TOKEN, str(height))
         return value

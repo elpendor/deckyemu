@@ -557,6 +557,20 @@ class Plugin(
         missing = False if deck else await self._run(game_mode.gamescope_missing)
         return {"available": not deck, "on": on, "gamescope_missing": missing}
 
+    async def get_game_mode_screens(self):
+        """The screens Game Mode can open on, and the one picked ("" is the
+        primary). Empty until Game Mode has started once. See `game_mode`."""
+        deck = await self._run(lambda: hardware.detect()["deck"])
+        if deck:
+            return {"screens": [], "chosen": ""}
+        return {"screens": await self._run(game_mode.screens),
+                "chosen": await self._run(game_mode.chosen_screen)}
+
+    async def set_game_mode_screen(self, name):
+        """Open Game Mode on this screen from its next start; "" for the primary."""
+        ok, error = await self._run(game_mode.choose_screen, str(name or ""))
+        return {"ok": ok, "error": error}
+
     async def set_game_mode_always(self, on):
         """Steam's icon opens Game Mode, or the desktop window again."""
         ok, error = await self._run(game_mode.set_always, bool(on))

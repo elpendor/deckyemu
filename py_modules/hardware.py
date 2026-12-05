@@ -118,11 +118,12 @@ DECK_SCREEN = (1280, 800)
 _MODE_RE = re.compile(r"^\s+(\d+)x(\d+)\S*\s.*\*")
 
 
-def screen_size():
+def screen_size(output=""):
     """(width, height) of the screen games are drawn on.
 
-    A Deck's panel, known without asking. Elsewhere the primary output's
-    current mode, else the first connected output's, read through XWayland as
+    A Deck's panel, known without asking. Elsewhere `output`'s current mode
+    (the screen picked for Game Mode) if it is connected, else the primary's,
+    else the first connected output's, read through XWayland as
     `steam-game-mode.sh` reads it, since that is the size it gives gamescope.
     The Deck's size when there is no answer, which is what it always was.
     """
@@ -133,12 +134,13 @@ def screen_size():
                              text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return DECK_SCREEN
-    first = primary = None
-    connected = is_primary = False
+    first = primary = picked = None
+    connected = is_primary = is_picked = False
     for line in out.splitlines():
         if not line.startswith(" "):
             connected = " connected" in line
             is_primary = " primary " in line
+            is_picked = bool(output) and line.split(" ", 1)[0] == output
             continue
         match = _MODE_RE.match(line)
         if connected and match:
@@ -146,7 +148,9 @@ def screen_size():
             first = first or size
             if is_primary:
                 primary = primary or size
-    return primary or first or DECK_SCREEN
+            if is_picked:
+                picked = picked or size
+    return picked or primary or first or DECK_SCREEN
 
 
 def describe():

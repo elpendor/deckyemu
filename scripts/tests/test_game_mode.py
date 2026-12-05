@@ -111,7 +111,8 @@ try:
     # whether gamescope "is installed" is up to each case.
     stubs = os.path.join(_home, "bin")
     os.makedirs(stubs)
-    for tool in ("sh", "cat", "tr", "grep", "date", "awk", "head", "sleep"):
+    for tool in ("sh", "cat", "tr", "grep", "date", "awk", "head", "sleep", "dirname", "sed",
+                 "env"):
         found = shutil.which(tool)
         if found:
             os.symlink(found, os.path.join(stubs, tool))
@@ -131,7 +132,9 @@ try:
             os.remove(gamescope_path)
         if gamescope is not None:
             stub("gamescope", gamescope)
-        subprocess.run(["sh", os.path.join(_REPO, "assets", game_mode.SCRIPT_NAME)] + list(args),
+        # Run from a copy, as installed: it keeps its notes beside itself.
+        shutil.copyfile(os.path.join(_REPO, "assets", game_mode.SCRIPT_NAME), game_mode.script_path())
+        subprocess.run(["sh", game_mode.script_path()] + list(args),
                        env={"PATH": stubs, "HOME": _home}, timeout=30, check=False)
         ran = open(log).read().splitlines() if os.path.exists(log) else []
         return [line for line in ran if line.split(" ")[0] in ("steam", "gamescope")]
@@ -149,6 +152,41 @@ try:
           run_script(gamescope="exit 1"), ["gamescope -e -f -- steam -gamepadui", "steam "])
     check("leaving Game Mode normally starts nothing else",
           run_script(gamescope="exit 0"), ["gamescope -e -f -- steam -gamepadui"])
+
+    section("which screen it opens on")
+    # Left to the desktop, the window followed the last click to the other
+    # screen each time a game closed (KDE, Dec 2026). The primary is listed
+    # second here, as xrandr lists by connector, not by primary.
+    stub("xrandr", "cat <<'EOF'\n"
+         "Screen 0: minimum 16 x 16, current 4480 x 1440, maximum 32767 x 32767\n"
+         "DP-1 connected 1920x1080+0+0 (normal) 527mm x 296mm\n"
+         "   1920x1080     59.96*+\n"
+         "   1280x720      59.86  \n"
+         "DP-2 connected primary 2560x1440+1920+0 (normal) 597mm x 336mm\n"
+         "   2560x1440    239.88*+ 143.97\n"
+         "HDMI-1 disconnected (normal left inverted right x axis y axis)\n"
+         "EOF")
+    pinned = "gamescope --backend sdl --display-index %d -e -f -W %s -H %s -r %s -- env -u SDL_VIDEODRIVER steam -gamepadui"
+    check("the desktop's primary, pinned, at its size and rate",
+          run_script(gamescope="exit 0"), [pinned % (0, 2560, 1440, 240)])
+    check("its list is kept for the panel, primary first",
+          [screen["name"] for screen in game_mode.screens()], ["DP-2", "DP-1"])
+    check("with sizes and rates", game_mode.screens()[1],
+          {"name": "DP-1", "size": "1920x1080", "rate": "59.96", "primary": False})
+    check("the panel's pick is saved", game_mode.choose_screen("DP-1"), (True, ""))
+    check("and read back", game_mode.chosen_screen(), "DP-1")
+    check("the picked screen is the one used, at its own size and rate",
+          run_script(gamescope="exit 0"), [pinned % (1, 1920, 1080, 60)])
+    game_mode.choose_screen("HDMI-9")
+    check("a picked screen since unplugged falls back to the primary",
+          run_script(gamescope="exit 0"), [pinned % (0, 2560, 1440, 240)])
+    check("the primary again", game_mode.choose_screen(""), (True, ""))
+    check("forgets the pick", game_mode.chosen_screen(), "")
+    check("a gamescope that cannot start pinned is tried without the pin, then Steam",
+          run_script(gamescope="exit 1"),
+          [pinned % (0, 2560, 1440, 240), "gamescope -e -f -W 2560 -H 1440 -r 240 -- steam -gamepadui",
+           "steam "])
+    stub("xrandr", "exit 0")
 
     section("Steam's own icon opening Game Mode")
     hardware._dmi = _desktop

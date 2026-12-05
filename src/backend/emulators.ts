@@ -198,22 +198,42 @@ export const removeEmulator = callable<
  * Restart Steam inside gamescope, as on a Deck. Closes this Steam. With
  * `always`, Steam's icon opens Game Mode from then on.
  */
-export const startGameMode = callable<[always?: boolean], { ok: boolean; error?: string }>(
-  "start_game_mode",
-);
+export const startGameMode = callable<
+  [always?: boolean],
+  { ok: boolean; error?: string }
+>("start_game_mode");
 
 /** Whether Steam's icon opens Game Mode; `available` is false on a Deck. */
 export const getGameModeAlways = callable<
   [],
   { available: boolean; on: boolean; gamescope_missing?: boolean }
->(
-  "get_game_mode_always",
-);
+>("get_game_mode_always");
 
 /** Make Steam's icon open Game Mode, or the usual window again. */
-export const setGameModeAlways = callable<[on: boolean], { ok: boolean; error?: string }>(
-  "set_game_mode_always",
-);
+export const setGameModeAlways = callable<
+  [on: boolean],
+  { ok: boolean; error?: string }
+>("set_game_mode_always");
+
+/** A screen Game Mode can open on, as its script last saw it. */
+export interface GameModeScreen {
+  name: string;
+  size: string;
+  rate: string;
+  primary: boolean;
+}
+
+/** The screens, and the one picked ("" is the primary). */
+export const getGameModeScreens = callable<
+  [],
+  { screens: GameModeScreen[]; chosen: string }
+>("get_game_mode_screens");
+
+/** Open Game Mode on this screen from its next start; "" for the primary. */
+export const setGameModeScreen = callable<
+  [name: string],
+  { ok: boolean; error?: string }
+>("set_game_mode_screen");
 
 /** "Deck" or "PC": what the panel's text calls this machine. */
 export const getDeviceWord = callable<[], string>("get_device_word");
