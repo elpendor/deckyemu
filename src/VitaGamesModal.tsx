@@ -67,7 +67,7 @@ export function VitaGamesModal({ closeModal, onAdded }: Props) {
       {games?.length === 0 && (
         // Two different empty states, and telling them apart matters: one
         // means "go and install something", the other means "you are done".
-        <Field description="Nothing left to add — every game Vita3K has installed is already in your library. Install more from a .pkg in Add a game, or through Vita3K's own File > Install." />
+        <Field description="Every game Vita3K has installed is already in your library. Install more from a .pkg in Add a game, or with Vita3K's File > Install." />
       )}
 
       {games?.map((game) => (

@@ -301,7 +301,7 @@ export function DevPanel({ onChanged }: Props) {
     // Untitled: the sidebar already heads the tab "Reset".
     <PanelSection>
       <PanelSectionRow>
-        <Field description="Development build only. None of this exists in a release — the tab is compiled out and the backend refuses the calls." />
+        <Field description="Only in development builds; releases don't include this tab." />
       </PanelSectionRow>
 
       {error && (

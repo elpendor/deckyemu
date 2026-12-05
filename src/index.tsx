@@ -277,7 +277,7 @@ function Content() {
     return (
       <PanelSection title="DeckyEmu is not responding">
         <PanelSectionRow>
-          <Field description="No reply from DeckyEmu's backend after several tries. It restarts when it updates, and calls in flight at that moment are dropped, so this is expected right after an update." />
+          <Field description="DeckyEmu isn't answering. If it just updated, wait a moment and try again." />
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem

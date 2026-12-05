@@ -34,7 +34,7 @@ export function WorkaroundModal({
           <div>
             <div style={{ fontSize: "14px", fontWeight: 500 }}>
               {workaround.state === "retired"
-                ? "No longer needed — you can switch this off"
+                ? "No longer needed. You can switch this off"
                 : "Not running"}
             </div>
             <div style={{ fontSize: "13px", opacity: 0.8 }}>{workaround.note}</div>
@@ -53,9 +53,8 @@ export function WorkaroundModal({
           <div>
             <div style={{ fontSize: "14px", fontWeight: 500 }}>How it is applied</div>
             <div style={{ fontSize: "13px", opacity: 0.8 }}>
-              This one cannot be done from outside, so a corrected copy of the
-              emulator is made when it installs. The original is kept, and is
-              what runs whenever this is switched off.
+              DeckyEmu keeps a corrected copy of the emulator for this. Switch it
+              off and the original runs instead.
             </div>
           </div>
         )}

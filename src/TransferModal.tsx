@@ -1003,7 +1003,7 @@ export function TransferModal({
             matters. Close reads like it cancels, and a transfer running is
             exactly when somebody wants to put the Deck down. */}
         {running && codeFolded && uploads.length > 0 && (
-          <div style={MUTED}>Closing this is fine — transfers keep going.</div>
+          <div style={MUTED}>You can close this; transfers keep going.</div>
         )}
 
         {running && status && !codeFolded && (
@@ -1017,7 +1017,7 @@ export function TransferModal({
                 cancels. It does not, and a transfer still running is exactly
                 when someone wants to put the Deck down. */}
             Saving into {status.target_dir}. Stops after{" "}
-            {Math.round(status.idle_timeout / 60)} min idle — closing this is fine,
+            {Math.round(status.idle_timeout / 60)} min idle. You can close this;
             transfers keep going.
           </HandoffCode>
         )}

@@ -353,7 +353,7 @@ export function EmulatorEditorModal({ emulator, onSaved, closeModal }: Props) {
                 ? "Determines the boxart source and the collection name. Pick the system this emulator runs."
                 : selectedSystem.libretro
                   ? `Collections will call it "${selectedSystem.short}". Boxart from libretro thumbnails, or SteamGridDB if a key is set.`
-                  : `Collections will call it "${selectedSystem.short}". libretro has no thumbnails for this system, so boxart comes from SteamGridDB — a key is recommended.`
+                  : `Collections will call it "${selectedSystem.short}". libretro has no thumbnails for this system, so boxart comes from SteamGridDB, which needs a key.`
             }
           >
             System
@@ -377,7 +377,7 @@ export function EmulatorEditorModal({ emulator, onSaved, closeModal }: Props) {
         </div>
 
         <div style={FIELD_GAP}>
-          <Label hint="Added when 'Launch fullscreen' is on in Settings. Every emulator uses a different switch, so this is per-emulator — e.g. -f, -fullscreen, --no-gui.">
+          <Label hint="Added when Launch fullscreen is on in Settings. Each emulator uses its own switch, for example -f, -fullscreen or --no-gui.">
             Fullscreen switch
           </Label>
           <TextField

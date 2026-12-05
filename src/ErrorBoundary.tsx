@@ -79,9 +79,8 @@ export class ErrorBoundary extends Component<Props, State> {
           {this.state.message}
         </div>
         <div style={{ fontSize: "13px", opacity: 0.7 }}>
-          Nothing else in the plugin is affected, and nothing has been changed on
-          the device. The plugin log has the details, and Updates &rarr; Report a
-          problem will put them where you can read them.
+          The rest of DeckyEmu still works, and nothing on your device changed.
+          To send the details, use Updates &rarr; Report a problem.
         </div>
         <DialogButton onClick={this.retry}>Try again</DialogButton>
       </div>

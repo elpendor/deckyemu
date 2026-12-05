@@ -57,8 +57,8 @@ export function TransferCodeModal({
         <h1 style={{ margin: 0, fontSize: "23px" }}>Send from another device</h1>
 
         <HandoffCode url={url} shortUrl={shortUrl} pin={pin} pinLocked={pinLocked}>
-          Saving into {targetDir}. Stops after {idleMinutes} min idle — closing
-          this is fine, transfers keep going.
+          Saving into {targetDir}. Stops after {idleMinutes} min idle. You can
+          close this; transfers keep going.
         </HandoffCode>
 
         {/* A rule and a wider gap above it. A settings row under a block that

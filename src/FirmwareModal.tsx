@@ -23,8 +23,8 @@ export function FirmwareModal({ emulatorId, emulatorName, onReport, closeModal }
         {emulatorName}: BIOS and firmware
       </h1>
       <div style={{ opacity: 0.7, fontSize: "13px", marginBottom: "12px" }}>
-        Files only you can supply. They are never downloaded by DeckyEmu: send one
-        from another device and it is put where {emulatorName} reads it.
+        Files only you can supply. DeckyEmu never downloads them: send one from
+        another device and DeckyEmu puts it where {emulatorName} looks.
       </div>
       <FirmwarePanel only={emulatorId} onReport={onReport} />
     </ModalRoot>

@@ -105,12 +105,12 @@ export function InstallRetroArchPanel({ onInstalled, onRescan }: Props) {
     <PanelSection title="Install RetroArch">
       {flatpakAvailable === false ? (
         <PanelSectionRow>
-          <Field description="Flatpak is not available on this system, so RetroArch cannot be installed from here. Install it manually, then rescan." />
+          <Field description="This PC can't install apps from Flathub, so DeckyEmu can't install RetroArch. Install RetroArch yourself, then press Rescan." />
         </PanelSectionRow>
       ) : (
         <>
           <PanelSectionRow>
-            <Field description="RetroArch can be installed for your user from Flathub — no password needed. This downloads a few hundred megabytes." />
+            <Field description="Installs RetroArch from Flathub for your user, without asking for a password. It's a few hundred megabytes." />
           </PanelSectionRow>
 
           {running && (

@@ -182,7 +182,7 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
       if (!result.ok) {
         showFailure(
           "Could not remove RetroArch",
-          result.error ?? "flatpak did not say why.",
+          result.error ?? "The Flathub install failed without saying why.",
         );
         return;
       }
@@ -218,7 +218,7 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
       <ConfirmModal
         strTitle={deleteData ? "Uninstall RetroArch and delete its data?" : "Uninstall RetroArch?"}
         strDescription={
-          "This removes the RetroArch flatpak that was installed for your user. " +
+          "Removes RetroArch, which DeckyEmu installed for your user from Flathub. " +
           (deleteData
             ? "Its configuration, saves, save states and every core downloaded into it are deleted with it, and none of that can be recovered. "
             : "Configuration, saves, save states and downloaded cores are kept, so reinstalling picks up where you left off. ") +
@@ -259,7 +259,7 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
           <PanelSectionRow>
             <Field
               label="Not detected"
-              description="Install it below. If you would rather use something else, add a standalone emulator from the Emulators tab — cores and launch options appear here once RetroArch is installed."
+              description="Install it below. To use something else instead, add an emulator from the Emulators tab. Cores and launch options show up here once RetroArch is installed."
             />
           </PanelSectionRow>
         </PanelSection>
@@ -388,10 +388,10 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
                 build.reason
                   ? build.reason
                   : build.held
-                    ? `${buildName(build)} — updates will not move it until you release the hold.`
+                    ? `${buildName(build)}. Held: updates won't change it until you release the hold.`
                     : build.update_state === "available"
-                      ? `${buildName(build)} — a newer build is available.`
-                      : `${buildName(build)} — this is the newest build on Flathub.`
+                      ? `${buildName(build)}. A newer build is available.`
+                      : `${buildName(build)}. This is the newest build on Flathub.`
               }
             />
           </PanelSectionRow>
@@ -432,7 +432,7 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
               <PanelSectionRow>
                 <ToggleField
                   label="Also delete saves and configuration"
-                  description="Off: saves, save states, controller configs and downloaded cores are kept, and reinstalling picks up where you left off. On: all of it is deleted and cannot be recovered."
+                  description="Off: your saves, save states, controller settings and downloaded cores stay, so reinstalling picks up where you left off. On: all of it is deleted for good."
                   checked={deleteData}
                   onChange={setDeleteData}
                   disabled={removing}
@@ -445,7 +445,7 @@ export function RetroArchPanel({ status, onRefresh, reloadKey = 0 }: Props) {
                     layout="below"
                     onClick={confirmUninstall}
                     disabled={removing}
-                    description="Removes the RetroArch flatpak installed for your user. Games DeckyEmu added stay in Steam and start working again if you reinstall it. ROM files are never touched. Asks first."
+                    description="Removes RetroArch. Your games stay in Steam and work again if you reinstall it. Your ROMs are never touched."
                   >
                     {removing ? "Removing..." : "Uninstall RetroArch"}
                   </ButtonItem>

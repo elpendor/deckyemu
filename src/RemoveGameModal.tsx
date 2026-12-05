@@ -108,21 +108,21 @@ export function RemoveGameModal({ closeModal, game, onRemoved }: Props) {
       // sentence the user reads before pressing.
       strDescription={
         (extra?.kind === "rom"
-          ? `This deletes the Steam shortcut, its launcher script, and the ROM itself ` +
-            `— ${humanSize(extra.bytes)} from roms/${extra.folder}` +
+          ? `Deletes this game from Steam and deletes the ROM: ` +
+            `${humanSize(extra.bytes)} from roms/${extra.folder}` +
             ((extra.files?.length ?? 0) > 1
               ? `, all ${extra.files!.length} of its files. `
               : ". ") +
-            "Playing it again means sending it from another machine again. Save data is kept."
+            "To play it again you'll need to send it again. Your saves stay."
           : extra
-            ? `This deletes the Steam shortcut, its launcher script, and the game itself ` +
-              `— ${humanSize(extra.bytes)} from ${
+            ? `Deletes this game from Steam and deletes the game files: ` +
+              `${humanSize(extra.bytes)} from ${
                 { ps3: "RPCS3", ps4: "shadPS4", vita: "Vita3K" }[extra.system!]
-              }. Playing it again means sending the package from another machine and ` +
-              `unpacking it again. Your save data is kept` +
-              (extra.system === "ps4" ? "." : ", and so is your licence.")
-            : "This deletes the Steam shortcut and its launcher script. The ROM is somewhere " +
-              "of your own rather than in this plugin's folder, so it is left alone.") +
+              }. To play it again you'll need to send the package and unpack it ` +
+              `again. Your saves stay` +
+              (extra.system === "ps4" ? "." : ", and so does your licence.")
+            : "Removes this game from Steam. The ROM is in a folder of your own, so " +
+              "DeckyEmu leaves it where it is.") +
         contentNote
       }
       strOKButtonText={extra || content ? "Remove and delete" : "Remove"}

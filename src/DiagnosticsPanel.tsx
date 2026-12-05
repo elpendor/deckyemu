@@ -50,13 +50,13 @@ export function DiagnosticsPanel() {
           <PanelSectionRow>
             <Field
               label="Restart Steam to finish updating"
-              description={`The backend is ${describe(
+              description={`DeckyEmu is now ${describe(
                 backend.version,
                 backend.build,
-              )} but this interface is still ${describe(
+              )}, but Steam is still showing ${describe(
                 FRONTEND_VERSION,
                 FRONTEND_BUILD,
-              )}. Steam keeps the interface it loaded until it restarts.`}
+              )} until it restarts.`}
             />
           </PanelSectionRow>
         )}
@@ -70,7 +70,7 @@ export function DiagnosticsPanel() {
           <ButtonItem
             layout="below"
             onClick={() => openModal(<ReportModal />)}
-            description="Gathers what a bug report needs — this build, what is installed, and the end of the log — and puts it where a phone or PC can read it. Keys, tokens and your game names are removed from it."
+            description="Collects what a bug report needs (this version, what's installed, and the end of the log) and makes it readable from a phone or PC. Keys, tokens and your game names are left out."
           >
             Report a problem
           </ButtonItem>

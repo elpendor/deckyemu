@@ -549,7 +549,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
       openModal(
         <ConfirmModal
           strTitle={`Remove ${row.name}?`}
-          strDescription="The copy this plugin keeps is deleted, so you would have to send the patch again to put it back. Your ROM file is not touched, and the game goes back to running unpatched."
+          strDescription="Deletes DeckyEmu's copy of the patch; to put it back you'd send it again. Your ROM isn't touched, and the game runs unpatched again."
           strOKButtonText="Remove"
           bDestructiveWarning
           onOK={() => void deletePatch(row)}

@@ -350,7 +350,7 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false, only, onReport
                 // a firmware that installed badly — so it is worth offering,
                 // and worth being plain about.
                 `Everything ${emulatorName} unpacked from it will be deleted. ` +
-                `Games and saves are kept — they are stored elsewhere. ` +
+                `Your games and saves stay; they're stored somewhere else. ` +
                 (requirement.manual
                   ? // Ryujinx installs its own, so putting it back is not a
                     // button here and saying which step it is beats "install
@@ -364,7 +364,7 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false, only, onReport
                   ? // Removing one name of a shared file leaves the other, so
                     // the warning about sending it again would be untrue.
                     `${keptBy.join(", ")} keeps its copy, so installing it here again is one press. `
-                  : "There is no other copy — installing moved it — so you would have to send it " +
+                  : "Installing moved it, so there's no other copy: you'd have to send it " +
                     "from another device again. ") +
                 (foreign
                   ? `${foreign} of these was not put there by DeckyEmu, so it may be a file you placed yourself. `
@@ -411,7 +411,7 @@ export function FirmwarePanel({ reloadKey = 0, retroarch = false, only, onReport
     <Frame {...(only ? {} : { title: retroarch ? "BIOS" : "BIOS and firmware" })}>
       {!only && (
         <PanelSectionRow>
-          <Field description="Some systems need files only you can supply. They are never downloaded by this plugin — send one from another device and it is put where the emulator reads it." />
+          <Field description="Some systems need files only you can supply. DeckyEmu never downloads them: send one from another device and DeckyEmu puts it where the emulator looks." />
         </PanelSectionRow>
       )}
 

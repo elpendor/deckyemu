@@ -463,7 +463,7 @@ export function LibraryPanel({ onRefresh }: Props) {
         <PanelSectionRow>
           <ToggleField
             label="One tab per system"
-            description="Added games opens with a tab for each system, paged with L1 and R1, instead of one scrolling list of headed groups. Better when a system has many games; the grouped list shows more of what you own at once."
+            description="One tab per system, switched with L1 and R1. Handy when a system has a lot of games."
             checked={tabs === true}
             disabled={tabs === null}
             onChange={(value) => {
@@ -652,7 +652,7 @@ export function LibraryPanel({ onRefresh }: Props) {
                     status={progress.text}
                   />
                 ) : (
-                  `Deletes every shortcut, launcher and empty collection this plugin created, and every ROM, unpacked game, update and DLC it put on this ${device()}.`
+                  `Deletes every shortcut, launcher and empty collection DeckyEmu made, and every ROM, unpacked game, update and DLC it put on this ${device()}.`
                 )
               }
             >

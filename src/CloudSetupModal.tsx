@@ -452,7 +452,7 @@ export function CloudSetupModal({ closeModal }: Props) {
       <div style={{ ...MUTED, marginBottom: "12px" }}>
         {remotes.length > 0 && !adding
           ? "Saves go to the one marked in use. Switch between them, sign out, or add another."
-          : `Open this on a phone or PC and sign in to where saves should go. The storage is yours — the ${device()} only keeps how to reach it.`}
+          : `Open this on a phone or PC and sign in to where your saves should go. The storage is yours; the ${device()} only keeps the sign-in.`}
       </div>
 
       <Focusable style={BODY}>
@@ -662,8 +662,8 @@ export function CloudSetupModal({ closeModal }: Props) {
 
         {url && !cloud?.remote && (
           <div style={MUTED}>
-            Nothing is copied anywhere yet. The page checks that the storage answers,
-            and backing up stays something you ask for here.
+            Nothing is copied yet. This page only checks that the storage answers;
+            backups happen when you ask for them here.
           </div>
         )}
 

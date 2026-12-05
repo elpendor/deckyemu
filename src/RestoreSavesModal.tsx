@@ -572,9 +572,9 @@ export function RestoreSavesModal({ closeModal }: Props) {
                 reason. */}
             <FileName name={file.name} mode="wrap" style={{ fontWeight: 600 }} />
             <div style={DANGER_TEXT}>
-              This deletes {humanSize(file.bytes)} from this {device()}. It cannot be undone
-              from here — the backup would have to be sent again. Saves already on the
-              {device()} are unaffected.
+              This deletes {humanSize(file.bytes)} from this {device()}. To get it back
+              you&apos;d have to send the backup again. Saves already on the{" "}
+              {device()} aren&apos;t affected.
             </div>
           </div>
         }

@@ -86,7 +86,7 @@ export function RegisteredEmulatorsPanel({
       openModal(
         <ConfirmModal
           strTitle={`Remove ${emulator.name}?`}
-          strDescription="Games already added to Steam keep working — their launcher scripts are unaffected. You just will not be able to pick this emulator for new games."
+          strDescription="Games you've already added keep working. You just can't choose this emulator for new games."
           strOKButtonText="Remove"
           bDestructiveWarning
           onOK={() => {
@@ -121,7 +121,7 @@ export function RegisteredEmulatorsPanel({
             ports
               ? "Ports set up for adding games that the list above does not show."
               : emulators.length === 0
-                ? "Not under Install an emulator? Point the plugin at a Flatpak or executable of your own and tell it which system it runs."
+                ? "Not under Install an emulator? Point DeckyEmu at a Flatpak or program of your own and tell it which system it runs."
                 : "Emulators you added by hand. Edit one to change its system, file types or launch arguments."
           }
         />

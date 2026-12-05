@@ -44,8 +44,8 @@ export function RemoveEmulatorModal({ closeModal, emulator, onConfirm }: Props) 
         deleteData ? `Remove ${emulator.name} and delete its data?` : `Remove ${emulator.name}?`
       }
       strDescription={
-        "Games already added to Steam keep working — their launcher scripts are " +
-        "unaffected, and reinstalling makes them run again. " +
+        "Games you've already added keep working, and start again if you " +
+        "reinstall it. " +
         (deleteData
           ? "Its saves, memory cards, configuration and any firmware it holds are deleted " +
             "with it, and none of that can be recovered."
@@ -59,9 +59,8 @@ export function RemoveEmulatorModal({ closeModal, emulator, onConfirm }: Props) 
         <ToggleField
           label="Also delete its saves and configuration"
           description={
-            "Off keeps everything the emulator owns, so reinstalling picks up where you " +
-            "left off. On leaves nothing behind, which is what a genuinely fresh install " +
-            "needs — an emulator's data outlives it otherwise."
+            "Off keeps the emulator's saves and settings, so reinstalling picks up " +
+            "where you left off. On deletes them too, for a completely fresh start."
           }
           checked={deleteData}
           onChange={setDeleteData}

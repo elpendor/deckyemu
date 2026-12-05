@@ -390,7 +390,7 @@ export function MetadataPanel() {
                   openExternal(SGDB_STEAM_LOGIN_URL);
                 }}
                 disabled={savingKey}
-                description="Step 1 of 3 — signs in through Steam, usually without typing anything. It ends on a blank page: that is the sign-in finishing, not an error. Press B twice to come back, since the sign-in page sits behind it."
+                description="Step 1 of 3: sign in through Steam, usually without typing. It ends on a blank page; that's normal. Press B twice to come back."
               >
                 Sign in to SteamGridDB
               </ButtonItem>
@@ -405,7 +405,7 @@ export function MetadataPanel() {
                   openExternal(SGDB_KEY_URL);
                 }}
                 disabled={savingKey}
-                description="Step 2 of 3 — opens your API key page. Hold your finger (or the trigger) on the key until the menu appears, choose Copy, then press B to come back."
+                description="Step 2 of 3: open your API key page. Hold your finger (or the trigger) on the key until a menu appears, choose Copy, then press B to come back."
               >
                 Open the API key page
               </ButtonItem>
@@ -420,7 +420,7 @@ export function MetadataPanel() {
                   void pasteKey();
                 }}
                 disabled={savingKey}
-                description="Step 3 of 3 — pastes the copied key and saves it. Nothing else to press."
+                description="Step 3 of 3: paste the key and save it. Nothing else to press."
               >
                 {savingKey ? "Checking..." : "Paste key and save"}
               </ButtonItem>

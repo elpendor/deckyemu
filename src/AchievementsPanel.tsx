@@ -119,7 +119,7 @@ export function AchievementsPanel() {
           <PanelSectionRow>
             <ToggleField
               label="Track RetroAchievements"
-              description={`Signed in as ${status.username}. Achievements need a supported core and an exact ROM match — a dump that does not match any known version earns nothing, silently.`}
+              description={`Signed in as ${status.username}. Achievements need a supported core and a known ROM version. With any other ROM you won't earn achievements, and nothing will tell you.`}
               checked={status.enabled}
               onChange={(value) => void patch({ cheevos_enable: value })}
               disabled={busy}
@@ -180,7 +180,7 @@ export function AchievementsPanel() {
                 <PanelSectionRow>
                   <Field
                     label="Not stated by the core"
-                    description={`${named("unknown")} — most of these work too; RetroArch says at launch if one can't.`}
+                    description={`${named("unknown")}. Most of these work too; RetroArch tells you at launch if one doesn't.`}
                   />
                 </PanelSectionRow>
               )}
@@ -215,7 +215,7 @@ export function AchievementsPanel() {
       ) : (
         <>
           <PanelSectionRow>
-            <Field description="Unlocks achievements in supported cores, with a free retroachievements.org account. You sign in on a phone or PC: scan the code, then enter your username, password and web API key there." />
+            <Field description="Unlocks achievements in supported cores, with a free retroachievements.org account. Scan the code to sign in on a phone or PC; you'll need your username, password and web API key." />
           </PanelSectionRow>
 
           <PanelSectionRow>

@@ -482,7 +482,7 @@ export function CollectionsPanel() {
               clothes of settings, and both asked to be pressed on suspicion
               with no way to see whether anything was wrong first. */}
           <PanelSectionRow>
-            <Field description="Games are filed as they are added, and moved when this naming changes. If any end up on the wrong shelf, Library → Check the library finds and fixes them." />
+            <Field description="Games are sorted as you add them, and moved if you change this. If any land on the wrong shelf, Library → Check the library fixes it." />
           </PanelSectionRow>
         </PanelSection>
       )}

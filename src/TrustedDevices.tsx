@@ -51,8 +51,8 @@ function confirmTrusted(next: boolean, deferred: boolean): Promise<boolean> {
                   nothing to type, until you reset the link.
                 </div>
                 <div>
-                  Anyone who kept the address can come back too, so this suits a
-                  network you trust rather than a shared one.
+                  Anyone who kept the address can come back too, so only use this
+                  on a network you trust.
                 </div>
               </>
             ) : (

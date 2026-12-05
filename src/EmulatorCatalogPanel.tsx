@@ -551,7 +551,7 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               <div>
                 {entry.kind === "flatpak"
-                  ? "Installed from Flathub for your user — no password needed."
+                  ? "Installs from Flathub for your user, without asking for a password."
                   : "Downloaded from the project's own releases."}
               </div>
 
@@ -564,17 +564,16 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
                   question a silent download leaves behind. */}
               {entry.motion?.declared && (
                 <div style={MUTED}>
-                  A small motion server is downloaded with it, so the Deck's gyro
-                  reaches games without giving up Steam Input. It runs only while
-                  a game is open, and can be removed under Tools.
+                  Also downloads a small motion server, so games get the Deck's
+                  gyro while Steam Input still works. It runs only while a game is
+                  open; remove it under Tools.
                 </div>
               )}
 
               {!entry.verified && (
                 <div style={MUTED}>
-                  Its launch arguments are a best reading of the documentation rather than
-                  confirmed behaviour. If a game opens the emulator but not the game, edit
-                  them under Custom emulators.
+                  Its launch options are a best guess from the documentation. If the
+                  emulator opens but the game doesn't, edit them under Custom emulators.
                 </div>
               )}
 
@@ -588,8 +587,8 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
                     </div>
                   ))}
                   <div style={MUTED}>
-                    These are your own dumps and are never downloaded by this plugin. Send
-                    them from a phone or computer once the emulator is installed.
+                    These are your own dumps; DeckyEmu never downloads them. Send them
+                    from a phone or computer once the emulator is installed.
                   </div>
                 </div>
               )}
@@ -762,9 +761,9 @@ export function EmulatorCatalogPanel({ onChanged, ports = false, view = "install
                 `(${entry.source_file}). Both, because once the definition is gone ` +
                 "there is no row left to uninstall it from. Games already added keep " +
                 "their launcher scripts, and re-importing the file brings it all back."
-              : `This removes the imported definition (${entry.source_file}) and its ` +
-                "setup. Nothing is uninstalled — this plugin did not install anything " +
-                "for it. Games already added keep their launcher scripts."
+              : `This removes the imported emulator (${entry.source_file}) and its ` +
+                "setup. DeckyEmu didn't install anything for it, so nothing is " +
+                "uninstalled. Games you've already added keep working."
           }
           strOKButtonText="Forget"
           bDestructiveWarning

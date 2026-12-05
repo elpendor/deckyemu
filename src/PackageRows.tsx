@@ -74,7 +74,7 @@ export function PackagedGameEntries({
             layout="below"
             onClick={() => openModal(<VitaGamesModal onAdded={onGameAdded} />)}
             disabled={disabled}
-            description="Games Vita3K has installed. It decrypts them as it installs, so they are added from here rather than by choosing a file."
+            description="Games installed in Vita3K. Vita3K decrypts them while installing, so you add them here instead of choosing a file."
           >
             {`PlayStation Vita games in Vita3K (${vitaCount})`}
           </ButtonItem>

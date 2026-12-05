@@ -120,8 +120,8 @@ export function ReportModal({ closeModal }: Props) {
       */}
       {url && (
         <div style={{ ...MUTED, marginTop: "14px" }}>
-          Open it before pressing Done — it stops being shared then, and in any case
-          after {Math.round((status?.idle_timeout ?? 1800) / 60)} minutes.
+          Open it before you press Done. It stops being shared then, or after{" "}
+          {Math.round((status?.idle_timeout ?? 1800) / 60)} minutes.
         </div>
       )}
 

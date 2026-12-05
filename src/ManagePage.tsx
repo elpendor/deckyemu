@@ -91,11 +91,11 @@ export function ManagePage() {
   if (!status) {
     return (
       <div style={PAGE}>
-        <PanelSection title={unreachable ? "Backend not responding" : "Loading..."}>
+        <PanelSection title={unreachable ? "DeckyEmu isn't responding" : "Loading..."}>
           {unreachable && (
             <>
               <PanelSectionRow>
-                <Field description="No reply from DeckyEmu's backend. It may have restarted mid-request." />
+                <Field description="It may have just restarted. Try again in a moment." />
               </PanelSectionRow>
               <PanelSectionRow>
                 <ButtonItem layout="below" onClick={() => void load()}>

@@ -577,8 +577,7 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
 
       {report && pending.length === 0 && (
         <div style={{ padding: "14px 0", opacity: 0.8 }}>
-          Nothing is out of place — every tracked game has its ROM, its launcher and a Steam
-          shortcut.
+          Everything's in place: every game has its ROM and its Steam shortcut.
         </div>
       )}
 

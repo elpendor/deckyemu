@@ -53,7 +53,7 @@ export function DiscTracksModal({ playlist, tracks, set = false, brought = false
               brought ? "The game and what goes in with it: its update, DLC or licence key. Add installs them with the game." : "",
             ].filter(Boolean).join(" ")
             : noun === "track"
-              ? "Raw sectors, which is why the sheet above is the one to add — it says where each track starts and the tracks themselves do not."
+              ? "Raw sectors. Add the sheet above instead: it says where each track starts, and the track files don't."
               : "The discs of one game and their tracks. Adding the playlist above adds all of it, in order."}{" "}
           Added and deleted together.
         </div>

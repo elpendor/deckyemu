@@ -407,7 +407,7 @@ export function UpdatePanel({
             layout="below"
             onClick={() => void check(true)}
             disabled={checking || installing}
-            description="Asks GitHub now, rather than waiting for the next check."
+            description="Checks GitHub now."
           >
             {checking ? "Checking..." : "Check for updates"}
           </ButtonItem>
@@ -423,7 +423,7 @@ export function UpdatePanel({
           <PanelSectionRow>
             <ToggleField
               label="Mark the icon when an update is out"
-              description="Puts a dot on the DeckyEmu icon in the Quick Access bar. Turning it off changes nothing on this tab — checks keep running and this page keeps answering."
+              description="Shows a dot on DeckyEmu's icon in the Quick Access bar when there's an update. Turning it off only hides the dot."
               checked={dot}
               onChange={(value) => void setDotSetting(value)}
             />
