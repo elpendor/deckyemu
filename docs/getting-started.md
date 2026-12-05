@@ -148,7 +148,7 @@ non-Steam shortcuts.
 
 The pencil on a row turns the dialog to that game's page. The page shows the
 name in Steam and one line for each choice you can make. Pressing a line shows
-that choice in its place, and **Back** (or B) steps back out, first to the page
+that choice in its place, and **Back** (or <kbd class="face">B</kbd>) steps back out, first to the page
 and then to the list. Nothing opens on top. The lines are:
 
 - **Name in Steam**, at the top. When the name is a guess, the line under it
@@ -228,7 +228,7 @@ Games that RPCS3, shadPS4 or Vita3K have already installed are listed under
 | Reach RetroArch's menu with a controller | **Settings → RetroArch → Launching** |
 | Update DeckyEmu | **Settings → Updates** |
 | Find entries that drifted out of sync | **Settings → Library** |
-| Change disc in a multi-disc game | **Select + Start** in game, if it hasn't switched by itself |
+| Change disc in a multi-disc game | <kbd>Select</kbd> + <kbd>Start</kbd> in game, if it hasn't switched by itself |
 
 Editing a game keeps its Steam entry, so its playtime and its place in a
 collection stay.
@@ -259,10 +259,10 @@ What runs the game decides the rest:
 
 | Runs it | Shortcut starts | Changing disc |
 | --- | --- | --- |
-| A libretro core that reads playlists | the playlist | By itself. Otherwise **Select + Start** → **Disc Control** |
-| DuckStation | the playlist | By itself. Otherwise **Select + Start** → **Change Disc** |
+| A libretro core that reads playlists | the playlist | By itself. Otherwise <kbd>Select</kbd> + <kbd>Start</kbd> → **Disc Control** |
+| DuckStation | the playlist | By itself. Otherwise <kbd>Select</kbd> + <kbd>Start</kbd> → **Change Disc** |
 | Dolphin | the playlist | By itself only. Its own *Change Disc* opens a file browser no controller can drive |
-| PCSX2 | the **first disc** | **Select + Start** → **Change Disc**, which finds disc 2 next to disc 1 |
+| PCSX2 | the **first disc** | <kbd>Select</kbd> + <kbd>Start</kbd> → **Change Disc**, which finds disc 2 next to disc 1 |
 | Xenia | the **first disc** | By itself. A split game asks for its next disc and gets it from the folder |
 
 Every row is one library entry with its discs kept together. PCSX2 and Xenia
@@ -282,7 +282,7 @@ disc 1.
 
 PlayStation 3 has no multi-disc games.
 
-**Select + Start** is the same combo everywhere it works, including
+<kbd>Select</kbd> + <kbd>Start</kbd> is the same combo everywhere it works, including
 [RetroArch's own menu](retroarch.md#getting-into-retroarchs-menu).
 
 DeckyEmu recognises discs by their filenames, because the disc number isn't

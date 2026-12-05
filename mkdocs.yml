@@ -27,21 +27,30 @@ theme:
     - search.highlight
     - search.suggest
     - content.action.edit
+    # The four sections sit in a row under the header, so the home page can
+    # hide the left-hand list and still show where everything is.
+    - navigation.tabs
+  # Atkinson Hyperlegible stays legible at the small sizes of a phone or a
+  # Deck's browser. Material loads both from Google Fonts.
+  font:
+    text: Atkinson Hyperlegible
+    code: JetBrains Mono
+  # Dark first, like Game Mode. The colours themselves are in site.css.
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: brown
-      accent: brown
-      toggle:
-        icon: material/weather-night
-        name: Dark theme
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: brown
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Light theme
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
 
 # Reading order, not alphabetical. Everything a first-time reader needs is in
 # the first group; the last two are for people writing definitions or code.
@@ -60,6 +69,7 @@ nav:
       - Save data: saves.md
       - Artwork: artwork.md
       - Updates and problems: updates.md
+      - Backing up everything: backup.md
   - Going further:
       - Adding an emulator: emulator-definitions.md
       - Development: development.md
@@ -79,6 +89,13 @@ markdown_extensions:
 
 plugins:
   - search
+
+extra_css:
+  - stylesheets/site.css
+
+# Drops the "Back to the README" line each page carries for GitHub readers.
+hooks:
+  - scripts/mkdocs_hooks.py
 
 extra:
   social:

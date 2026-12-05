@@ -14,7 +14,7 @@ Steam starts the game, so gamescope, Steam Input and the overlay work exactly as
 they do when you launch from your library.
 
 A multi-disc game is one entry, and most swap discs on their own. If
-yours doesn't, press **Select + Start** in game and look for **Change Disc**.
+yours doesn't, press <kbd>Select</kbd> + <kbd>Start</kbd> in game and look for **Change Disc**.
 More on [multi-disc games](getting-started.md#multi-disc-games).
 
 ### Game icons
@@ -102,7 +102,7 @@ and you can edit it right there.
 
 By default your games are grouped under their system in one long list. For a
 tab per system, turn on **Settings → Library → One tab per system**, and move
-between tabs with L1 and R1.
+between tabs with <kbd>L1</kbd> and <kbd>R1</kbd>.
 
 A few games across many systems read better grouped. Many games on a few
 systems read better in tabs, where a

@@ -106,7 +106,7 @@ When several emulators could run a type of file, one dropdown at the top of the
 list picks for every file of that type. **Add** then works through the ticked
 games one by one, doing each one's step first, and the result lists what went in.
 
-B leaves **Add games** without losing it. Opening it again with the same files
+<kbd class="face">B</kbd> leaves **Add games** without losing it. Opening it again with the same files
 brings it back as you left it, and rechecks anything an install since then might
 have changed. **Cancel** throws the check away.
 

@@ -190,7 +190,7 @@ only while it installs the game, and a waiting `.rap` goes in with its package.
 DuckStation and PCSX2 both ship every hotkey bound to a key, and both put
 **Change Disc** in a menu a controller can drive once it's open.
 
-The combo is **Select + Start**, the same one RetroArch uses (see
+The combo is <kbd>Select</kbd> + <kbd>Start</kbd>, the same one RetroArch uses (see
 [getting into RetroArch's menu](retroarch.md#getting-into-retroarchs-menu)). It
 opens DuckStation's pause menu, where save states, settings, quitting and
 **Change Disc** live.
@@ -418,7 +418,7 @@ You need to create a profile once. Games save to a profile, and the first time X
 starts without one it says so and offers to create it:
 
 1. Choose **Create Profile** with the controller.
-2. Type a gamertag with the on-screen keyboard (Steam + X).
+2. Type a gamertag with the on-screen keyboard (<kbd>Steam</kbd> + <kbd class="face">X</kbd>).
 
 From then on DeckyEmu signs that profile in whenever a game starts, so no game
 asks you to sign in. Xenia alone wouldn't: it remembers who was signed in only
@@ -448,7 +448,7 @@ monitor's own size on a PC. DeckyEmu sets it when it sets up the emulator.
 
 ### Test and Service are the stick buttons
 
-Click the **left stick** in (L3) for Test, and the **right stick** in (R3) for
+Click the **left stick** in (<kbd>L3</kbd>) for Test, and the **right stick** in (<kbd>R3</kbd>) for
 Service. Tilting the sticks does nothing here.
 
 Those two are the buttons inside a real cabinet's coin door. On this board
@@ -557,7 +557,7 @@ Three things differ from an emulator:
 - The first launch takes minutes and may ask you a question, while the port
   builds its own archive from your dump. The screen may stay black while it
   works.
-- Its menu opens with Select+Start, because a port is a PC program whose menu
+- Its menu opens with <kbd>Select</kbd> + <kbd>Start</kbd>, because a port is a PC program whose menu
   wants a keyboard key, and Game Mode has no keyboard.
 - It plays one game. A port is only offered for a file that identifies as that
   game, and where the port publishes the dumps it accepts, a file that isn't

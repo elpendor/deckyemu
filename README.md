@@ -17,7 +17,7 @@ Some games have native ports, rebuilt to run on the Deck with no emulator:
 Dusklight, Ship of Harkinian, 2 Ship 2 Harkinian, Ghostship, Starship,
 SpaghettiKart, Lighthouse, PaperBoat and DevilutionX. Each port plays one game.
 Point it at the dump you already own and the game appears in Steam with its
-artwork, and its own menu opens on Select+Start.
+artwork, and its own menu opens on <kbd>Select</kbd> + <kbd>Start</kbd>.
 
 ![The Emulators tab in the settings page, listing Azahar, Cemu and Dolphin
 with each one's system, source and update status, and a tick beside each key
@@ -130,7 +130,7 @@ running: send a ROM, pick what runs it, add it to Steam.
   page when you switch cloud saves on.
 - [gptokeyb2](https://github.com/PortsMaster/gptokeyb2) for reaching a
   native port's own menu. A port opens its menu with a keyboard key and Game
-  Mode has no keyboard, so gptokeyb2 turns Select+Start into that key, as
+  Mode has no keyboard, so gptokeyb2 turns <kbd>Select</kbd> + <kbd>Start</kbd> into that key, as
   PortMaster does. GPL-2.0, fetched from its own release page when you add a
   port.
 

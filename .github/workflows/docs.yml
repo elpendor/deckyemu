@@ -11,11 +11,18 @@ on:
       - "README.md"
       - "mkdocs.yml"
       - "scripts/readme_as_index.py"
+      - "scripts/mkdocs_hooks.py"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "mkdocs.yml"
+      - "scripts/readme_as_index.py"
+      - "scripts/mkdocs_hooks.py"
+      - ".github/workflows/docs.yml"
 
 # Read to check out, write to publish. `id-token` is what the deploy action
 # exchanges for its upload credential.

@@ -11,6 +11,12 @@ Only the links move. The README's paths are relative to the repository root,
 which is right when GitHub renders it and wrong one directory down: `docs/x.md`
 becomes `x.md`, and anything outside `docs/` becomes a URL, since the site
 carries no copy of it.
+
+The site's home page also opens with a hero: the README's first sentence, the
+install command and the installer link beside the first screenshot. GitHub would show
+its button markup as text, so it is added here rather than written in the
+README. The command and the link are read from the README's install section, so
+the two cannot disagree.
 """
 
 import os
@@ -25,9 +31,19 @@ BLOB = "https://github.com/elpendor/deckyemu/blob/main/"
 OUTSIDE = ("CONTRIBUTING.md", "LICENSE")
 
 HEADER = (
+    "---\n"
+    "hide:\n"
+    "  - navigation\n"
+    "  - toc\n"
+    "---\n\n"
     "<!-- Generated from README.md by scripts/readme_as_index.py. "
     "Edit the README, not this file. -->\n\n"
 )
+
+#: The title, the opening paragraph and the first screenshot.
+_INTRO = re.compile(r"\A(# .+\n\n)((?:.+\n)+)\n(!\[(?:[^\]]|\n)+?\]\([^)]+\))\n")
+_COMMAND = re.compile(r"^(curl -fsSL \S+ \| sh)$", re.M)
+_INSTALLER = re.compile(r"\((https://\S+/DeckyEmu-install\.desktop)\)")
 
 
 def _rewrite(text):
@@ -48,11 +64,33 @@ def _rewrite(text):
     return text, problems
 
 
+def _hero(text):
+    """(markdown, problems) with the intro turned into the home page hero."""
+    intro, command, installer = (
+        _INTRO.search(text), _COMMAND.search(text), _INSTALLER.search(text))
+    if not (intro and command and installer):
+        return text, ["the README's intro, install command or installer link "
+                      "has moved; update _hero in readme_as_index.py"]
+    title, opening, shot = intro.groups()
+    pitch, _, rest = " ".join(opening.split()).partition(". ")
+    hero = (
+        '<div class="hero" markdown>\n<div class="hero__text" markdown>\n\n'
+        "%s\n\nInstall it once from Desktop Mode. Everything after that happens "
+        "in Game Mode.\n\n```\n%s\n```\n\n"
+        "[Download the installer](%s){ .md-button .md-button--primary }\n"
+        "[Getting started](getting-started.md){ .md-button }\n\n"
+        "</div>\n\n%s\n\n</div>\n\n%s"
+    ) % (pitch + ".", command.group(1), installer.group(1), shot, rest + "\n")
+    return title + hero + text[intro.end():], []
+
+
 def main():
     with open(os.path.join(REPO, "README.md"), encoding="utf-8") as handle:
         text = handle.read()
 
     text, problems = _rewrite(text)
+    if not problems:
+        text, problems = _hero(text)
     if problems:
         for problem in problems:
             print(problem, file=sys.stderr)

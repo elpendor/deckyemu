@@ -88,7 +88,7 @@ rewrites the launchers of games you've already added.
 ## Getting into RetroArch's menu
 
 **RetroArch menu shortcut** binds a controller combination that opens
-RetroArch's menu mid-game. It defaults to **Select + Start**.
+RetroArch's menu mid-game. It defaults to <kbd>Select</kbd> + <kbd>Start</kbd>.
 
 It's on by default because otherwise you usually have no way in. RetroArch sets
 no combo of its own, and on a Deck Steam takes the Guide button that
@@ -120,16 +120,16 @@ Press the Steam button during a RetroArch game and the menu down the left has a
 Notes does, with the things RetroArch can do mid-game that a Deck otherwise has
 no button for:
 
-- **Fast forward** turns on and off with A. X changes its speed, from the next
+- **Fast forward** turns on and off with <kbd class="face">A</kbd>. <kbd class="face">X</kbd> changes its speed, from the next
   launch of that game, because RetroArch only reads the speed when it starts.
 - **Reset game** asks for a second press, since anything unsaved is lost.
 - **RetroArch menu** opens RetroArch's own menu, for when the menu shortcut is
   one your game needs.
-- **Save slots 0 to 3**, each with the screenshot RetroArch took. A saves into
+- **Save slots 0 to 3**, each with the screenshot RetroArch took. <kbd class="face">A</kbd> saves into
   a slot, asking for a second press when that would replace a save, and keeps
-  the menu open so you see the slot change. X loads a slot and takes you back to
-  the game. Loading drops anything unsaved, so it is only ever on X, and A never
-  loses progress. Y deletes a slot, after a second press, and Y on it again puts the
+  the menu open so you see the slot change. <kbd class="face">X</kbd> loads a slot and takes you back to
+  the game. Loading drops anything unsaved, so it is only ever on <kbd class="face">X</kbd>, and <kbd class="face">A</kbd> never
+  loses progress. <kbd class="face">Y</kbd> deletes a slot, after a second press, and <kbd class="face">Y</kbd> on it again puts the
   save back until you save something there.
 - **Achievements**, when you are signed in to RetroAchievements: how many you
   have, your points, which mode you play in, and what you have unlocked this
