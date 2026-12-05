@@ -67,6 +67,13 @@ and games, and cloud sign-ins. Untick what you don't want. Emulators you leave
 out are downloaded again when you restore. The sign-ins are login tokens for
 your cloud storage, so keep a backup that holds them somewhere safe.
 
+BIOS and firmware includes the BIOS files and keys already installed into
+each emulator, and a restore installs them again. Firmware an emulator
+unpacks itself, such as the PS Vita and PS3 firmware, is downloaded and
+installed again at the end of the restore. One that has to be installed
+from the emulator's own window, such as the Switch firmware, is named when
+the restore finishes.
+
 To back up only some games, press **Choose** beside **Games**, under ROMs.
 Each system is a row, and a system with several games opens its own list.
 A game's ROMs come with everything they need wherever they are kept: the

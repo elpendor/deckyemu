@@ -7,6 +7,7 @@ import threading
 import appenv
 
 import cloudsync
+import emulator_catalog
 import fileserver
 import fullbackup
 import livetransfer
@@ -126,6 +127,18 @@ class FullBackup(plugin_base.PluginContext):
             # back here still read as gone, and rebuilding the launchers then
             # skipped every game it runs, leaving them nothing to start.
             await self.refresh_retroarch()
+            # And an emulator the restore copied over is set up as an install
+            # would set it up. One missing here is reinstalled by the panel
+            # afterwards, which does this itself.
+            for emulator in list(self._emulators):
+                entry = emulator_catalog.find(emulator.get("id") or "")
+                if not entry or (entry.get("source") or {}).get("kind") == "byo":
+                    continue
+                if not await self._run(fullbackup.emulator_present, entry):
+                    continue
+                failed = await self._set_up_emulator(entry, emulator)
+                if failed:
+                    appenv.logger.warning("After the restore: %s", failed)
             left = []
             # Only what the restored list really no longer has: a restore that
             # failed or was cancelled before the list was written still has

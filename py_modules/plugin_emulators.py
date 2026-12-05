@@ -1313,7 +1313,18 @@ class Emulators(plugin_base.PluginContext):
             emulator_catalog.system_label(entry) or saved.get("platform_full"),
             len(saved["extensions"]),
         )
+        return await self._set_up_emulator(entry, saved)
 
+    async def _set_up_emulator(self, entry, saved):
+        """What an install does after registering: the files the package
+        lacks, the helper tools its launchers name, its own first config, and
+        the recommended settings. "" or what failed.
+
+        Also run by a restore for an emulator it copied over, which no
+        install ever set up on this machine: the helpers live outside the
+        emulators folder and its config is not carried, so without this its
+        games' launchers named tools that were not there.
+        """
         # Before anything else, because it is not configuration -- it is the
         # package being incomplete, and Supermodel does not reach its first
         # frame without it. See `emu_install.seed_bundled_files`.

@@ -977,6 +977,8 @@ export interface RestoreTodo {
     requirement: string;
     fetch: boolean;
     waiting: boolean;
+    /** Installed through the emulator's own window. */
+    manual: boolean;
   }[];
 }
   /** Restored games' app ids; the panel asks Steam which are missing. */

@@ -618,6 +618,9 @@ try:
         "700": {"title": "Vita Game", "core_id": "emu:vita3k", "rom_path": "/x/eboot.bin"},
         "701": {"title": "NES Game", "core_id": "fceumm", "rom_path": "/x/a.nes"},
     }))
+    import emulators as _emulators
+    _real_list = _emulators.list_emulators
+    _emulators.list_emulators = lambda: [{"id": "vita3k"}, {"id": "pcsx2"}]
     _need = fullbackup.firmware_to_install()
     check("the Vita game's emulator is missing its firmware and fonts",
           [(item["id"], item["requirement"], item["fetch"]) for item in _need],
@@ -627,6 +630,22 @@ try:
     check("installed firmware is not asked for again",
           [item["requirement"] for item in fullbackup.firmware_to_install()],
           ["PS Vita font package"])
+
+    section("installed BIOS files and keys travel, and go back in")
+    import emu_firmware as _fw
+    import emulator_catalog as _catalog
+    _ps2 = next(r for r in _catalog.find("pcsx2")["firmware"] if r["name"] == "PS2 BIOS")
+    _bios = _drop(os.path.join(_fw._destination(_ps2), "SCPH39004.bin"), "b" * 64)
+    _carried = dict((member, path) for path, member in fullbackup._installed_firmware())
+    check("a BIOS installed into PCSX2 is in the backup's firmware",
+          _carried.get("firmware/SCPH39004.bin"), _bios)
+    os.remove(_bios)
+    _drop(os.path.join(_home, "deckyemu", "firmware", "SCPH39004.bin"), "b" * 64)
+    check("restored into the firmware folder, it is installed at the end",
+          [(i["id"], i["requirement"], i["waiting"]) for i in fullbackup.firmware_to_install()
+           if i["id"] == "pcsx2"], [("pcsx2", "PS2 BIOS", True)])
+    os.remove(os.path.join(_home, "deckyemu", "firmware", "SCPH39004.bin"))
+    _emulators.list_emulators = _real_list
     _drop(_library_path, _library_before)
 
     section("a drive that fails mid-write")

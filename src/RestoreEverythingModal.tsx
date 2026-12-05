@@ -120,6 +120,13 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
   // can (Sony's Vita and PS3 firmware), else installed from the firmware
   // folder; a dump only the user can supply is named in the end report.
   for (const item of todo.firmware ?? []) {
+    if (item.manual && item.waiting) {
+      problems.push(
+        `${item.requirement} is ready for ${item.emulator}. Press Install on it in ` +
+          `${item.emulator}'s firmware, in the Emulators tab.`,
+      );
+      continue;
+    }
     if (!item.fetch && !item.waiting) {
       problems.push(
         `${item.emulator} still needs ${item.requirement}. Send it to this ${device()}, ` +

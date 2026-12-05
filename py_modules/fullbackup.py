@@ -608,6 +608,9 @@ def plan(include, games=None):
         planned["roms"] = _rom_part(games)[0]
     if "firmware" in include:
         planned["firmware"] = _tree(sysenv.user_dir("firmware", create=False), "firmware")
+        sent = {name for _, name in planned["firmware"]}
+        planned["firmware"] += [entry for entry in _installed_firmware()
+                                if entry[1] not in sent]
     if "emulators" in include:
         planned["emulators"] = _tree(sysenv.user_dir("emulators", create=False), "emulators")
     if "saves" in include:
@@ -1731,6 +1734,11 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
             total = sum(info.file_size for info in bundle.infolist()
                         if info.filename in allowed)
 
+        # A BIOS or key this machine has installed already, the same size:
+        # brought into the firmware folder it would only sit there twice.
+        have = {member: os.path.getsize(path) for path, member in _installed_firmware()} \
+            if any(name.startswith("firmware/") for name in allowed) else {}
+
         done = [0]
         said = [0.0]
         _cancel.clear()
@@ -1742,7 +1750,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                     raise Cancelled()
                 # Already here as it is: nothing to copy. Over a network a
                 # game you have would otherwise be sent again in full.
-                if _same_file(info, target):
+                if _same_file(info, target) or have.get(info.filename) == info.file_size:
                     counts["same"] += 1
                     done[0] += info.file_size
                     continue
@@ -1874,11 +1882,19 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                       else " ".join(notes))}
 
 
+def emulator_present(entry):
+    """Whether a catalog emulator's program is on this machine."""
+    import emu_flatpak
+    import emu_install
+
+    if entry["source"]["kind"] == "flatpak":
+        return bool(emu_flatpak.flatpak_installed(entry["source"]["id"]))
+    return bool(emu_install.installed_appimage(entry["id"]))
+
+
 def still_to_do():
     """What a restore leaves: emulators to reinstall, and whether RetroArch is
     needed. Read from the restored settings."""
-    import emu_flatpak
-    import emu_install
     import emulator_catalog
     import emulators
     import ra_detect
@@ -1889,11 +1905,7 @@ def still_to_do():
         entry = emulator_catalog.find(emulator.get("id") or "")
         if not entry or entry["source"]["kind"] == "byo":
             continue
-        if entry["source"]["kind"] == "flatpak":
-            here = emu_flatpak.flatpak_installed(entry["source"]["id"])
-        else:
-            here = bool(emu_install.installed_appimage(entry["id"]))
-        if not here:
+        if not emulator_present(entry):
             missing.append({"id": entry["id"], "name": entry["name"]})
     library = store.get_library()
     libretro = any(not emulators.is_emulator_id(entry.get("core_id") or "")
@@ -1902,6 +1914,55 @@ def still_to_do():
             "retroarch": libretro and not ra_detect.detect(),
             "games": sorted(int(key) for key in library if str(key).isdigit()),
             "firmware": firmware_to_install(library)}
+
+
+def _firmware_entries():
+    """Every catalog emulator with firmware, and RetroArch's, read off its
+    cores, when it is installed."""
+    import emulator_catalog
+    import ra_cores
+    import ra_detect
+    import ra_firmware
+
+    entries = [entry for entry in emulator_catalog.CATALOG if entry.get("firmware")]
+    try:
+        install = ra_detect.detect()
+        if install:
+            retroarch = ra_firmware.entry(install, ra_cores.list_cores(install))
+            if retroarch:
+                entries.append(retroarch)
+    except Exception as error:  # noqa: BLE001 - a backup goes on without it
+        appenv.logger.warning("Could not read RetroArch's firmware: %s", error)
+    return entries
+
+
+def _installed_firmware():
+    """[(path, "firmware/<name>")]: the BIOS files and keys installed into
+    emulators. Installing moves a file out of `~/deckyemu/firmware` into the
+    emulator's own folder, so the firmware folder alone left every one of
+    them behind. Restored into the firmware folder, they are installed again
+    at the end (`firmware_to_install`). What an emulator unpacked itself is
+    not here: it is downloaded again instead."""
+    import emu_firmware
+
+    files, seen = [], set()
+    state = emu_firmware.read_state()
+    for entry in _firmware_entries():
+        rows = {row["name"]: row for row in emu_firmware.status(entry, [], state)}
+        for requirement in entry.get("firmware") or []:
+            # Optional ones are a game's licences, carried beside its game.
+            if requirement.get("import") or requirement.get("detect") \
+                    or requirement.get("optional"):
+                continue
+            row = rows.get(requirement.get("name", "")) or {}
+            folder = row.get("dest") or ""
+            for name in row.get("installed") or []:
+                path = os.path.join(folder, name)
+                member = "firmware/%s" % os.path.basename(name)
+                if member not in seen and os.path.isfile(path):
+                    seen.add(member)
+                    files.append((path, member))
+    return files
 
 
 def firmware_to_install(library=None):
@@ -1920,22 +1981,33 @@ def firmware_to_install(library=None):
     used = {emulators.emulator_id(entry.get("core_id") or "")
             for entry in library.values()
             if isinstance(entry, dict) and emulators.is_emulator_id(entry.get("core_id") or "")}
+    registered = {emulator.get("id") for emulator in emulators.list_emulators()}
     files = emu_firmware.available()
     state = emu_firmware.read_state()
     out = []
-    for emulator_id in sorted(used):
-        entry = emulator_catalog.find(emulator_id)
-        if not entry or not entry.get("firmware"):
+    for entry in _firmware_entries():
+        retroarch = entry.get("id") == "retroarch"
+        if not retroarch and entry["id"] not in registered:
             continue
         rows = {row["name"]: row for row in emu_firmware.status(entry, files, state)}
         for requirement in entry["firmware"]:
             row = rows.get(requirement.get("name", "")) or {}
-            if requirement.get("optional") or row.get("installed"):
+            if row.get("installed"):
+                continue
+            waiting = bool(row.get("waiting"))
+            # A file that came with the restore is installed wherever it
+            # belongs. Otherwise only what a game of this machine needs is
+            # asked for: RetroArch lists a BIOS for every core it has.
+            if not waiting and (retroarch or requirement.get("optional")
+                                or entry["id"] not in used):
                 continue
             out.append({"id": entry["id"], "emulator": entry["name"],
                         "requirement": requirement.get("name", ""),
                         "fetch": bool(requirement.get("fetch")),
-                        "waiting": bool(row.get("waiting"))})
+                        "waiting": waiting,
+                        # Installed through the emulator's own window, which
+                        # the end of a restore cannot open.
+                        "manual": bool(requirement.get("manual"))})
     return out
 
 
