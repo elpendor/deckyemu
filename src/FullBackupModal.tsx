@@ -331,7 +331,25 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
           <DialogButton onClick={loadDrives}>Look for drives</DialogButton>
         )}
         {running ? (
-          <DialogButton onClick={() => void cancelFullBackup()}>Cancel</DialogButton>
+          <DialogButton
+            onClick={() =>
+              openModal(
+                <ConfirmModal
+                  strTitle="Stop making the archive?"
+                  strDescription={
+                    offered.current
+                      ? "The download stops, and the file on the phone or PC won't be complete."
+                      : "Any earlier archive on the drive is kept."
+                  }
+                  strOKButtonText="Stop"
+                  strCancelButtonText="Keep going"
+                  onOK={() => void cancelFullBackup()}
+                />,
+              )
+            }
+          >
+            Cancel
+          </DialogButton>
         ) : (
           <DialogButton onClick={() => closeModal?.()}>Close</DialogButton>
         )}

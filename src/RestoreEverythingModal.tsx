@@ -194,7 +194,9 @@ export function RestoreEverythingModal({
   const [place, setPlace] = useState("");
   const [unreadable, setUnreadable] = useState(0);
   const [running, setRunning] = useState(false);
-  const [status, setStatus] = useState({ text: "", percent: 0 });
+  // `cancellable` turns false once the copy is done: what follows sets things
+  // up, and stopping it would only leave them half set up.
+  const [status, setStatus] = useState({ text: "", percent: 0, cancellable: true });
   // Whether the restore running is of all of it, for what the end says.
   const whole = useRef(true);
 
@@ -223,9 +225,10 @@ export function RestoreEverythingModal({
   useEffect(() => load(), [load]);
 
   useEffect(() => {
-    const moving = addEventListener<[text: string, percent: number]>(
+    const moving = addEventListener<[text: string, percent: number, cancellable?: boolean]>(
       "full_restore_progress",
-      (text, percent) => setStatus({ text, percent }),
+      (text, percent, cancellable) =>
+        setStatus({ text, percent, cancellable: cancellable !== false }),
     );
     const done = addEventListener<[ok: boolean, error: string, todo: RestoreTodo | null]>(
       "full_restore_done",
@@ -241,10 +244,10 @@ export function RestoreEverythingModal({
           report(error.startsWith("Cancelled") ? `${noun} cancelled` : `${noun} failed`, error);
           return;
         }
-        setStatus({ text: "Finishing", percent: -1 });
+        setStatus({ text: "Finishing", percent: -1, cancellable: false });
         void finish(
           todo ?? { emulators: [], retroarch: false, games: [] },
-          (text) => setStatus({ text, percent: -1 }),
+          (text) => setStatus({ text, percent: -1, cancellable: false }),
         )
           .then((problems) => {
             // Only a restore of all of it brings everything back.
@@ -304,7 +307,7 @@ export function RestoreEverythingModal({
     const { keep, merge } = pick;
     whole.current = pick.parts === null && pick.games === null;
     setRunning(true);
-    setStatus({ text: "Starting", percent: 0 });
+    setStatus({ text: "Starting", percent: 0, cancellable: true });
     stayAwake();
     startFullRestore(path, keep, merge, pick.parts, pick.games)
       .then((result) => {
@@ -457,7 +460,23 @@ export function RestoreEverythingModal({
       <Focusable flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
         {!running && drives?.length === 0 && <DialogButton onClick={load}>Look for drives</DialogButton>}
         {running ? (
-          <DialogButton onClick={() => void cancelFullBackup()}>Cancel</DialogButton>
+          status.cancellable && (
+            <DialogButton
+              onClick={() =>
+                openModal(
+                  <ConfirmModal
+                    strTitle={transfer ? "Stop the transfer?" : "Stop the restore?"}
+                    strDescription="What's already copied stays. The rest isn't brought over."
+                    strOKButtonText="Stop"
+                    strCancelButtonText="Keep going"
+                    onOK={() => void cancelFullBackup()}
+                  />,
+                )
+              }
+            >
+              Cancel
+            </DialogButton>
+          )
         ) : (
           <DialogButton onClick={() => closeModal?.()}>Close</DialogButton>
         )}

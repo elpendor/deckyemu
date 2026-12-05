@@ -107,9 +107,16 @@ class FullBackup(plugin_base.PluginContext):
                         or "That file isn't a DeckyEmu archive."}
         loop = asyncio.get_running_loop()
 
-        def progress(text, percent):
+        def progress(text, percent, cancellable=True):
             asyncio.run_coroutine_threadsafe(
-                appenv.emit("full_restore_progress", text, percent), loop)
+                appenv.emit("full_restore_progress", text, percent, cancellable), loop)
+
+        def after(text):
+            # What follows the copy, said as it happens: setting emulators up
+            # runs some of them for a moment, and the dialog sat on "Done"
+            # with a full bar for a minute, which read as stuck. Nothing is
+            # left to cancel by then, so the panel hides Cancel.
+            progress(text, -1, False)
 
         # Read before the restore replaces the records that say what they are.
         going = await self._run(fullbackup.leaving, path, bool(merge), parts, games)
@@ -126,6 +133,8 @@ class FullBackup(plugin_base.PluginContext):
             # before it. Left stale, an emulator removed earlier and brought
             # back here still read as gone, and rebuilding the launchers then
             # skipped every game it runs, leaving them nothing to start.
+            if result.get("written"):
+                after("Reading what came over")
             await self.refresh_retroarch()
             # And an emulator the restore copied over is set up as an install
             # would set it up. One missing here is reinstalled by the panel
@@ -136,6 +145,7 @@ class FullBackup(plugin_base.PluginContext):
                     continue
                 if not await self._run(fullbackup.emulator_present, entry):
                     continue
+                after("Setting up %s" % entry.get("name", emulator.get("id")))
                 failed = await self._set_up_emulator(entry, emulator)
                 if failed:
                     appenv.logger.warning("After the restore: %s", failed)
@@ -146,6 +156,7 @@ class FullBackup(plugin_base.PluginContext):
             listed = await self._run(store.get_library)
             going_now = [one for one in going if str(one["app_id"]) not in listed]
             if going_now:
+                after("Removing %d game%s" % (len(going_now), "" if len(going_now) == 1 else "s"))
                 # A game the restore no longer lists is removed the way removing
                 # it by hand removes it: its launcher, its files, and -- in the
                 # panel, which alone can reach Steam -- its shortcut and shelf.
@@ -166,7 +177,7 @@ class FullBackup(plugin_base.PluginContext):
             settings = await self._run(store.get_settings)
             remote = (settings.get("cloud_remote") or "").rstrip(":")
             if result.get("written") and settings.get("cloud_saves") and remote:
-                progress("Checking your cloud saves", 99)
+                after("Checking your cloud saves")
                 adopted = await self._run(cloudsync.adopt_matching, remote)
                 appenv.logger.info("After the restore, %d emulator(s) already match %s: %s",
                                    len(adopted), remote, ", ".join(adopted) or "none")
