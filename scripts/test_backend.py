@@ -324,7 +324,9 @@ check(
     "--filesystem=/run/media/mmcblk0p1/Emulation/roms/snes" in body,
     True,
 )
-check("execs rather than forks", body.strip().split("\n")[-1].startswith("exec "), True)
+check("runs the emulator as a child, to say how it ended, and passes its status on",
+      ("\nexec flatpak" not in body, "ended-" in body,
+       body.strip().split("\n")[-1]), (True, True, 'exit "$_dke_status"'))
 if os.name == "posix":
     check("script is executable", bool(os.stat(script_path).st_mode & 0o111), True)
 else:
@@ -428,7 +430,8 @@ check(
     "--appendconfig" in keep_body,
     True,
 )
-quiet_exec = quiet_body.strip().split("\n")[-1]
+quiet_exec = next(line for line in quiet_body.split("\n")
+                  if "--appendconfig=" in line and " -L " in line)
 check(
     "appendconfig is a RetroArch arg, so it precedes -L",
     quiet_exec.index("--appendconfig=") < quiet_exec.index("-L"),
@@ -3119,8 +3122,8 @@ check("a saved system path is restored", restored.get("LD_LIBRARY_PATH"), "/usr/
 launcher = launchers.write_launcher(install, "Env Check", core, rom)
 launcher_body = open(launcher, encoding="utf-8").read()
 check("launchers unset the loader variables", "unset LD_LIBRARY_PATH" in launcher_body, True)
-check("and do so before exec",
-      launcher_body.index("unset LD_LIBRARY_PATH") < launcher_body.index("exec "), True)
+check("and do so before the emulator runs",
+      launcher_body.index("unset LD_LIBRARY_PATH") < launcher_body.index("_dke_t0="), True)
 
 # A launcher once exported SDL_JOYSTICK_HIDAPI=1, on the theory that emulators
 # disabling SDL's HIDAPI driver cannot see the Deck's pad. Measured from inside
@@ -3775,9 +3778,11 @@ check("the shortcut is still built", _swap["ok"], True)
 with io.open(_swap["exe"], "r", encoding="utf-8") as _handle:
     _swap_text = _handle.read()
 check("and runs the disc rather than the playlist",
-      "Zed (USA) (Disc 1).chd" in _swap_text.rsplit("\n", 2)[-2], True)
+      "Zed (USA) (Disc 1).chd" in _swap_text.split("_dke_t0=$(date +%s)\n")[1]
+      .split("\n")[0], True)
 check("with the playlist nowhere on the command line",
-      "Zed (USA).m3u" in _swap_text.rsplit("\n", 2)[-2], False)
+      "Zed (USA).m3u" in _swap_text.split("_dke_t0=$(date +%s)\n")[1]
+      .split("\n")[0], False)
 
 # A name that is not there must not produce a launcher pointing at nothing: a
 # game that closes instantly with no explanation is worse than one that opens
@@ -6711,8 +6716,8 @@ _no_server = launchers.write_launcher(None, "No Server", "", _switch_rom, emulat
 check(
     "with no server the launcher is the ordinary one -- motion is what is "
     "missing, never the game",
-    open(_no_server, encoding="utf-8").read().strip().split("\n")[-1].startswith("exec "),
-    True,
+    "_dke_motion" in open(_no_server, encoding="utf-8").read(),
+    False,
 )
 
 # Now pretend it has been fetched. `installed_tool` answers with whatever file
@@ -6746,10 +6751,10 @@ check(
     True,
 )
 check(
-    "and with the binary gone it execs as an ordinary launcher would -- there "
-    "is nothing to clean up, so nothing to stay alive for",
-    "  exec flatpak run" in _wbody,
-    True,
+    "and with the binary gone the game runs as an ordinary launcher's does, "
+    "the line after the block",
+    ("exec flatpak" not in _wbody, "\nflatpak run" in _wbody.split('if [ -x "$_dke_motion" ]')[1]),
+    (True, True),
 )
 check(
     "the placeholder never reaches a launcher",

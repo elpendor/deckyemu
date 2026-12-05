@@ -309,8 +309,24 @@ describe("a game whose file or emulator has gone", () => {
     fire!(1, "gid-100", "LaunchApp");
     await settle();
     // The name comes from the launcher, which recorded it when it was written.
-    expect(showMissingPiece).toHaveBeenCalledWith("emulator", OURS.title, "shadPS4");
+    expect(showMissingPiece).toHaveBeenCalledWith("emulator", OURS.title, "shadPS4", undefined);
     expect(showLaunchConflict).not.toHaveBeenCalled();
+  });
+
+  it("offers to start anyway when only the graphics driver is out of step", async () => {
+    const launched = installSteam();
+    addedGame.mockReturnValue(OURS);
+    launchMissing.mockResolvedValue({ missing: "driver", name: "620.73.04" });
+    watchLaunches();
+    fire!(1, "gid-100", "LaunchApp");
+    await settle();
+
+    const call = showMissingPiece.mock.calls[0];
+    expect(call.slice(0, 3)).toEqual(["driver", OURS.title, "620.73.04"]);
+    call[3]();
+    await settle();
+    expect(approveLaunch).toHaveBeenCalledWith(100);
+    expect(launched).toEqual(["gid-100"]);
   });
 
   it("stays quiet when nothing is missing", async () => {

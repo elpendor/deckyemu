@@ -1,9 +1,10 @@
 import { addedGame } from "./addedGames";
 import { addEventListener, removeEventListener } from "./host";
 
-import { cloudBackupAfterPlay, cloudReleaseLaunch } from "./backend";
+import { cloudBackupAfterPlay, cloudReleaseLaunch, launchEnded } from "./backend";
 import { showCloudDiffer } from "./CloudDifferModal";
 import { showCloudFetch } from "./CloudFetchModal";
+import { showLaunchFailed } from "./LaunchFailedModal";
 import { logError } from "./logError";
 import { onGameLaunch, runningGames } from "./steam";
 
@@ -60,6 +61,32 @@ const LOOK_MS = 4000;
  */
 const GIVE_UP_MS = 8 * 60 * 60 * 1000;
 
+/**
+ * How long to keep asking whether a game that never appeared has ended. One
+ * that dies at once may never reach `RunningApps`, and its launcher's note is
+ * the only sign it ran; past this it is just slow, and the guard below has it.
+ */
+const UNSEEN_ASK_MS = 2 * 60 * 1000;
+
+/** How long the backend may wait for the note once the game is gone. */
+const ENDED_WAIT_S = 3;
+
+/**
+ * Ask how the game ended, and explain if it failed at once. Resolves to
+ * whether it has ended. Quiet on failure, like the copy: the game is over
+ * either way, and a dialog about the dialog helps nobody.
+ */
+async function explainEnd(appId: number, wait: number): Promise<boolean> {
+  try {
+    const ended = await launchEnded(appId, wait);
+    if (ended?.failed) showLaunchFailed(addedGame(appId)?.title ?? "The game", ended);
+    return !!ended?.ended;
+  } catch (error) {
+    logError("could not read how the game ended", error);
+    return false;
+  }
+}
+
 /** The games being watched, so a relaunch does not start a second interval. */
 const watching = new Set<number>();
 
@@ -86,6 +113,17 @@ export function watchOne(appId: number, coreId: string): void {
   // is decided until it has been seen running at least once -- otherwise every
   // launch would copy immediately and call it the end of the game.
   let seen = false;
+  let asking = false;
+
+  // Its own flag, not `watching`: by the time an answer lands this watch may
+  // be over and a relaunch's in its place, which is not this one to stop.
+  let active = true;
+  const stop = () => {
+    if (!active) return;
+    active = false;
+    window.clearInterval(timer);
+    watching.delete(appId);
+  };
 
   const timer = window.setInterval(() => {
     const up = stillRunning(appId);
@@ -94,27 +132,33 @@ export function watchOne(appId: number, coreId: string): void {
       if (Date.now() - startedAt < GIVE_UP_MS) return;
       // Still going after the guard: stop watching rather than keep a timer
       // alive forever. Nothing is copied, because nothing has ended.
-      window.clearInterval(timer);
-      watching.delete(appId);
+      stop();
       return;
     }
     if (!seen) {
       // Never seen running. Either it is slow to appear or it failed to start;
-      // either way there is nothing to copy, and the guard above ends this.
+      // either way there is nothing to copy. A launcher that has already
+      // written how it ended settles which, and ends the watch.
+      if (!asking && Date.now() - startedAt < UNSEEN_ASK_MS) {
+        asking = true;
+        void explainEnd(appId, 0).then((ended) => {
+          asking = false;
+          if (ended) stop();
+        });
+      }
       if (Date.now() - startedAt < GIVE_UP_MS) return;
-      window.clearInterval(timer);
-      watching.delete(appId);
+      stop();
       return;
     }
 
-    window.clearInterval(timer);
-    watching.delete(appId);
+    stop();
     // Not awaited and quiet on failure: the game is over and the panel may not
     // even be open. The backend logs what happened and the Library row says
     // when saves last went up, which is where somebody looks for this.
     void cloudBackupAfterPlay(coreId, appId).catch((error) =>
       logError("could not copy saves up after playing", error),
     );
+    void explainEnd(appId, ENDED_WAIT_S);
   }, LOOK_MS);
 }
 

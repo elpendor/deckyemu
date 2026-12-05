@@ -140,8 +140,9 @@ _path = launchers.write_launcher(
 )
 _body = open(_path, encoding="utf-8").read()
 check("the pipe is made before RetroArch starts",
-      _body.index("mkfifo") < _body.index("exec /usr/bin/retroarch"), True)
-check("and is its stdin", _body.rstrip().endswith("<&3"), True)
+      _body.index("mkfifo") < _body.index("_dke_t0="), True)
+check("and is its stdin",
+      _body.split("_dke_t0=$(date +%s)\n")[1].split("\n")[0].endswith("<&3"), True)
 check("a game that cannot have one still starts, reading nothing", "else exec 3</dev/null" in _body, True)
 _own = ingame.game_config_path(appenv.DATA_DIR, _path)
 check("the game's own config exists, appended after the global one",

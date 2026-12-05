@@ -366,7 +366,10 @@ py_modules/                 Backend logic. Plain Python, no third-party
   installer.py              Install RetroArch (flatpak) and cores (buildbot)
   launchers.py              One .sh per game
   launch_gate.py            The notes launchers and the panel leave each other:
-                            the two-games gate, the preflight, the cloud wait
+                            the two-games gate, the preflight, the cloud wait,
+                            how the emulator ended
+  launchdiag.py             Why a game closed at once, from that note and its
+                            launch log
   ra_overrides.py           The override file RetroArch reads at our launches
   cheevos.py                RetroAchievements login, and the per-launch config
   store.py                  settings / library / emulators / collections records

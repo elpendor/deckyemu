@@ -68,6 +68,21 @@ update these two can differ. The tab tells you when they do, and to restart Stea
 Check this first when anything misbehaves. It sits next to the report, not
 under Updates, for that reason.
 
+## A game that closes as soon as it starts
+
+DeckyEmu says why instead of leaving you back at the library. A dialog names
+the cause when it recognises one, such as a missing core, missing BIOS or
+firmware, or a game file that would not open, and says what to do. It also
+shows the exit code, the last lines the emulator wrote and where the full log
+is, with a button that opens **Report a problem**. Quitting a game yourself,
+however soon, never opens it.
+
+On a PC with an NVIDIA card, flatpak programs use their own copy of the
+driver, which has to match the system's. After a system update it can lag
+behind, and a game would start without your graphics card. DeckyEmu checks
+this before the game starts and asks you to run `flatpak update` in a
+terminal. **Start anyway** lets the game try.
+
 ## Reporting a problem
 
 Press **Diagnostics → Report a problem**. It gathers what a bug report needs and
@@ -87,7 +102,7 @@ That output explains a game that starts and then quits. Launching from DeckyEmu
 hides the emulator's on-screen messages, including the one that would say a
 BIOS had moved or a ROM was gone. So every launch keeps what the emulator wrote,
 one file per game, overwritten each time the game starts, and the most recent
-one goes with your report. There's no notification or badge for it.
+one goes with your report.
 
 ### What gets struck out
 

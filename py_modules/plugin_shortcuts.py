@@ -5,7 +5,9 @@ both later, rebuilding every launcher when a setting baked into them changes,
 and collecting the notes a launcher leaves when it refuses to start.
 """
 
+import asyncio
 import os
+import time
 from typing import Optional
 
 import appenv
@@ -16,6 +18,7 @@ import emulators
 import fileserver
 import findfiles
 import launch_gate
+import launchdiag
 import launchers
 import libretro_meta
 import ra_cores
@@ -440,6 +443,31 @@ class Shortcuts(plugin_base.PluginContext):
         """
         kind, name = await self._run(launchers.take_missing, app_id)
         return {"missing": kind, "name": name}
+
+    async def launch_ended(self, app_id: int, wait: float = 0) -> dict:
+        """How this game's emulator ended, and if it failed at once, why.
+
+        Asked by the panel when the game is gone from Steam's running list, or
+        while it has not appeared there yet, as one that dies at once may
+        never be listed. `wait` covers the moment between Steam dropping the
+        game and the launcher writing its note. See `launchdiag`.
+        """
+        library = await self._run(store.get_library)
+        entry: dict = next((e for e in library.values()
+                            if e.get("app_id") == int(app_id)), {})
+        launcher = entry.get("launcher_path", "")
+        deadline = time.monotonic() + max(0.0, min(float(wait), 5.0))
+        while True:
+            result = await self._run(launchdiag.diagnose, int(app_id), launcher)
+            if result.get("ended") or time.monotonic() >= deadline:
+                break
+            await asyncio.sleep(0.25)
+        if result.get("failed"):
+            appenv.logger.warning(
+                "%s ended with status %s after %ss: %s",
+                entry.get("title") or app_id, result["status"],
+                result["seconds"], result["cause"])
+        return result
 
     @staticmethod
     def _stray_launchers(referenced):

@@ -12,7 +12,7 @@
  * the one place to fix it.
  */
 
-export type MissingPiece = "rom" | "emulator";
+export type MissingPiece = "rom" | "emulator" | "driver";
 
 export interface MissingMessage {
   heading: string;
@@ -25,6 +25,17 @@ export function missingPieceMessage(
   name = "",
 ): MissingMessage {
   const heading = `${title} did not start`;
+
+  if (piece === "driver") {
+    // `name` is the system's driver version, as the launcher read it.
+    return {
+      heading,
+      body:
+        `Your NVIDIA driver was updated${name ? ` to ${name}` : ""}, and the ` +
+        "copy flatpak programs use was not, so the game would start without " +
+        "your graphics card. Run flatpak update in a terminal, then try again.",
+    };
+  }
 
   if (piece === "rom") {
     return {

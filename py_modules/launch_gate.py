@@ -179,6 +179,54 @@ def ran_marker():
     return RAN_MARKER.replace("{gate}", LAUNCH_GATE_DIR)
 
 
+#: The clock the exit note measures from, set just before the emulator runs.
+STARTED_AT = "_dke_t0=$(date +%s)"
+
+#: Written when the emulator returns: its exit status and how long it ran, so
+#: the panel can tell a game that died at once from one that was played. A
+#: game Steam stopped takes this script with it and leaves no note, which is
+#: right: that was somebody quitting.
+ENDED_NOTE = r"""if [ -n "$_dke_self" ]; then
+  mkdir -p '{gate}' 2>/dev/null
+  printf '%s %s' "$_dke_status" "$(( $(date +%s) - ${_dke_t0:-0} ))" \
+    2>/dev/null > '{gate}/ended-'"$_dke_self"
+fi"""
+
+
+def ended_note():
+    """The lines that record how the emulator ended. See `ENDED_NOTE`."""
+    return ENDED_NOTE.replace("{gate}", LAUNCH_GATE_DIR)
+
+
+#: How old an exit note may be and still be answered.
+ENDED_SECONDS = 120
+
+
+def take_ended(app_id):
+    """How this game's emulator last ended: (status, seconds), or None.
+
+    Consumed by reading, and ignored past `ENDED_SECONDS`, so a note no one
+    collected cannot be mistaken for the next run's.
+    """
+    path = _gate_file("ended", app_id)
+    try:
+        fresh = (time.time() - os.stat(path).st_mtime) <= ENDED_SECONDS
+        with open(path, encoding="utf-8") as handle:
+            parts = handle.read().split()
+    except (OSError, ValueError):
+        return None
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    try:
+        status, seconds = int(parts[0]), int(parts[1])
+    except (IndexError, ValueError):
+        return None
+    return (status, seconds) if fresh else None
+
+
 def took_off(app_id):
     """Whether that launch reached the emulator, consuming the answer."""
     try:
@@ -229,10 +277,11 @@ _LAUNCH_PREFLIGHT = r"""# What this game needs. See launchers.py -- a game whose
 # uninstalled, or whose ROM is on a card that did not mount, otherwise starts
 # and dies with nothing on screen to say why.
 _dke_missing=''
+_dke_name={label}
 {tests}
 if [ -n "$_dke_missing" ] && [ -n "$_dke_self" ]; then
   mkdir -p "$_dke_gate" 2>/dev/null
-  printf '%s\n%s' "$_dke_missing" {label} > "$_dke_gate/missing-$_dke_self" 2>/dev/null
+  printf '%s\n%s' "$_dke_missing" "$_dke_name" > "$_dke_gate/missing-$_dke_self" 2>/dev/null
   # Nothing started. The panel takes it from here.
   exit 0
 fi
@@ -300,10 +349,38 @@ def _presence_label(emulator, core_path):
     return ""
 
 
-def preflight(rom_path, emulator, install, core_path, title_id=""):
+#: A flatpak draws through a copy of the NVIDIA driver that must be the same
+#: version as the system's. After a system update it is not, until `flatpak
+#: update` fetches the new one, and until then the game draws without the
+#: card: RetroArch fell back to software and died on a Fedora desktop whose
+#: driver had gone from 580 to 620 (Dec 2026). The version is read at launch,
+#: as an update changes it under a launcher already written. "Start anyway"
+#: (`_dke_ok`, the approval the two-games gate took) lets the game try.
+_DRIVER_TEST = r"""if [ -z "$_dke_missing" ] && [ -z "${_dke_ok:-}" ] && \
+   [ -r "${_dke_sys:-/sys}/module/nvidia/version" ]; then
+  _dke_nv=$(cat "${_dke_sys:-/sys}/module/nvidia/version" 2>/dev/null)
+  _dke_gl="org.freedesktop.Platform.GL.nvidia-$(printf %s "$_dke_nv" | tr . -)"
+  if [ -n "$_dke_nv" ] && {absent}; then
+    _dke_missing='driver'
+    _dke_name="$_dke_nv"
+  fi
+fi"""
+
+
+def _driver_test():
+    """The shell that stops a flatpak whose NVIDIA driver copy is out of date."""
+    absent = " && ".join(
+        '[ ! -d %s/"$_dke_gl" ]' % shlex.quote(os.path.join(root, "runtime"))
+        for root in sysenv.flatpak_roots())
+    return _DRIVER_TEST.replace("{absent}", "{ %s; }" % absent)
+
+
+def preflight(rom_path, emulator, install, core_path, title_id="",
+              flatpak=False):
     """The shell that refuses a launch whose pieces are missing, or "".
 
-    With `title_id` (Vita3K) there is no ROM file to test.
+    With `title_id` (Vita3K) there is no ROM file to test. `flatpak` adds
+    the graphics driver check, see `_DRIVER_TEST`.
     """
     tests = []
     if rom_path and not title_id:
@@ -317,6 +394,9 @@ def preflight(rom_path, emulator, install, core_path, title_id=""):
         tests.append('if [ -z "$_dke_missing" ]; then\n'
                      "  %s || _dke_missing='emulator'\nfi" % presence)
 
+    if flatpak:
+        tests.append(_driver_test())
+
     if not tests:
         return ""
     return (_LAUNCH_PREFLIGHT
@@ -327,8 +407,9 @@ def preflight(rom_path, emulator, install, core_path, title_id=""):
 def take_missing(app_id):
     """Which piece this game's launcher could not find: (kind, name).
 
-    `kind` is "rom", "emulator" or ""; `name` is the missing emulator's name as
-    the launcher recorded it. Consumed by reading, and expires.
+    `kind` is "rom", "emulator", "driver" or ""; `name` is the missing
+    emulator's name as the launcher recorded it, or the system's NVIDIA driver
+    version for "driver". Consumed by reading, and expires.
     """
     path = _gate_file("missing", app_id)
     try:
@@ -343,7 +424,7 @@ def take_missing(app_id):
         except OSError:
             pass
     kind = lines[0].strip() if lines else ""
-    if not fresh or kind not in ("rom", "emulator"):
+    if not fresh or kind not in ("rom", "emulator", "driver"):
         return "", ""
     # Capped, as it goes straight into a sentence on screen.
     return kind, (lines[1].strip()[:80] if len(lines) > 1 else "")

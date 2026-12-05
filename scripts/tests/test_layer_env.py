@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as home:
         check("the prelude is in the script", "set --" in body, True)
         # Before the exec, or the arguments are built after they were needed.
         check("ahead of the exec it builds arguments for",
-              body.index("set --") < body.rindex("exec "), True)
+              body.index("set --") < body.index("_dke_t0="), True)
     finally:
         sysenv.user_home = _real
 

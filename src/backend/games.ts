@@ -962,5 +962,25 @@ export const approveLaunch = callable<[appId: number], { ok: boolean }>("approve
  */
 export const launchMissing = callable<
   [appId: number],
-  { missing: "" | "rom" | "emulator"; name: string }
+  { missing: "" | "rom" | "emulator" | "driver"; name: string }
 >("launch_missing");
+
+/**
+ * How a game's emulator ended, and if it failed at once, why.
+ *
+ * `ended` is false until the launcher has written its note; `wait` gives it
+ * that long. The sentences and the log tail come from `launchdiag`.
+ */
+export interface LaunchEnded {
+  ended: boolean;
+  failed?: boolean;
+  status?: number;
+  seconds?: number;
+  cause?: string;
+  fix?: string;
+  log?: string;
+  log_path?: string;
+}
+export const launchEnded = callable<[appId: number, wait: number], LaunchEnded>(
+  "launch_ended",
+);

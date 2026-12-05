@@ -177,7 +177,12 @@ async function handleLaunch(appId: number): Promise<void> {
     return;
   }
   if (stopped.reason === "missing") {
-    showMissingPiece(stopped.piece, game.title, stopped.name);
+    showMissingPiece(
+      stopped.piece,
+      game.title,
+      stopped.name,
+      stopped.piece === "driver" ? () => launchApproved(appId) : undefined,
+    );
     return;
   }
   const bounced = stopped.others;
@@ -185,19 +190,22 @@ async function handleLaunch(appId: number): Promise<void> {
   showLaunchConflict({
     title: game.title,
     running: others.length ? others : namedFromIds(bounced),
-    onLaunch: () => {
-      void (async () => {
-        try {
-          await approveLaunch(appId);
-        } catch (error) {
-          // Without the token the next launch bounces again, which is a loop
-          // with no way out. Better that nothing starts than that something
-          // starts which cannot.
-          logError("could not approve the launch", error);
-          return;
-        }
-        launchApp(appId);
-      })();
-    },
+    onLaunch: () => launchApproved(appId),
   });
+}
+
+/** Launch again, past the gate once, because the user said so. */
+function launchApproved(appId: number): void {
+  void (async () => {
+    try {
+      await approveLaunch(appId);
+    } catch (error) {
+      // Without the token the next launch bounces again, which is a loop
+      // with no way out. Better that nothing starts than that something
+      // starts which cannot.
+      logError("could not approve the launch", error);
+      return;
+    }
+    launchApp(appId);
+  })();
 }

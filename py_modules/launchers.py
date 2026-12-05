@@ -51,7 +51,10 @@ from launch_gate import (  # noqa: F401 -- re-exported; see launch_gate.py
     CLOUD_ON_FILE,
     CLOUD_STALE_SECONDS,
     LAUNCH_GATE_DIR,
+    ENDED_NOTE,
+    ENDED_SECONDS,
     RAN_MARKER,
+    STARTED_AT,
     _CLOUD_GATE,
     _LAUNCH_GATE,
     _LAUNCH_PREFLIGHT,
@@ -63,6 +66,7 @@ from launch_gate import (  # noqa: F401 -- re-exported; see launch_gate.py
     _waiting,
     approve_launch,
     cloud_gate,
+    ended_note,
     forget_launch,
     gone,
     launch_gate,
@@ -73,6 +77,7 @@ from launch_gate import (  # noqa: F401 -- re-exported; see launch_gate.py
     say_alive,
     set_cloud_wanted,
     take_bounce,
+    take_ended,
     take_missing,
     took_off,
     wake_launch,
@@ -164,7 +169,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  60  on a desktop, RetroArch reads pads through SDL2, which skips the raw
 #      pads Steam Input wraps
 #  61  the pads Steam holds open join that list, as Steam's own misses some
-FORMAT_VERSION = 61
+#  62  no `exec`: the script records how the emulator ended; a flatpak's
+#      NVIDIA driver copy is checked against the system's before launch
+FORMAT_VERSION = 62
 
 
 def _slug(title):
@@ -261,13 +268,6 @@ def motion_server(binary):
         '  "$_dke_motion" >/dev/null 2>&1 &',
         "  _dke_motion_pid=$!",
         "  trap 'kill \"$_dke_motion_pid\" 2>/dev/null' EXIT INT TERM",
-        "else",
-        "  # Nothing to clean up afterwards, so nothing to stay alive for: exec",
-        "  # into the emulator and leave the process tree exactly as Steam",
-        "  # expects it. Removing the server through the panel rewrites this",
-        "  # script without any of this, so the case here is the other one -- a",
-        "  # binary deleted from under a launcher that still names it.",
-        "  exec %s" % COMMAND_PLACEHOLDER,
         "fi",
         "",
     ])
@@ -757,21 +757,17 @@ def write_launcher(
     if first_run:
         command = '%s "$@"' % command
 
-    run = (
-        [
-            motion_server(server).replace(COMMAND_PLACEHOLDER, command),
-            command,
-            "_dke_status=$?",
-            'exit "$_dke_status"',
-        ]
-        if server else ["exec %s" % command]
-    )
+    # Never behind an `exec`: the script outlives the emulator to say how it
+    # ended, so the panel can explain a game that died at once (`ended_note`).
+    run = [STARTED_AT, command, "_dke_status=$?", ended_note(),
+           'exit "$_dke_status"']
+    if server:
+        run = [motion_server(server).replace(COMMAND_PLACEHOLDER, command)] + run
     if keys:
-        # Before the command and never behind an `exec`, so the trap that stops
-        # it can run. A launcher that already wraps for motion is wrapped once:
-        # the helper joins the same block.
-        run = [keys] + (run if server else [command, "_dke_status=$?",
-                                            'exit "$_dke_status"'])
+        # Before the command, so the trap that stops it can run. A launcher
+        # that already wraps for motion is wrapped once: the helper joins the
+        # same block.
+        run = [keys] + run
 
     body = "\n".join(
         [
@@ -789,7 +785,8 @@ def write_launcher(
             sysenv.SHELL_PREAMBLE,
             "",
             launch_gate(),
-            preflight(rom_path, emulator, install, core_path, title_id),
+            preflight(rom_path, emulator, install, core_path, title_id,
+                      flatpak=os.path.basename(argv[0]) == "flatpak"),
             cloud_gate(),
             log_capture(path),
             steam_pads(),

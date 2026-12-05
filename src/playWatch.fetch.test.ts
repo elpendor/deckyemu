@@ -14,6 +14,7 @@ const opened = vi.hoisted(() => ({ count: 0, closed: 0 }));
 vi.mock("./steam", () => ({ onGameLaunch: () => () => undefined, runningGames: () => [] }));
 vi.mock("./backend", () => ({
   cloudBackupAfterPlay: () => Promise.resolve({ ok: true }),
+  launchEnded: () => Promise.resolve({ ended: false }),
   cloudReleaseLaunch: () => Promise.resolve({ ok: true }),
 }));
 vi.mock("./CloudDifferModal", () => ({ showCloudDiffer: () => undefined }));
@@ -32,6 +33,7 @@ vi.mock("./CloudFetchModal", () => ({
     };
   },
 }));
+vi.mock("./LaunchFailedModal", () => ({ showLaunchFailed: () => undefined }));
 vi.mock("./addedGames", () => ({ addedGame: () => undefined }));
 vi.mock("./logError", () => ({ logError: () => undefined }));
 

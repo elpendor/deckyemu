@@ -11,6 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const running = vi.hoisted(() => ({ ids: [] as number[] }));
 const copied = vi.hoisted(() => ({ calls: [] as string[] }));
+const ends = vi.hoisted(() => ({
+  answer: { ended: false } as Record<string, unknown>,
+  asked: [] as [number, number][],
+  shown: [] as string[],
+}));
 
 vi.mock("./steam", () => ({
   onGameLaunch: () => () => undefined,
@@ -20,6 +25,10 @@ vi.mock("./backend", () => ({
   cloudBackupAfterPlay: (coreId: string) => {
     copied.calls.push(coreId);
     return Promise.resolve({ ok: true });
+  },
+  launchEnded: (appId: number, wait: number) => {
+    ends.asked.push([appId, wait]);
+    return Promise.resolve(ends.answer);
   },
   cloudHoldLaunch: () => Promise.resolve({ ok: true, held: false }),
   cloudBeforePlay: () => Promise.resolve({ ok: true, differing: [], restored: 0 }),
@@ -33,7 +42,12 @@ vi.mock("./host", () => ({
 // Pulls in ./steamui, which needs Steam's webpack chunk to exist. There is no
 // DOM here on purpose -- see the repo's test notes.
 vi.mock("./CloudFetchModal", () => ({ showCloudFetch: () => () => undefined }));
-vi.mock("./addedGames", () => ({ addedGame: () => undefined }));
+vi.mock("./LaunchFailedModal", () => ({
+  showLaunchFailed: (title: string) => {
+    ends.shown.push(title);
+  },
+}));
+vi.mock("./addedGames", () => ({ addedGame: () => ({ title: "Golden Sun" }) }));
 vi.mock("./logError", () => ({ logError: () => undefined }));
 
 const { watchOne } = await import("./playWatch");
@@ -44,6 +58,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   running.ids = [];
   copied.calls = [];
+  ends.answer = { ended: false };
+  ends.asked = [];
+  ends.shown = [];
 });
 
 afterEach(() => {
@@ -112,5 +129,46 @@ describe("watchOne", () => {
     // The watch was abandoned, so nothing is copied -- and, more to the point,
     // no interval is still running eight hours later.
     expect(copied.calls).toEqual([]);
+  });
+});
+
+describe("a game that closed at once", () => {
+  it("is explained when it ends, after the copy is asked for", async () => {
+    running.ids = [80];
+    watchOne(80, "retroarch");
+    await vi.advanceTimersByTimeAsync(TICK);
+    ends.answer = { ended: true, failed: true, cause: "x", fix: "y" };
+    running.ids = [];
+    await vi.advanceTimersByTimeAsync(TICK);
+    await vi.waitFor(() => expect(ends.shown).toEqual(["Golden Sun"]));
+    expect(copied.calls).toEqual(["retroarch"]);
+    expect(ends.asked[ends.asked.length - 1]).toEqual([80, 3]);
+  });
+
+  it("is explained even if Steam never listed it, and the watch ends", async () => {
+    running.ids = [];
+    watchOne(81, "retroarch");
+    await vi.advanceTimersByTimeAsync(TICK);
+    expect(ends.shown).toEqual([]);
+
+    ends.answer = { ended: true, failed: true, cause: "x", fix: "y" };
+    await vi.advanceTimersByTimeAsync(TICK);
+    await vi.waitFor(() => expect(ends.shown).toEqual(["Golden Sun"]));
+    const asked = ends.asked.length;
+    await vi.advanceTimersByTimeAsync(TICK * 3);
+    expect(ends.asked.length).toBe(asked);
+    // Nothing ran long enough to have saves worth sending.
+    expect(copied.calls).toEqual([]);
+  });
+
+  it("says nothing about a game that was played and quit", async () => {
+    running.ids = [82];
+    watchOne(82, "retroarch");
+    await vi.advanceTimersByTimeAsync(TICK);
+    ends.answer = { ended: true, failed: false };
+    running.ids = [];
+    await vi.advanceTimersByTimeAsync(TICK);
+    await vi.waitFor(() => expect(ends.asked.length).toBeGreaterThan(0));
+    expect(ends.shown).toEqual([]);
   });
 });
