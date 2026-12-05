@@ -18,7 +18,7 @@ import { ReportModal } from "./ReportModal";
 import { launchApp } from "./steam";
 
 /**
- * Why a game closed as soon as it started, or crashed later.
+ * Why a game closed as soon as it started.
  *
  * Without it the game goes back to the library with nothing on screen, and
  * the only explanation is a log file nobody in Game Mode can open. So: what
@@ -73,7 +73,7 @@ export function LaunchFailedModal({ appId, title, ended, closeModal }: Props) {
 
   return (
     <ModalRoot closeModal={closeModal}>
-      <DialogHeader>{failedHeading(title, ended.kind)}</DialogHeader>
+      <DialogHeader>{failedHeading(title)}</DialogHeader>
       <DialogBody>
         <div>{ended.cause}</div>
         <div style={{ marginTop: "6px" }}>{ended.fix}</div>

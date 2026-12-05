@@ -70,8 +70,9 @@ under Updates, for that reason.
 
 ## A game that closes as soon as it starts
 
-If a game closes within half a minute of starting, or crashes later on,
-DeckyEmu opens a dialog saying why. When it recognises the cause (a missing
+If a game closes within half a minute of starting, DeckyEmu opens a dialog
+saying why. A game that crashes later, or on the way out of its own Quit,
+says nothing; its launch log still has what happened. When it recognises the cause (a missing
 core, missing BIOS, firmware or keys, a game file that won't open) it says
 what to do. It always shows the exit code, the emulator's last messages and
 where the full log is, and its Send a report button opens

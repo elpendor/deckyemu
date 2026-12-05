@@ -1,9 +1,8 @@
-import type { LaunchEnded } from "./backend";
-
 /**
- * The failure dialog's heading, by how long the game ran. A pure module so
- * the wording can be tested: `LaunchFailedModal` imports Steam's components.
+ * The failure dialog's heading. Only a game that ended within half a minute
+ * gets the dialog (`launchdiag`). A pure module so the wording can be tested:
+ * `LaunchFailedModal` imports Steam's components.
  */
-export function failedHeading(title: string, kind: LaunchEnded["kind"]): string {
-  return kind === "crash" ? `${title} crashed` : `${title} closed right after starting`;
+export function failedHeading(title: string): string {
+  return `${title} closed right after starting`;
 }

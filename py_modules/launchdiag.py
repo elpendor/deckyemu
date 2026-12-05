@@ -15,8 +15,12 @@ What counts as failing, and why each rule is there:
   (`launch_gate.mark_quit`), and Steam's signals (`_QUIT_STATUSES`) count too.
 - Within `START_SECONDS`, an error code does. A clean exit does only when the
   log names a cause, as a player can quit from an emulator's own menu at once.
-- After that, only a crash signal does: some emulators exit with an error
-  code on an ordinary quit, and a dialog after every session would be noise.
+- After that, nothing does. Some emulators exit with an error code on an
+  ordinary quit, and some crash on the way out of their own Quit menu (Ship
+  of Harkinian died with a bus error just after saving, Dec 2026). A quit
+  from inside the game leaves no note, so a crash then cannot be told from
+  one mid-game, and a dialog after a session the player ended was too much.
+  The launch log still has it.
 """
 
 import re
@@ -32,9 +36,6 @@ START_SECONDS = 30
 #: purpose -- Steam's own "Exit game", a hang-up, Ctrl-C -- which are quitting,
 #: not failing.
 _QUIT_STATUSES = (128 + 1, 128 + 2, 128 + 9, 128 + 15)
-
-#: Signals that mean the program crashed: ILL, ABRT, BUS, FPE, SEGV.
-_CRASH_STATUSES = (128 + 4, 128 + 6, 128 + 7, 128 + 8, 128 + 11)
 
 #: How much of the log to show, and how much to search for a cause.
 SHOWN_LINES = 25
@@ -114,20 +115,17 @@ def _unrecognised(status, has_log):
 def judge(status, seconds, text, quit=False, sys_root="/sys"):
     """The failure as {kind, cause, fix, action}, or None if it was not one.
 
-    `kind` is "start" for an ending within `START_SECONDS`, else "crash".
+    `kind` is "start": only an ending within `START_SECONDS` is one.
     The rules are in the module's docstring.
     """
     if quit or status in _QUIT_STATUSES:
         return None
     found = recognised(text, sys_root)
-    if seconds < START_SECONDS:
-        if status == 0 and found is None:
-            return None
-        kind = "start"
-    elif status in _CRASH_STATUSES:
-        kind = "crash"
-    else:
+    if seconds >= START_SECONDS:
         return None
+    if status == 0 and found is None:
+        return None
+    kind = "start"
     what, fix, action = found or _unrecognised(status, bool(_tail(text)))
     return {"kind": kind, "cause": what, "fix": fix, "action": action}
 

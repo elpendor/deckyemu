@@ -91,7 +91,9 @@ check("Steam's Exit game, which RetroArch answers with a clean exit",
 check("Steam's signals, even at once", kind(143, 1), None)
 check("an error code after playing, as some emulators quit that way",
       kind(1, 600), None)
-check("a crash after playing", kind(139, 600), "crash")
+# A crash on the way out of the game's own Quit looks the same, and the
+# player chose to stop.
+check("nor a crash after playing", kind(139, 600), None)
 
 section("the cause, from the log")
 check("software drawing on an NVIDIA machine whose copy lags: update it",
