@@ -25,11 +25,14 @@ const CSS = `
   border-radius: 2px; color: rgb(150, 150, 150); font-size: 16px;
   padding: 12px; background: rgb(35, 38, 46);
 }
-.dek-field + .dek-field, .dek-row + .dek-row > .dek-field { margin-top: 6px; }
-/* And after one of Steam's own rows, such as a ToggleField, which keeps its
-   own gap above it but leaves none below: without this a button row reads as
-   part of the toggle row above it. */
-[class*="gamepaddialog_Field_"] + .dek-field { margin-top: 6px; }
+/* The gap between rows, whichever kind each is. Steam's own rows (a
+   ToggleField) put a gap above themselves only after a sibling, and its class
+   names are hashed, so they can't be named here: a row of ours gets the gap
+   after any sibling, and every row, Steam's included, after the row wrapper
+   before it. Without both, a Steam toggle and the row beside it read as one
+   block. Quick Access rows have no gaps; its rules below put the margin back
+   to 0. */
+* + .dek-field, .dek-row + .dek-row > * { margin-top: 6px; }
 .dek-field.dek-highlight.gpfocus, .dek-field.dek-highlight.gpfocuswithin {
   background: rgb(61, 68, 80); color: #fff; z-index: 1;
 }
@@ -37,6 +40,7 @@ const CSS = `
   background: none; padding: 10px var(--dek-gutter, 16px);
   margin: 0 calc(-1 * var(--dek-gutter, 16px));
 }
+#QuickAccess-Menu .dek-row + .dek-row > :not(.dek-field) { margin-top: 0; }
 #QuickAccess-Menu .dek-field.dek-highlight.gpfocus,
 #QuickAccess-Menu .dek-field.dek-highlight.gpfocuswithin {
   background: rgb(61, 68, 80);
