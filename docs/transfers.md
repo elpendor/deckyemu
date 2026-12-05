@@ -7,8 +7,8 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 
 ## Sending files from another device
 
-![The transfer dialog: a QR code, a short address and a six-digit code, with a
-received file listed below it.](images/sending-a-game.jpg)
+![The transfer dialog: a short address and a six-digit code, with a received
+file listed below it.](images/sending-a-game.jpg)
 
 Without this, getting a ROM onto a Deck takes Desktop Mode or a shell. Press
 **Send from a phone or computer** in the Quick Access panel and your Deck starts

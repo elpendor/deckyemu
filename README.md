@@ -4,8 +4,8 @@ An emulation setup for the Steam Deck that you run with a controller. It
 installs emulators, takes ROMs from your other devices, adds games to Steam and
 backs up saves.
 
-![The Quick Access panel in Game Mode, showing a ROM identified as Tobu Tobu
-Girl with its boxart, one press from being added to
+![The Add games screen in Game Mode, showing a ROM matched to Tobu Tobu Girl
+with its boxart, system and core, one press from being added to
 Steam.](docs/images/adding-a-game.jpg)
 
 Each emulator installs in one press: RetroArch and its cores, Dolphin, PCSX2,
@@ -19,9 +19,9 @@ SpaghettiKart, Lighthouse, PaperBoat and DevilutionX. Each port plays one game.
 Point it at the dump you already own and the game appears in Steam with its
 artwork, and its own menu opens on Select+Start.
 
-![The Emulators tab in the settings page, listing Azahar, Cemu, Dolphin and
-DuckStation with the system and file types each one
-handles.](docs/images/installing-an-emulator.jpg)
+![The Emulators tab in the settings page, listing Azahar, Cemu and Dolphin
+with each one's system, source and update status, and a tick beside each key
+file in place.](docs/images/installing-an-emulator.jpg)
 
 You send games to the Deck from a phone or a laptop over your own network.
 ROMs, disc sets, zipped archives and PlayStation 3, PS4 and Vita packages are
@@ -29,9 +29,9 @@ unpacked and filed under their system. If you send fifty at once, **Add all**
 checks each one, lists the few that need a second look, and adds the rest
 together.
 
-![The transfer dialog in Game Mode: a QR code beside a short address and a
-six-digit code, with a received Game Boy ROM listed underneath and an Add button
-next to it.](docs/images/sending-a-game.jpg)
+![The transfer dialog in Game Mode: a short address and a six-digit code, with a
+received Game Boy ROM listed underneath and an Add button next to
+it.](docs/images/sending-a-game.jpg)
 
 The games play from Steam, with a clean name, boxart and a shelf of their own.
 You can back up save data to another device, or to your own cloud storage, where
