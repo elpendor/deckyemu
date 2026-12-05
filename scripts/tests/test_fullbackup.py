@@ -512,6 +512,107 @@ try:
         shutil.rmtree(_path, ignore_errors=True)
     _drop(_library_path, _kept_library)
 
+    section("adding to a machine keeps its newer saves")
+    # Moving a Deck's games to a PC played on since: the PC's save of a game
+    # both have is the later one, and an add must not put the older back.
+    import struct as _struct
+    import time as _time
+
+    _here = os.path.join(TMP, "newer-save.sav")
+    with open(_here, "w", encoding="utf-8") as _handle:
+        _handle.write("played on here")
+    _now = int(_time.time())
+    os.utime(_here, (_now, _now))
+
+    def _member(text, when):
+        info = zipfile.ZipInfo("saves/x/newer-save.sav")
+        info.extra = _struct.pack("<HHBl", 0x5455, 5, 1, when)
+        info.file_size = len(text)
+        info.CRC = __import__("zlib").crc32(text.encode())
+        return info
+
+    check("an older save coming is kept out",
+          fullbackup._newer_here(_member("old save", _now - 3600), _here), True)
+    check("a newer one coming goes in",
+          fullbackup._newer_here(_member("newer save", _now + 3600), _here), False)
+    check("the same save is not counted as newer, whatever its time",
+          fullbackup._newer_here(_member("played on here", _now - 3600), _here), False)
+
+    section("adding to a machine: its own files and games stay")
+    _snes = os.path.join(_home, "deckyemu", "roms", "snes")
+    _twin_here = _drop(os.path.join(_snes, "Twin Game (USA).sfc"), "mine")
+    _clash = _drop(os.path.join(_snes, "Clash.sfc"), "my dump")
+    _drop(_library_path, json.dumps({
+        "500": {"title": "Twin Game", "system": "snes", "rom_path": _twin_here},
+        "600": {"title": "Lost One", "system": "snes",
+                "rom_path": os.path.join(_snes, "Lost One.sfc")},
+    }))
+    _adding = os.path.join(TMP, "adding.zip")
+    with zipfile.ZipFile(_adding, "w") as _bundle:
+        _bundle.writestr(fullbackup.MANIFEST,
+                         json.dumps({"format": fullbackup.FORMAT, "home": "/home/deck"}))
+        _bundle.writestr("settings/library.json", json.dumps({
+            "3000000020": {"title": "Twin  game", "system": "snes",
+                           "rom_path": "/home/deck/deckyemu/roms/snes/Twin Game.sfc"},
+            "3000000021": {"title": "Lost One", "system": "snes",
+                           "rom_path": "/home/deck/deckyemu/roms/snes/Lost One.sfc"},
+        }))
+        _bundle.writestr("roms/snes/Twin Game.sfc", "theirs")
+        _bundle.writestr("roms/snes/Lost One.sfc", "lost")
+        _bundle.writestr("roms/snes/Clash.sfc", "their dump")
+    _listed = {game["title"]: game.get("missing_here")
+               for game in fullbackup.contents(_adding)["games"]}
+    check("the picker marks the game this machine has lost",
+          _listed, {"Twin  game": False, "Lost One": True})
+    _result = fullbackup.restore(_adding, merge=True)
+    _lib = json.load(open(_library_path))
+    check("the game here in another file stays as this machine's, once",
+          sorted(_lib), ["3000000021", "500"])
+    check("and the other file is not brought", os.path.exists(os.path.join(
+        _snes, "Twin Game.sfc")), False)
+    check("a file here that differs is kept", open(_clash).read(), "my dump")
+    check("the lost game's file comes back",
+          open(os.path.join(_snes, "Lost One.sfc")).read(), "lost")
+    check("the end says what was kept",
+          ("Twin Game" in _result["error"] or "Twin  game" in _result["error"],
+           "differed" in _result["error"]), (True, True))
+
+    section("a file already here is not copied again")
+    with zipfile.ZipFile(_adding) as _bundle:
+        _info = _bundle.getinfo("roms/snes/Lost One.sfc")
+    _when = fullbackup._mtime(_info)
+    _lost = os.path.join(_snes, "Lost One.sfc")
+    os.utime(_lost, (_when, _when))
+    check("the same size and time is the same file",
+          fullbackup._same_file(_info, _lost), True)
+    _drop(_lost, "LOST")
+    os.utime(_lost, (_when + 60, _when + 60))
+    check("another time is not", fullbackup._same_file(_info, _lost), False)
+
+    section("leftovers of removed games")
+    _drop(_library_path, json.dumps({"500": {"title": "Twin Game"}}))
+    _icon = _drop(os.path.join(_home, "deckyemu", "icons", "77.png"), "icon")
+    _dlc = _drop(os.path.join(_home, "deckyemu", "updates-dlc", "77", "Old Game v2.nsp"), "dlc")
+    _mine = _drop(os.path.join(_home, "deckyemu", "icons", "500.png"), "icon")
+    _found = fullbackup.leftovers()
+    check("found by an app id no game has",
+          sorted((item["kind"], item["name"]) for item in _found),
+          [("icons", ""), ("updates-dlc", "Old Game v2.nsp")])
+    _plan = {name for files in fullbackup.plan(["roms", "settings"]).values()
+             for _, name in files}
+    check("and left out of a backup",
+          ("icons/77.png" in _plan, "updates-dlc/77/Old Game v2.nsp" in _plan,
+           "icons/500.png" in _plan), (False, False, True))
+    _drop(_library_path, "not json")
+    check("an unreadable game list makes nothing a leftover", fullbackup.leftovers(), [])
+    _drop(_library_path, json.dumps({"500": {"title": "Twin Game"}}))
+    check("deleting takes only what is still left over",
+          fullbackup.delete_leftovers([item["path"] for item in _found] + [_mine])[0], 2)
+    check("the game's own icon stays",
+          (os.path.exists(_icon), os.path.exists(os.path.dirname(_dlc)), os.path.exists(_mine)),
+          (False, False, True))
+    _drop(_library_path, _library_before)
+
     section("a drive that fails mid-write")
     _before = fullbackup.backups_on(_drive)
     _real_write = fullbackup._Pieces._write

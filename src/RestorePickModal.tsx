@@ -9,6 +9,7 @@ import {
 } from "./steamui";
 
 import {
+  fullRestoreCheck,
   fullRestoreContents,
   type RestoreContents,
   type RestoreGame,
@@ -17,6 +18,7 @@ import { humanSize } from "./TransferModal";
 import { logError } from "./logError";
 import { gamesSummary, pickedOrAll, when } from "./restorePick";
 import { showChooseGames } from "./ChooseGamesModal";
+import { device } from "./device";
 
 /** The backup dialog's names for the parts, so both read the same. */
 const LABELS: Record<string, { label: string; note?: string }> = {
@@ -39,8 +41,19 @@ const FOOTER = { display: "flex", gap: "8px", marginTop: "4px" } as const;
 
 interface Props {
   path: string;
-  /** What was picked; null for a part or game list that is all of it. */
-  onPick: (parts: string[] | null, games: string[] | null) => void;
+  /** The device it comes from, for a live move; a backup is named by date. */
+  from?: string;
+  /** What was picked (null for a part or game list that is all of it), and
+   *  the answers to the two questions: merge keeps this machine's other games
+   *  and settings, keep puts a copy of each save replaced under Restore saves.
+   *  `removing` is how many games a restore without merge takes off. */
+  onPick: (pick: {
+    parts: string[] | null;
+    games: string[] | null;
+    merge: boolean;
+    keep: boolean;
+    removing: number;
+  }) => void;
   closeModal?: () => void;
 }
 
@@ -52,12 +65,20 @@ interface Props {
  * whole (its discs, patches, updates and DLC) or not at all; one left out is
  * not put on the game list either, unless its ROM is already on this
  * machine. Everything starts ticked, so Continue alone restores all of it.
+ *
+ * The questions a restore used to ask in dialogs of their own, one after
+ * another, are here too: whether to keep this machine's games the backup
+ * lacks (asked only when there are some, and worked out again as the pick
+ * changes), and whether to keep a copy of the saves it replaces.
  */
-export function RestorePickModal({ path, onPick, closeModal }: Props) {
+export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
   const [contents, setContents] = useState<RestoreContents | null>(null);
   const [error, setError] = useState("");
   const [parts, setParts] = useState<string[]>([]);
   const [games, setGames] = useState<string[]>([]);
+  const [onlyHere, setOnlyHere] = useState(0);
+  const [merge, setMerge] = useState(true);
+  const [keep, setKeep] = useState(true);
 
   useEffect(() => {
     fullRestoreContents(path)
@@ -76,12 +97,32 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
       });
   }, [path]);
 
+  // This machine's games the pick lacks, which only a merge keeps.
+  useEffect(() => {
+    if (!contents) return;
+    let current = true;
+    const [pickedParts, pickedGames] = pickedOrAll(contents, parts, games);
+    const timer = window.setTimeout(() => {
+      fullRestoreCheck(path, pickedParts, pickedGames)
+        .then((result) => {
+          if (current) setOnlyHere(result.only_here);
+        })
+        .catch((checkError) =>
+          logError("could not compare the games", checkError),
+        );
+    }, 300);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [path, contents, parts, games]);
+
   const name = path.split("/").pop() ?? "";
 
   if (error || !contents) {
     return (
       <ModalRoot closeModal={closeModal}>
-        <div style={TITLE}>What to restore</div>
+        <div style={TITLE}>{from ? "What to bring over" : "What to restore"}</div>
         <div style={NOTE}>{error || "Reading the backup…"}</div>
         <Focusable style={FOOTER}>
           <DialogButton autoFocus onClick={() => closeModal?.()}>
@@ -116,10 +157,10 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
 
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
-      <div style={TITLE}>What to restore</div>
+      <div style={TITLE}>{from ? "What to bring over" : "What to restore"}</div>
       <div
         style={SUBTITLE}
-      >{`Backup from ${when(name)} · ${humanSize(backupBytes)}`}</div>
+      >{`${from ? `From ${from}` : `Backup from ${when(name)}`} · ${humanSize(backupBytes)}`}</div>
 
       {contents.parts.map((part, index) => {
         const label = LABELS[part.id] ?? { label: part.id };
@@ -173,10 +214,55 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
         </div>
       )}
 
+      {/* Games this machine lists but can't start: leaving them out keeps
+          them broken, which nothing else would say. */}
+      {(() => {
+        const lost = contents.games.filter(
+          (game) => game.missing_here && (!roms || !games.includes(game.id)),
+        );
+        if (lost.length === 0) return null;
+        return (
+          <div style={NOTE}>
+            {`${lost.map((game) => game.title).join(", ")} ${lost.length === 1 ? "is" : "are"} ` +
+              `missing on this ${device()} and won't start. Pick ${lost.length === 1 ? "it" : "them"} ` +
+              "under Games to bring the files over."}
+          </div>
+        );
+      })()}
+
+      {onlyHere > 0 && (
+        // Off, the usual case, adds to what is here. On is the one to think
+        // about, so it is the one the switch names.
+        <ToggleField
+          label={from ? `Make this ${device()} a copy of ${from}` : `Make this ${device()} match the backup`}
+          description={
+            merge
+              ? `Adds what you pick beside this ${device()}'s own games. Its settings stay.`
+              : `This ${device()} gets ${from ? `${from}'s` : "the backup's"} settings, and ` +
+                `${onlyHere === 1 ? "its 1 game" : `its ${onlyHere} games`} ` +
+                `${from ? "not coming over" : "not in the backup"} ` +
+                "are removed with their files. Their saves stay."
+          }
+          checked={!merge}
+          onChange={(on) => setMerge(!on)}
+        />
+      )}
+      <ToggleField
+        label="Keep a copy of saves it replaces"
+        description={
+          keep
+            ? `Under Restore saves, in This ${device()} - earlier copies.`
+            : "Saves it replaces can't be got back."
+        }
+        checked={keep}
+        onChange={setKeep}
+      />
+
       <div style={{ ...NOTE, opacity: 0.7 }}>
         {nothing
           ? "Nothing picked."
-          : `Restores ${humanSize(total)} · ${humanSize(contents.free)} free`}
+          : `${from ? "Brings over" : "Restores"} ${humanSize(total)} · ` +
+            `${humanSize(contents.free)} free`}
       </div>
 
       <Focusable flow-children="row" style={FOOTER}>
@@ -189,7 +275,13 @@ export function RestorePickModal({ path, onPick, closeModal }: Props) {
               parts,
               games,
             );
-            onPick(pickedParts, pickedGames);
+            onPick({
+              parts: pickedParts,
+              games: pickedGames,
+              merge: onlyHere > 0 && merge,
+              keep,
+              removing: onlyHere > 0 && !merge ? onlyHere : 0,
+            });
           }}
         >
           Continue

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   ButtonItem,
+  DialogButton,
   DialogButtonPrimary,
   Focusable,
   ModalRoot,
@@ -10,6 +11,7 @@ import {
 import type { RestoreGame } from "./backend";
 import { humanSize } from "./TransferModal";
 import { openModal } from "./modalStack";
+import { device } from "./device";
 import { gamesSummary, systemsOf } from "./restorePick";
 
 const TITLE = { fontSize: "20px", fontWeight: 600 } as const;
@@ -27,6 +29,11 @@ interface Props {
   onChange: (picked: string[]) => void;
   closeModal?: () => void;
 }
+
+/** Said of a game this machine lists but whose files it has lost: picking
+ *  it is how they come back. */
+const lost = (game: RestoreGame) =>
+  game.missing_here ? ` · Missing on this ${device()}` : "";
 
 const bytesOf = (list: RestoreGame[]) =>
   list.reduce((sum, game) => sum + game.bytes, 0);
@@ -73,6 +80,20 @@ export function ChooseGamesModal({
   const footer = (
     <Focusable flow-children="row" style={FOOTER}>
       <DialogButtonPrimary onClick={back}>Done</DialogButtonPrimary>
+      {/* One press to clear, where the All games switch, off while some
+          are picked, would take two: on, then off. */}
+      {!system && picked.length > 0 && (
+        <DialogButton
+          onClick={() =>
+            toggle(
+              games.map((game) => game.id),
+              false,
+            )
+          }
+        >
+          None
+        </DialogButton>
+      )}
     </Focusable>
   );
 
@@ -93,7 +114,7 @@ export function ChooseGamesModal({
           <ToggleField
             key={game.id}
             label={game.title}
-            description={humanSize(game.bytes)}
+            description={humanSize(game.bytes) + lost(game)}
             checked={picked.includes(game.id)}
             onChange={(on) => toggle([game.id], on)}
           />
@@ -107,17 +128,28 @@ export function ChooseGamesModal({
     <ModalRoot closeModal={back} bAllowFullSize>
       <div style={TITLE}>Choose games</div>
       <div style={SUBTITLE}>{summary(games)}</div>
-      {systems.map((one, index) => {
+      {/* Every game on or off at once, as each system's list has for its own:
+          the quick way to pick a few out of many is none, then those. */}
+      <ToggleField
+        autoFocus
+        label="All games"
+        checked={picked.length === games.length}
+        onChange={(on) =>
+          toggle(
+            games.map((game) => game.id),
+            on,
+          )
+        }
+      />
+      {systems.map((one) => {
         const ids = one.games.map((game) => game.id);
-        const focus = index === 0 ? { autoFocus: true } : {};
         if (one.games.length === 1) {
           const game = one.games[0];
           return (
             <ToggleField
               key={one.name}
-              {...focus}
               label={one.name}
-              description={`${game.title} · ${humanSize(game.bytes)}`}
+              description={`${game.title} · ${humanSize(game.bytes)}${lost(game)}`}
               checked={picked.includes(game.id)}
               onChange={(on) => toggle(ids, on)}
             />
@@ -126,7 +158,6 @@ export function ChooseGamesModal({
         return (
           <ButtonItem
             key={one.name}
-            {...focus}
             label={one.name}
             description={summary(one.games)}
             onClick={() => setSystem(one.name)}

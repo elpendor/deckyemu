@@ -12,11 +12,14 @@ import {
   discardPreviousInstall,
   forgetGames,
   type AuditReport,
+  fullRestoreRekey,
+  deleteLeftovers,
 } from "./backend";
 import {
   addAppsToCollection,
   fileUnfiledGames,
   findEmptyCollections,
+  findGoneInCollections,
   findStaleCollections,
   findUnfiledGames,
   pruneStaleCollections,
@@ -27,6 +30,7 @@ import {
 } from "./steam";
 import { deleteEmptied, forgetDeleted, unfileGames } from "./collections";
 import { humanSize } from "./TransferModal";
+import { device } from "./device";
 import { ownedCollectionMatcher } from "./collectionMatch";
 import { callWithRetry } from "./timeout";
 import { logError } from "./logError";
@@ -106,6 +110,7 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
   const [emptyCollections, setEmptyCollections] = useState<string[]>([]);
   const [unfiled, setUnfiled] = useState<StaleCollection[]>([]);
   const [stale, setStale] = useState<StaleCollection[]>([]);
+  const [gone, setGone] = useState<StaleCollection[]>([]);
   // Kept beside the two collection checks: the backend sends the names with the
   // targets, and a confirmation listing app ids would say nothing.
   const [titles, setTitles] = useState<Record<string, string>>({});
@@ -118,7 +123,19 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
       const result = await callWithRetry(auditLibrary);
       setReport(result);
       // A shortcut deleted directly in Steam leaves our registry entry behind.
-      setMissingShortcuts(result.registry.filter((entry) => !shortcutExists(entry.app_id)));
+      // Not a game moved from another device: its shortcut is here under
+      // another id (`moved` below), and forgetting it would delete a game
+      // that plays.
+      const moving = new Set(
+        result.unknown_shortcuts
+          .filter((item) => item.kind === "moved" && item.entry_id)
+          .map((item) => String(item.entry_id)),
+      );
+      setMissingShortcuts(
+        result.registry.filter(
+          (entry) => !shortcutExists(entry.app_id) && !moving.has(String(entry.app_id)),
+        ),
+      );
       // One ownership answer for every collection question below: a shelf this
       // plugin did not make is neither ours to delete nor ours to take games
       // out of.
@@ -126,6 +143,14 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
       // Shelves with nothing left on them. Not derivable from the registry --
       // an empty collection is one no registered game names any more.
       setEmptyCollections(findEmptyCollections(owns));
+      // Games removed without being taken off their shelf: no shortcut on
+      // any device, no record here. They keep a shelf from reading as empty.
+      setGone(
+        findGoneInCollections(
+          owns,
+          new Set(result.registry.map((entry) => String(entry.app_id))),
+        ),
+      );
 
       // Where each game belongs, against where Steam actually has it. Empty
       // when collections are switched off, so both checks below fall away with
@@ -293,8 +318,9 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
       key: "broken",
       title: "Games that can no longer launch",
       detail:
-        `${broken.length} game(s) have lost their ROM or their launcher script. Removing ` +
-        `takes the Steam shortcut and the record; the ROM, if it is still there, stays.`,
+        `${broken.length} game(s) have lost their ROM or their launcher script. If another ` +
+        `Deck or PC has them, Get from another Deck or PC brings their files back instead. ` +
+        `Removing takes the Steam shortcut and the record; the ROM, if it is still there, stays.`,
       items: broken.map(
         (entry) => `${entry.title || entry.app_id} — ${entry.reasons.join(" and ")}`,
       ),
@@ -376,6 +402,32 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
     return `${removed} of ${items.length} shortcut(s) removed from Steam.`;
   };
 
+  // Games whose record names another device's Steam id, while this
+  // machine's shortcut for the same launcher goes unclaimed. The record moves
+  // to the shortcut; removing the shortcut, as for a duplicate, would leave
+  // the game nothing that plays here.
+  const moved = unknown.filter((item) => item.kind === "moved" && item.entry_id);
+  if (moved.length > 0) {
+    findings.push({
+      key: "moved-games",
+      title: "Games pointed at another device",
+      detail:
+        `${moved.length} game(s) came from another Deck or PC and still carry the Steam id ` +
+        `they had there, so editing them or their artwork from here misses this ${device()}'s ` +
+        `shortcut. Fixing points each record at the shortcut it has here. Nothing is removed.`,
+      items: moved.map((item) => item.title || item.launcher),
+      action: `Fix ${moved.length}`,
+      run: async () => {
+        let fixed = 0;
+        for (const item of moved) {
+          const result = await fullRestoreRekey(Number(item.entry_id), item.app_id);
+          if (result.ok) fixed += 1;
+        }
+        return `${fixed} of ${moved.length} game(s) now point at this ${device()}'s shortcut.`;
+      },
+    });
+  }
+
   const dead = unknown.filter((item) => item.kind === "dead");
   if (dead.length > 0) {
     findings.push({
@@ -422,6 +474,49 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
       action: `Remove ${orphans.length}`,
       destructive: true,
       run: async () => removeShortcuts(orphans),
+    });
+  }
+
+  // What removed games left: their updates and DLC (gigabytes, often), ROM
+  // hacks and icons, under an app id no game has. Removing a game deletes
+  // these; forgetting one, a reset, or an older version did not.
+  if ((report?.leftovers?.length ?? 0) > 0) {
+    const leftovers = report!.leftovers!;
+    const bytes = leftovers.reduce((sum, item) => sum + item.bytes, 0);
+    const named: Record<string, string> = {
+      "updates-dlc": "updates and DLC",
+      patches: "ROM hacks",
+      icons: "icon",
+    };
+    findings.push({
+      key: "leftovers",
+      title: "Files left by removed games",
+      detail:
+        `${leftovers.length} item(s), ${humanSize(bytes)}, kept for games that are no longer ` +
+        `on your list. Nothing uses them, and backups leave them out.`,
+      // Each folder by what is in it; the icons as one line, as they are
+      // many and say nothing apart.
+      items: [
+        ...leftovers
+          .filter((item) => item.kind !== "icons")
+          .map(
+            (item) =>
+              `${named[item.kind] ?? item.kind}: ${item.name || "a removed game"} — ` +
+              humanSize(item.bytes),
+          ),
+        ...(() => {
+          const icons = leftovers.filter((item) => item.kind === "icons");
+          if (icons.length === 0) return [];
+          const size = humanSize(icons.reduce((sum, item) => sum + item.bytes, 0));
+          return [`${icons.length} icon(s) of removed games — ${size}`];
+        })(),
+      ],
+      action: `Delete ${humanSize(bytes)}`,
+      destructive: true,
+      run: async () => {
+        const result = await deleteLeftovers(leftovers.map((item) => item.path));
+        return `${result.deleted} of ${leftovers.length} deleted, ${humanSize(result.bytes)} freed.`;
+      },
     });
   }
 
@@ -508,6 +603,29 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
         await forgetDeleted(deleted);
         return (
           `${pruned} entry(s) removed` +
+          (deleted.length ? `, ${deleted.length} empty collection(s) deleted` : "") +
+          "."
+        );
+      },
+    });
+  }
+
+  if (gone.length > 0) {
+    const count = gone.reduce((total, entry) => total + entry.appIds.length, 0);
+    findings.push({
+      key: "gone-in-collections",
+      title: "Removed games still in collections",
+      detail:
+        `${gone.map((entry) => `${entry.tag} (${entry.appIds.length})`).join(", ")} — ` +
+        `games whose shortcut is gone from every device but are still listed in ` +
+        `these collections. A collection left with no games is deleted.`,
+      items: gone.map((entry) => `${entry.appIds.length} removed game(s) in ${entry.tag}`),
+      action: `Take ${count} out`,
+      run: async () => {
+        const { pruned, deleted } = await pruneStaleCollections(gone);
+        await forgetDeleted(deleted);
+        return (
+          `${pruned} taken out` +
           (deleted.length ? `, ${deleted.length} empty collection(s) deleted` : "") +
           "."
         );

@@ -26,6 +26,10 @@ const CSS = `
   padding: 12px; background: rgb(35, 38, 46);
 }
 .dek-field + .dek-field, .dek-row + .dek-row > .dek-field { margin-top: 6px; }
+/* And after one of Steam's own rows, such as a ToggleField, which keeps its
+   own gap above it but leaves none below: without this a button row reads as
+   part of the toggle row above it. */
+[class*="gamepaddialog_Field_"] + .dek-field { margin-top: 6px; }
 .dek-field.dek-highlight.gpfocus, .dek-field.dek-highlight.gpfocuswithin {
   background: rgb(61, 68, 80); color: #fff; z-index: 1;
 }

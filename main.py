@@ -25,6 +25,7 @@ import emulators
 import fileserver
 import installer
 import launchers
+import livetransfer
 import platforms
 import buildhost
 import plugin_accounts
@@ -344,6 +345,7 @@ class Plugin(
         for label, step in (
             ("cancel transfers in flight", fileserver.cancel),
             ("stop the transfer server", fileserver.stop),
+            ("stop sending to another device", livetransfer.stop_sending),
         ):
             try:
                 await self._run(step)

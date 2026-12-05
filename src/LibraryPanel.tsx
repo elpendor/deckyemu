@@ -34,6 +34,7 @@ import { OrphanModal } from "./OrphanModal";
 import { CloudSetupModal } from "./CloudSetupModal";
 import { SaveBackupModal } from "./SaveBackupModal";
 import { RestoreSavesModal } from "./RestoreSavesModal";
+import { SendLiveModal } from "./SendLiveModal";
 import { FullBackupModal } from "./FullBackupModal";
 import { CompressModal } from "./CompressModal";
 import { RestoreEverythingModal } from "./RestoreEverythingModal";
@@ -614,6 +615,24 @@ export function LibraryPanel({ onRefresh }: Props) {
       </PanelSection>
 
       <PanelSection title="Backup and restore">
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            onClick={() => openModal(<SendLiveModal />)}
+            description="Straight to another Deck or PC on this network, with no backup. The other one picks what to take."
+          >
+            Send to another Deck or PC
+          </ButtonItem>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            onClick={() => openModal(<RestoreEverythingModal transfer />)}
+            description="Pick what to bring over from another Deck or PC on this network."
+          >
+            Get from another Deck or PC
+          </ButtonItem>
+        </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem
             layout="below"

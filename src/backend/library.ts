@@ -134,6 +134,8 @@ export interface AuditReport {
    * shortcut deleted in Steam itself never reaches that dialog at all.
    */
   unused_roms: Array<{ path: string; name: string; system: string; bytes: number }>;
+  /** What removed games left: updates and DLC, ROM hacks, icons. */
+  leftovers?: Array<{ path: string; kind: string; bytes: number; name?: string }>;
   /**
    * Shortcuts of ours that the registry does not account for.
    *
@@ -152,7 +154,9 @@ export interface AuditReport {
     exe: string;
     launcher: string;
     launcher_exists: boolean;
-    kind: "dead" | "duplicate" | "orphan";
+    kind: "dead" | "duplicate" | "orphan" | "moved";
+    /** For `moved`: the game's record, which names another device's id. */
+    entry_id?: string;
   }>;
   /**
    * Entries whose appid belongs to a shortcut that runs something else.
@@ -187,6 +191,10 @@ export interface AuditReport {
 }
 
 export const auditLibrary = callable<[], AuditReport>("audit_library");
+export const deleteLeftovers = callable<
+  [paths: string[]],
+  { ok: boolean; deleted: number; bytes: number }
+>("delete_leftovers");
 
 /**
  * The appid of a Steam shortcut already running this launcher, or 0.
@@ -208,7 +216,14 @@ export const shortcutForLauncher = callable<[exe: string], { app_id: number }>(
  */
 export const shortcutHealth = callable<
   [],
-  { unknown: number; dead: number; duplicate: number; orphan: number }
+  {
+    unknown: number;
+    dead: number;
+    duplicate: number;
+    orphan: number;
+    moved?: number;
+    no_rom?: number;
+  }
 >("shortcut_health");
 
 export interface ReceivedFile {
@@ -960,6 +975,8 @@ export interface RestoreGame {
   title: string;
   platform: string;
   bytes: number;
+  /** This machine lists the game but has lost its files. */
+  missing_here?: boolean;
 }
 
 /** What a backup holds: its parts, its games, and ROM files no game owns. */
@@ -1057,3 +1074,41 @@ export const startCompress = callable<[appIds: number[]], { ok: boolean; error?:
 );
 /** Stop after the game being compressed, which is left as it was. */
 export const cancelCompress = callable<[], { ok: boolean }>("cancel_compress");
+
+/** A device on this network offering its DeckyEmu (see livetransfer.py). */
+export interface LiveDevice {
+  name: string;
+  device: string;
+  address: string;
+  port: number;
+}
+
+/** What the sending side's dialog shows. */
+export interface LiveSendStatus {
+  running: boolean;
+  code?: string;
+  peer?: string;
+  sent?: number;
+  total?: number;
+  active?: boolean;
+  finished?: boolean;
+  locked?: boolean;
+}
+
+export const liveSendStart = callable<
+  [],
+  { ok: boolean; code?: string; name?: string; address?: string; error?: string }
+>("live_send_start");
+export const liveSendStatus = callable<[], LiveSendStatus>("live_send_status");
+export const liveSendStop = callable<[], { ok: boolean }>("live_send_stop");
+export const liveDiscover = callable<[], { ok: boolean; devices: LiveDevice[] }>(
+  "live_discover",
+);
+/**
+ * Pair by the code the other device shows; `path` then restores like a
+ * backup's.
+ */
+export const livePair = callable<
+  [address: string, port: number, code: string],
+  { ok: boolean; path?: string; name?: string; error?: string }
+>("live_pair");

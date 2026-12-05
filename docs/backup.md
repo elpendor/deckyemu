@@ -1,14 +1,64 @@
 # Backing up everything
 
-How to put all of DeckyEmu on an SD card, a USB drive, or a phone or PC, and
-bring it back after a reset or on another Deck.
+How to move DeckyEmu straight to another Deck or PC, or put all of it on an
+SD card, a USB drive, or a phone or PC and bring it back after a reset.
 
 Back to [the README](https://github.com/elpendor/deckyemu#readme).
+
+## Moving to another Deck or PC
+
+This is the quickest way between two devices that both run DeckyEmu. Files
+go straight across the network, so neither device makes a backup file or
+needs room for one.
+
+1. On the device you're moving from, press **Send to another Deck or PC**
+   under **Backup and restore** on the Library tab. It shows a six-digit
+   code. Keep that dialog open.
+2. On the device you're moving to, press **Get from another Deck or PC**.
+   The other device shows up in the list after a few seconds. Pick it and
+   type the code.
+3. Choose what to bring over, as for [a restore](#restoring): parts, and
+   the games under ROMs, then press **Continue** and **Transfer**.
+
+What you bring over is added beside the games already there, and their
+settings stay. To make one device an exact copy of the other instead, turn
+on **Make this PC a copy of** the other device. It's shown only when the
+device you're moving to has games the other doesn't.
+
+When adding, what the device you're moving to already has stays:
+
+- A file it already has, the same size and date, isn't sent again.
+- A ROM or firmware file at the same place but different, such as another
+  dump or region, stays as it is there.
+- A game it has in another file, with the same name on the same system,
+  stays as its own copy. The other one isn't brought, so the game doesn't
+  show up twice.
+- A save that's newer there stays.
+
+The end of the move says how many of each were kept. Games the device lists
+but whose files are missing are marked **Missing on this PC** under Games;
+pick them to bring their files back.
+
+Games moved by an earlier version may still carry the other device's Steam
+ids. DeckyEmu points them at this device's own shortcuts the next time you
+open its panel. Nothing is removed.
+
+If the other device doesn't show up in the list, press **Type its address**
+and type the address shown at the bottom of the sending device's dialog, such as
+`192.168.0.5:41234`, with the code. A firewall or a VPN can stop the devices
+from finding each other this way, but the move itself still works.
+
+Both devices must be on the same network, and both stay awake until the
+move is done. After five wrong codes, the sending device stops accepting
+codes. Close its dialog and send again to get a new code. Closing the dialog
+on the sending device stops the move.
 
 ## Backing up
 
 Press **Back up DeckyEmu** under **Backup and restore** on the Library tab, and
 pick where it goes: a connected SD card or USB drive, or **Phone or PC**.
+To move to another Deck or PC, you don't need a backup: see [Moving to
+another Deck or PC](#moving-to-another-deck-or-pc).
 
 Everything starts ticked: ROMs, saves, emulators, BIOS and firmware, settings
 and games, and cloud sign-ins. Untick what you don't want. Emulators you leave
@@ -42,6 +92,10 @@ complete, so a backup that fails or that you cancel leaves the old one in place.
 If the drive has no room for both, you're asked before the old one goes. Nothing
 else on the drive is touched.
 
+A backup leaves out what removed games left behind: their updates and DLC,
+ROM hacks and icons. **Check the library** lists those and offers to delete
+them, along with removed games still sitting in Steam collections.
+
 ## Restoring
 
 Insert the drive with your backup, then press **Restore DeckyEmu** under
@@ -50,7 +104,8 @@ Insert the drive with your backup, then press **Restore DeckyEmu** under
 Next you choose what to bring back. Everything starts ticked. Untick a part
 to leave it out. To bring back only some games, press **Choose** beside
 **Games**: each system is a row, and a system with several games opens its
-own list. B goes back a page. A game comes back with all of its files: its
+own list. **All games** at the top turns them all on, and **None** turns
+them all off. B goes back a page. A game comes back with all of its files: its
 discs, patches, updates and DLC. A game you leave out isn't added to your
 game list either, unless its ROM is already on this Deck or PC. Its saves
 still come back with **Saves**, so they're there if you restore the game
@@ -61,8 +116,8 @@ either, is left off the game list. The restore names those games when it
 finishes. This happens with backups made before DeckyEmu backed up games kept
 outside its own folders.
 
-A backup on a phone or PC goes back with **Send a backup to this Deck** in the
-same dialog. Send the zip, then press **Restore** beside it. While it restores, the
+A backup on a phone or PC goes back with **Phone or PC**, then **Send a
+backup to this Deck**. Send the zip, then press **Restore** beside it. While it restores, the
 Deck needs room for the zip and for what it holds. The zip is deleted once the
 restore is done, unless you left something out, so you can still restore the
 rest from it.
@@ -71,21 +126,25 @@ A backup that's already on the machine, in Downloads for example, goes back with
 **Choose a file**. Pick the `.zip`, or the `.zip.001` of a backup in pieces with
 the other pieces beside it. That file is kept after the restore.
 
-If this Deck or PC has games the backup doesn't, the restore asks first. **Merge**
-keeps them beside the backup's games and keeps this machine's settings. **Replace
-everything** makes it match the backup: it removes those games from Steam and
-deletes their files, as removing a game does. Their saves stay. Use Merge to
-bring a Deck's games to a PC you already play on.
+Two more choices are on the same page. If this Deck or PC has games the
+backup doesn't, **Make this Deck match the backup** is shown, and it starts
+off. Off adds the backup's games beside the ones already here and keeps this
+machine's settings. On makes it match the backup: it takes the backup's
+settings, and those other games are removed from Steam with their files, as
+removing a game does. Their saves stay.
 
-It replaces DeckyEmu's settings, games and saves on this Deck with the backup's.
-It asks first, the same way **Restore all** does in **Restore saves**: **Keep a
-copy first** puts the saves it overwrites under *This Deck — earlier copies*, so
-a newer save isn't lost to an older backup. Then it
+**Keep a copy of saves it replaces** also starts on. It puts each save the
+restore overwrites under *This Deck — earlier copies* in **Restore saves**,
+so a newer save isn't lost to an older backup.
+
+**Continue** then asks once, saying what the restore will do, and
+**Restore** starts it. Made to match, it replaces DeckyEmu's settings, games
+and saves on this Deck with the backup's. Then it
 installs RetroArch, its cores and your emulators
 if they're missing, rebuilds the launchers, and adds your games back to Steam
 with their artwork and collections. That part downloads, so it needs a network
-and takes a while. When it's done it says **Everything is back**, or lists what
-didn't work.
+and takes a while. When it's done it says **Everything is back**, or **What you
+picked is back** if you left something out, or lists what didn't work.
 
 > The drive has to be one your Deck can read. If it says it can't
 > read the drive, the card or stick is unformatted or encrypted, for example a

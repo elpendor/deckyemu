@@ -9,6 +9,7 @@ import appenv
 import cloudsync
 import fileserver
 import fullbackup
+import livetransfer
 import plugin_base
 import store
 
@@ -95,7 +96,8 @@ class FullBackup(plugin_base.PluginContext):
         known = [os.path.join(drive["path"], name)
                  for drive in await self._run(fullbackup.drives) for name in drive["backups"]]
         sent = [one["path"] for one in await self._run(fullbackup.on_deck)]
-        if path not in known + sent:
+        live = await self._run(livetransfer.known, path)
+        if path not in known + sent and not live:
             if not os.path.isfile(path):
                 return {"ok": False, "error": "That backup is no longer there."}
             described = await self._run(fullbackup.describe, path)
@@ -154,12 +156,35 @@ class FullBackup(plugin_base.PluginContext):
                 # Sent over for this restore and now spent; it is also where it
                 # came from, and holding 10 GB twice on the Deck helps nobody.
                 await self._run(os.remove, path)
+            if live:
+                await self._run(livetransfer.finished, path)
             todo = dict(await self._run(fullbackup.still_to_do), leaving=left)
             await appenv.emit("full_restore_done", bool(result.get("ok")),
                               result.get("error") or "", todo)
 
         self._detach(run(), "full_restore_done", False, "", None, once=True)
         return {"ok": True, "started": True}
+
+    async def live_send_start(self):
+        """Offer this device's DeckyEmu to another on the network; see
+        `livetransfer`. Returns the code to show."""
+        return await self._run(livetransfer.start_sending)
+
+    async def live_send_status(self):
+        return await self._run(livetransfer.sending_status)
+
+    async def live_send_stop(self):
+        await self._run(livetransfer.stop_sending)
+        return {"ok": True}
+
+    async def live_discover(self):
+        """The devices on this network offering theirs."""
+        return {"ok": True, "devices": await self._run(livetransfer.discover)}
+
+    async def live_pair(self, address: str, port: int, code: str):
+        """Pair with one, by the code it shows. Its `path` then restores like
+        a backup's."""
+        return await self._run(livetransfer.pair, address, port, code)
 
     async def full_restore_games(self):
         """The restored games, with what Steam needs to add each back."""

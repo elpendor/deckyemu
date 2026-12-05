@@ -456,10 +456,11 @@ def _rom_part(games=None):
     owned = game_files()
     picked = set(owned) if games is None else {str(game) for game in games} & set(owned)
     claimed = {name for found in owned.values() for _, name in found}
+    ids = _library_ids()
     loose = [] if games is not None and not picked else [
         entry for top in _GAME_TOPS
         for entry in _tree(sysenv.user_dir(top, create=False), top)
-        if entry[1] not in claimed]
+        if entry[1] not in claimed and not _left_over(entry[1], ids)]
     files = list(loose)
     seen = set(name for _, name in loose)
     for key in sorted(picked):
@@ -474,6 +475,104 @@ def _rom_part(games=None):
                                                "home/%s" % root) if entry[1] not in seen]
     members = {key: [name for _, name in owned[key]] for key in sorted(picked)}
     return files, members
+
+
+#: The folders DeckyEmu keeps per game, each named after its app id.
+_PER_GAME = ("patches", "updates-dlc")
+
+
+def _library_ids():
+    """The app ids whose per-game files are in use: every game's, and the
+    setup shortcut's, which is ours but deliberately not on the list."""
+    library = _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json"))
+    # An empty or unreadable list says nothing about what is in use, and
+    # read as "no game" it would make every game's files leftovers.
+    if not library:
+        return None
+    ids = {str(key) for key in library}
+    setup = _read_json(os.path.join(appenv.SETTINGS_DIR, "settings.json")).get("setup_app_id")
+    if setup:
+        ids.add(str(setup))
+    return ids
+
+
+def _left_over(name, ids):
+    """Whether a member is what a removed game left: its updates, DLC, ROM
+    hacks or icon, under an app id no game on the list has. Not carried by a
+    backup, which would only hand the next machine the same leftovers."""
+    top, _, rest = name.partition("/")
+    if top in _PER_GAME:
+        key = rest.split("/", 1)[0]
+    elif top == "icons":
+        key = rest.split(".", 1)[0]
+    else:
+        return False
+    return ids is not None and key.isdigit() and key not in ids
+
+
+def leftovers():
+    """[{path, title, bytes}] of what removed games left behind: a folder
+    of updates and DLC or ROM hacks, or an icon, under an app id no game has.
+    For the library check, which offers to delete them."""
+    ids = _library_ids()
+    if ids is None:
+        return []
+    found = []
+    for top in _PER_GAME + ("icons",):
+        folder = sysenv.user_dir(top, create=False)
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            if not _left_over("%s/%s" % (top, name), ids):
+                continue
+            path = os.path.join(folder, name)
+            # A folder is named by the first file in it, which names the
+            # game ("Pokemon Legends Z-A v2.0.2.nsp"): the app id says nothing.
+            inside = ""
+            if os.path.isdir(path):
+                for _root, _dirs, files in os.walk(path):
+                    if files:
+                        inside = sorted(files)[0]
+                        break
+            found.append({"path": path, "kind": top, "bytes": _size_of(path),
+                          "name": inside})
+    return found
+
+
+def _size_of(path):
+    if os.path.isfile(path):
+        return os.path.getsize(path)
+    total = 0
+    for root, _dirs, names in os.walk(path):
+        for name in names:
+            try:
+                total += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                pass
+    return total
+
+
+def delete_leftovers(paths):
+    """Delete those of `paths` that are still leftovers. (deleted, bytes)."""
+    still = {item["path"]: item["bytes"] for item in leftovers()}
+    deleted, freed = 0, 0
+    for path in paths or []:
+        if path not in still:
+            continue
+        try:
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+        except OSError as error:
+            appenv.logger.warning("Could not delete leftover %s: %s", path, error)
+            continue
+        deleted += 1
+        freed += still[path]
+    appenv.logger.info("Deleted %d leftover(s), %d bytes", deleted, freed)
+    return deleted, freed
 
 
 def local_games():
@@ -536,8 +635,11 @@ def plan(include, games=None):
             files.append((path, "settings/%s" % name))
         # Imported definitions, so the saves of those emulators have a place.
         imported = os.path.join(appenv.SETTINGS_DIR, "emulators.d")
+        ids = _library_ids()
         planned["settings"] = (files + _tree(imported, "settings/emulators.d") + _art()
-                               + _tree(sysenv.user_dir("icons", create=False), "icons"))
+                               + [entry for entry in _tree(sysenv.user_dir("icons", create=False),
+                                                           "icons")
+                                  if not _left_over(entry[1], ids)])
     if "signins" in include:
         conf = os.path.join(appenv.SETTINGS_DIR, "rclone.conf")
         planned["signins"] = [(conf, "signins/rclone.conf")] if os.path.isfile(conf) else []
@@ -828,7 +930,12 @@ class _Joined(io.RawIOBase):
 
 
 def open_backup(path):
-    """A backup as a ZipFile, from a single zip or the first of its pieces."""
+    """A backup as a ZipFile, from a single zip or the first of its pieces,
+    or another device's files, read live ("live:<id>", `livetransfer`)."""
+    if path.startswith("live:"):
+        import livetransfer
+
+        return livetransfer.RemoteBundle(path)
     if path.endswith(".001"):
         stem = os.path.basename(path)[:-4]
         folder = os.path.dirname(path)
@@ -1360,6 +1467,7 @@ def contents(path):
         part = _part(name)
         if part:
             parts[part] = parts.get(part, 0) + size
+    lost_ids, lost_names = _lost_here()
     games = []
     claimed = set()
     for key, members in owned.items():
@@ -1367,7 +1475,8 @@ def contents(path):
         claimed.update(members)
         games.append({"id": key, "title": entry.get("title") or "Game",
                       "platform": entry.get("platform") or entry.get("system") or "Other",
-                      "bytes": sum(sizes.get(name, 0) for name in members)})
+                      "bytes": sum(sizes.get(name, 0) for name in members),
+                      "missing_here": key in lost_ids or _game_name(entry) in lost_names})
     games.sort(key=lambda game: (game["platform"].lower(), game["title"].lower()))
     other = sum(size for name, size in sizes.items()
                 if _part(name) == "roms" and name not in claimed)
@@ -1507,6 +1616,83 @@ def _differs(info, target):
         return False
 
 
+def _same_file(info, target):
+    """Whether the file here is this member already: the same size, and the
+    same time to the two seconds a zip keeps. A copy keeps its time, so a
+    file brought over before, or never changed since, matches."""
+    try:
+        stat = os.stat(target)
+    except OSError:
+        return False
+    return stat.st_size == info.file_size and abs(stat.st_mtime - _mtime(info)) <= 2
+
+
+def _game_name(entry):
+    """A game's title and system, for telling the same game in two files."""
+    title = " ".join(str(entry.get("title") or "").lower().split())
+    system = str(entry.get("platform") or entry.get("system") or "").lower()
+    return (title, system) if title and system else None
+
+
+def _lost_here():
+    """(app ids, names) of this machine's games whose ROM is gone: the ones
+    a restore or transfer can bring back, which the picker points out."""
+    ids, names = set(), set()
+    for key, entry in _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json")).items():
+        if not isinstance(entry, dict):
+            continue
+        rom = str(entry.get("rom_path") or "")
+        if rom and not os.path.exists(rom):
+            ids.add(str(key))
+            name = _game_name(entry)
+            if name:
+                names.add(name)
+    return ids, names
+
+
+def _already_here(bundle, manifest):
+    """The backup's games this machine has in another file: the same title
+    on the same system, its own ROM present. The same file is matched by path
+    already (`_same_game`)."""
+    old = _old_home(manifest, bundle)
+    home = os.path.normpath(sysenv.user_home())
+    here = {}
+    for entry in _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json")).values():
+        rom = str((entry or {}).get("rom_path") or "") if isinstance(entry, dict) else ""
+        name = _game_name(entry) if isinstance(entry, dict) else None
+        if name and rom and os.path.exists(rom):
+            here.setdefault(name, set()).add(os.path.normpath(rom))
+    found = set()
+    for key, entry in _library_of(bundle).items():
+        if not str(key).isdigit() or not isinstance(entry, dict):
+            continue
+        name = _game_name(entry)
+        rom = str(entry.get("rom_path") or "")
+        rom = os.path.normpath(_swap_home(rom, old, home) if old else rom)
+        if name in here and rom not in here[name]:
+            found.add(str(key))
+    return found
+
+
+def _newer_here(info, target):
+    """Whether the file here is a different, newer one than this member.
+
+    Two seconds of slack: a zip keeps times to two seconds, so the same file
+    can read as a second apart either way."""
+    try:
+        return (os.path.getmtime(target) > _mtime(info) + 2
+                and _differs(info, target))
+    except OSError:
+        return False
+
+
+def _failed_note(failed, lost):
+    if lost:
+        return ("The other device stopped sending, so %d file(s) didn't arrive. Send "
+                "again and bring over the rest." % failed)
+    return "%d file(s) could not be restored." % failed
+
+
 def restore(path, progress=None, keep=True, merge=False, parts=None, games=None):
     """Put everything in a backup back where it belongs. Returns what happened.
 
@@ -1533,15 +1719,43 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                     % (total / 1e9, free / 1e9)}
         shutil.rmtree(ART_DIR, ignore_errors=True)
 
+        # Added to this machine, a game it already has under the same name, on
+        # the same system, but in another file stays as this machine's copy:
+        # bringing the other over made the game twice, in Steam and on disk.
+        already = _already_here(bundle, manifest) if merge else set()
+        if already:
+            owned = _games_in(bundle, library_before, _old_home(manifest, bundle))
+            going = {name for key in already for name in owned.get(key, [])}
+            allowed = {name for name in allowed if name not in going}
+            dropped = set(dropped) | already
+            total = sum(info.file_size for info in bundle.infolist()
+                        if info.filename in allowed)
+
         done = [0]
         said = [0.0]
         _cancel.clear()
-        counts = {"written": 0, "failed": 0}
+        counts = {"written": 0, "failed": 0, "same": 0, "kept_files": 0}
 
-        def put(placed):
+        def put(placed, keep_here=False):
             for info, target in placed:
                 if _cancel.is_set():
                     raise Cancelled()
+                # Already here as it is: nothing to copy. Over a network a
+                # game you have would otherwise be sent again in full.
+                if _same_file(info, target):
+                    counts["same"] += 1
+                    done[0] += info.file_size
+                    continue
+                # Added to this machine, its own copy of a game file or
+                # firmware stays: the other is another dump, region or
+                # version, and the games here were set up with this one.
+                # Settings and emulators come as before; saves have their
+                # own rule (`_newer_here`).
+                if keep_here and _part(info.filename) in ("roms", "firmware") \
+                        and os.path.isfile(target):
+                    counts["kept_files"] += 1
+                    done[0] += info.file_size
+                    continue
                 try:
                     os.makedirs(os.path.dirname(target), exist_ok=True)
                     partial = target + _PARTIAL
@@ -1554,7 +1768,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                             done[0] += len(block)
                             if progress and time.monotonic() - said[0] >= 1:
                                 said[0] = time.monotonic()
-                                progress("Restoring", min(99, done[0] * 100 // max(total, 1)))
+                                progress("Copying", min(99, done[0] * 100 // max(total, 1)))
                     mode = (info.external_attr >> 16) & 0o777
                     if mode:
                         os.chmod(partial, mode)
@@ -1565,13 +1779,17 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                 except OSError as error:
                     appenv.logger.warning("Could not restore %s: %s", target, error)
                     counts["failed"] += 1
+                    try:
+                        os.remove(partial)
+                    except OSError:
+                        pass
 
         kept = ""
         try:
             placed, nowhere = _destinations(bundle, saves=False, allowed=allowed,
                                             external=external)
             before = _settings_now([target for _, target in placed])
-            put(placed)
+            put(placed, keep_here=merge)
             _rehome([target for _, target in placed], _old_home(manifest, bundle))
             library_file = os.path.join(appenv.SETTINGS_DIR, "library.json")
             if dropped and any(target == library_file for _, target in placed):
@@ -1590,6 +1808,15 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
             placed, more = _destinations(bundle, saves=True, keep_machine=merge,
                                          allowed=allowed)
             nowhere += more
+            # Added to what is here, a save here that is newer than the one
+            # coming stays: played on since, it is the one somebody wants.
+            # Made to match, everything comes as it is.
+            if merge:
+                newer = [(info, target) for info, target in placed
+                         if _newer_here(info, target)]
+                if newer:
+                    counts["newer_here"] = len(newer)
+                    placed = [pair for pair in placed if pair not in newer]
             overwritten = [(target, info.filename) for info, target in placed
                            if os.path.isfile(target) and _differs(info, target)]
             if overwritten and keep:
@@ -1626,12 +1853,24 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
     if nowhere:
         notes.append(hardware.say("%d file(s) had no place on this Deck, so the backup was kept.")
                      % len(nowhere))
+    if already:
+        names = sorted((library_before.get(key) or {}).get("title") or "Game"
+                       for key in already)
+        notes.append(hardware.say("%d game(s) were already on this Deck in another file, "
+                                  "so this Deck's copy was kept: %s.")
+                     % (len(names), ", ".join(names)))
+    if counts.get("kept_files"):
+        notes.append(hardware.say("%d file(s) on this Deck differed from the ones coming, "
+                                  "so this Deck's were kept.") % counts["kept_files"])
+    if counts.get("newer_here"):
+        notes.append(hardware.say("%d save(s) on this Deck were newer, so they were kept.")
+                     % counts["newer_here"])
     if kept:
         notes.append(hardware.say("The saves it replaced are under Restore saves, in This Deck "
                      "- earlier copies."))
     return {"ok": failed == 0, "written": written, "failed": failed,
             "nowhere": len(nowhere), "kept": kept, "missing": absent,
-            "error": ("%d file(s) could not be restored." % failed if failed
+            "error": (_failed_note(failed, getattr(bundle, "lost", False)) if failed
                       else " ".join(notes))}
 
 

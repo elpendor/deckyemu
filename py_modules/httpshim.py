@@ -48,6 +48,33 @@ DRAIN_SECONDS = 0.5
 DRAIN_BYTES = 8 * 1024 * 1024
 
 
+class _WholeWriter:
+    """`wfile`, writing all of what it is given.
+
+    An unbuffered socket file sends what the socket takes in one go and
+    returns the count, and over wifi that is often part of a large block.
+    A caller that writes once and moves on then sends a reply cut short: the
+    other end reads the length it was promised and gets an IncompleteRead.
+    `sendall` keeps sending until it is all gone, so no caller has to.
+    """
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.closed = False
+
+    def write(self, data):
+        if self.closed:
+            raise ValueError("write to a closed connection")
+        self.connection.sendall(data)
+        return len(data)
+
+    def flush(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
 class _Request:
     """The part of `BaseHTTPRequestHandler` this plugin actually uses.
 
@@ -66,10 +93,9 @@ class _Request:
     #: A stalled client must not hold a thread for ever. Long enough for a slow
     #: upload to keep sending between reads.
     timeout = 300
-    #: Buffered reads, unbuffered writes -- `BaseHTTPRequestHandler`'s own
-    #: choice: a response is written once and must not sit in a buffer.
+    #: Buffered reads. Writes are not buffered (`_WholeWriter`): a response
+    #: is written once and must not sit in a buffer.
     rbufsize = -1
-    wbufsize = 0
 
     def __init__(self, connection, address, server):
         self.connection = connection
@@ -77,7 +103,7 @@ class _Request:
         self.server = server
         self.connection.settimeout(self.timeout)
         self.rfile = self.connection.makefile("rb", self.rbufsize)
-        self.wfile = self.connection.makefile("wb", self.wbufsize)
+        self.wfile = _WholeWriter(self.connection)
         try:
             self.setup()
             self.handle()

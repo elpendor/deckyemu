@@ -20,6 +20,7 @@ import os
 import appenv
 
 import findfiles
+import fullbackup
 
 import plugin_base
 
@@ -76,6 +77,7 @@ class Audit(plugin_base.PluginContext):
                 self._unknown_shortcuts, library, setup_app_id
             ),
             "mispointed": await self._run(self._mispointed_entries, library),
+            "leftovers": await self._run(fullbackup.leftovers),
             "unused_roms": await self._run(self._unused_roms, library),
         }
 
@@ -102,10 +104,37 @@ class Audit(plugin_base.PluginContext):
         # emulator's own window.
         setup_app_id, _gui = await self._run(self._setup_shortcut)
         found = await self._run(self._unknown_shortcuts, library, setup_app_id)
-        counts = {"dead": 0, "duplicate": 0, "orphan": 0}
+        # A game moved from another device is put right here rather than
+        # reported: its record moves to the shortcut it has on this machine,
+        # which removes nothing and has only one right answer. Asked on every
+        # panel open, so it is repaired without anyone having to go looking.
+        moved = [item for item in found if item["kind"] == "moved"]
+        if moved:
+            fixed = 0
+            for item in moved:
+                ok, _error = await self._run(
+                    fullbackup.rekey_game, item["entry_id"], item["app_id"])
+                fixed += 1 if ok else 0
+            appenv.logger.info(
+                "audit: pointed %d of %d game(s) from another device at this "
+                "machine's shortcut", fixed, len(moved))
+            library = await self._run(store.get_library)
+            found = await self._run(self._unknown_shortcuts, library, setup_app_id)
+        counts = {"dead": 0, "duplicate": 0, "orphan": 0, "moved": 0}
         for item in found:
             counts[item["kind"]] = counts.get(item["kind"], 0) + 1
-        return {"unknown": len(found), **counts}
+        # Games on the list whose ROM is gone: they show in Steam and do
+        # nothing. Counted here too, so the panel says so rather than only
+        # the library check nobody has a reason to open.
+        no_rom = sum(1 for entry in (library or {}).values()
+                     if isinstance(entry, dict) and entry.get("rom_path")
+                     and not os.path.exists(entry["rom_path"]))
+        return {"unknown": len(found), **counts, "no_rom": no_rom}
+
+    async def delete_leftovers(self, paths: list):
+        """Delete what removed games left: see `fullbackup.leftovers`."""
+        deleted, freed = await self._run(fullbackup.delete_leftovers, paths)
+        return {"ok": True, "deleted": deleted, "bytes": freed}
 
     async def shortcut_for_launcher(self, exe: str):
         """The appid of an existing Steam shortcut that runs `exe`, or 0.
@@ -190,6 +219,14 @@ class Audit(plugin_base.PluginContext):
 
         `orphan` -- the launcher works but no registry entry claims it. This one
         still plays, so it is reported rather than swept up with the others.
+
+        `moved` -- it runs the launcher of a registered game whose own appid
+        has no shortcut here. That record came from another device (a restore
+        or a transfer) and names the id Steam gave the game there; this
+        shortcut is the game's on this machine. It looks like a duplicate, and
+        removing it as one would leave the game with no shortcut that plays
+        here, so the fix is the other way round: move the record to this id
+        (`entry_id` says which record).
         """
         known = {str(app_id) for app_id in (library or {}).keys()}
         registered_launchers = {
@@ -207,9 +244,22 @@ class Audit(plugin_base.PluginContext):
             launchers.rom_digest(path) for path in registered_launchers
         }
         registered_roms.discard("")
+        # Which record runs each launcher, by path and by ROM, and which ids
+        # have a shortcut on this machine at all: shortcuts.vdf is this
+        # machine's own, so an id missing from it is another device's.
+        by_launcher, by_rom = {}, {}
+        for app_id, entry in (library or {}).items():
+            path = str((entry or {}).get("launcher_path") or "")
+            if path:
+                by_launcher.setdefault(path, str(app_id))
+                by_rom.setdefault(launchers.rom_digest(path), str(app_id))
+        by_rom.pop("", None)
+        ours = steam_shortcuts.ours()
+        here = {str(item["app_id"]) for item in ours}
+        claimed = set()
 
         report = []
-        for item in steam_shortcuts.ours():
+        for item in ours:
             if str(item["app_id"]) in known:
                 continue
             # Ours, deliberately, and deliberately not in the registry: it is
@@ -225,6 +275,14 @@ class Audit(plugin_base.PluginContext):
                 item["exe"] in registered_launchers
                 or launchers.rom_digest(item["exe"]) in registered_roms
             ):
+                owner = by_launcher.get(item["exe"]) or by_rom.get(
+                    launchers.rom_digest(item["exe"]), "")
+                # One shortcut per record takes it back: a second for the same
+                # game is a duplicate of the first.
+                if owner and owner not in here and owner not in claimed:
+                    claimed.add(owner)
+                    report.append(dict(item, kind="moved", entry_id=owner))
+                    continue
                 kind = "duplicate"
             else:
                 kind = "orphan"

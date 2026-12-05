@@ -84,10 +84,26 @@ export function removeShortcut(appId: number): boolean {
   }
 }
 
-/** True when Steam still has a shortcut for this appId. */
+/**
+ * True when Steam still has a shortcut for this appId **on this machine**.
+ *
+ * Steam also lists the shortcuts of the account's other devices on the same
+ * network, as installed there (Remote Play), under their own appids. Counted
+ * as here, a game moved from a Deck kept the Deck's appid: its shortcut
+ * "existed", so it was never added back, and its record pointed at a game
+ * only the Deck could start. One installed elsewhere has per-client data
+ * naming only other clients; this machine is client "0". With no per-client
+ * data at all, an older Steam, it is ours.
+ */
 export function shortcutExists(appId: number): boolean {
   try {
-    return Boolean(appStore()?.GetAppOverviewByAppID?.(appId));
+    const overview = appStore()?.GetAppOverviewByAppID?.(appId) as
+      | { per_client_data?: { clientid?: string }[] }
+      | null
+      | undefined;
+    if (!overview) return false;
+    const clients = overview.per_client_data ?? [];
+    return clients.length === 0 || clients.some((client) => String(client.clientid) === "0");
   } catch (error) {
     console.error("[deckyemu] could not look up app", appId, error);
     // Assume it exists rather than inviting the user to delete a live entry.

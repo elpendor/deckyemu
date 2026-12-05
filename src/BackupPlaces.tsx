@@ -2,6 +2,9 @@ import { DialogButton, Focusable } from "./steamui";
 
 /** The place that is not a drive: a phone or PC on the network. */
 export const NETWORK = "network";
+/** Another Deck or PC running DeckyEmu, read live (livetransfer.py): the
+ *  one place of Get from another Deck or PC. */
+export const LIVE = "live";
 
 /**
  * Where a full backup goes or comes from: each drive, then Phone or PC. Shown

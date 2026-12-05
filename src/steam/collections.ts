@@ -12,6 +12,7 @@
  * exercised by tests that run under Node, where `../host` has no service.
  */
 import {
+  appStore,
   collectionStore,
   overviewsFor,
   type Collection,
@@ -118,10 +119,16 @@ export async function removeAppsFromCollection(
     const present = appIds.filter((appId) => collection.apps.has(appId));
     if (present.length > 0) {
       const overviews = await overviewsFor(present);
-      if (overviews.length > 0) {
-        collection.AsDragDropCollection().RemoveApps(overviews);
-        await collection.Save();
-      }
+      // A game whose shortcut has gone has no overview, and Steam goes on
+      // listing it in the collection, where nothing could take it out again.
+      // Steam's removal only reads the app id, so it is given that alone.
+      const found = new Set(overviews.map((overview) => overview.appid));
+      const gone = present
+        .filter((appId) => !found.has(appId))
+        .map((appId) => ({ appid: appId }) as unknown as (typeof overviews)[number]);
+      const all = [...overviews, ...gone];
+      collection.AsDragDropCollection().RemoveApps(all);
+      await collection.Save();
     }
 
     const extras = collection as unknown as CollectionExtras;
@@ -136,6 +143,32 @@ export async function removeAppsFromCollection(
     console.error("[deckyemu] removeAppsFromCollection failed", error);
     return { ok: false, deleted: "" };
   }
+}
+
+/**
+ * App ids in collections `matches` names whose shortcut is gone from every
+ * device on the account, and that `listed` does not hold: games removed
+ * without being taken out, which keep a collection from ever reading as
+ * empty. A game on another device has an overview and is left alone.
+ */
+export function findGoneInCollections(
+  matches: (name: string) => boolean,
+  listed: Set<string>,
+  hasOverview: (appId: number) => boolean = (appId) =>
+    !!appStore()?.GetAppOverviewByAppID?.(appId),
+): StaleCollection[] {
+  const found: StaleCollection[] = [];
+  for (const collection of allCollections()) {
+    const tag = collection.displayName;
+    if (!tag || !matches(tag)) continue;
+    const apps = collection.apps as unknown as { keys?: () => Iterable<number> };
+    if (typeof apps.keys !== "function") continue;
+    const appIds = Array.from(apps.keys()).filter(
+      (appId) => !listed.has(String(appId)) && !hasOverview(appId),
+    );
+    if (appIds.length > 0) found.push({ tag, appIds });
+  }
+  return found;
 }
 
 export interface StaleCollection {

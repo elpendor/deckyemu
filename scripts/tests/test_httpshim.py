@@ -142,5 +142,42 @@ check("so the same port takes a server again straight away",
 _again.server_close()
 
 
+section("a large reply arrives whole")
+# One write to an unbuffered socket file sends what the socket takes and
+# returns, and over wifi that is part of a large block: a live transfer's
+# file list arrived as 108 KB of 650 KB. A small send buffer and a reader
+# that waits make the same short write happen here.
+import socket as _socket  # noqa: E402
+import threading as _threading  # noqa: E402
+
+_ours, _theirs = _socket.socketpair()
+_ours.setsockopt(_socket.SOL_SOCKET, _socket.SO_SNDBUF, 4096)
+_ours.settimeout(5)
+_big = b"x" * (4 * 1024 * 1024)
+_got = []
+
+
+def _read_slowly():
+    import time as _time
+
+    _time.sleep(0.3)
+    while True:
+        block = _theirs.recv(65536)
+        if not block:
+            break
+        _got.append(block)
+
+
+_reader = _threading.Thread(target=_read_slowly)
+_reader.start()
+_writer = httpshim._WholeWriter(_ours)  # noqa: SLF001
+check("one write says it wrote all of it", _writer.write(_big), len(_big))
+_ours.shutdown(_socket.SHUT_WR)
+_reader.join(10)
+check("and all of it arrives", sum(len(block) for block in _got), len(_big))
+_ours.close()
+_theirs.close()
+
+
 if __name__ == "__main__":
     summary()

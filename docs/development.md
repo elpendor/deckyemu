@@ -431,6 +431,8 @@ py_modules/                 Backend logic. Plain Python, no third-party
   rescue.py                 The page the library tile opens: status and repairs
   fullbackup.py             Everything DeckyEmu keeps, backed up to a drive
   plugin_fullbackup.py      The panel's side of that backup
+  livetransfer.py           Moving straight to another Deck or PC: finding it,
+                            pairing by code, its files read like a backup
   ingame.py                 The page beside Steam's in-game menu: RetroArch's
                             command pipe, save slots, fast forward speed
   plugin_ingame.py          The page's side of that

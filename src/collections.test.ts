@@ -32,6 +32,7 @@ vi.mock("./backend", () => ({
 }));
 
 const { sweepEmptyCollections, unfileGames } = await import("./collections");
+const { findGoneInCollections } = await import("./steam/collections");
 
 interface Fake {
   displayName: string;
@@ -55,7 +56,10 @@ function installSteam(collections: Record<string, number[]>, live?: number[]) {
     state[tag] = record;
     byTag.set(tag, {
       displayName: tag,
-      apps: { has: (appId: number) => record.allApps.includes(appId) },
+      apps: {
+        has: (appId: number) => record.allApps.includes(appId),
+        keys: () => record.allApps.values(),
+      },
       get allApps() {
         return record.allApps;
       },
@@ -151,17 +155,17 @@ describe("unfileGames", () => {
   });
 
   /*
-   * The reason this module exists. Steam removes an app from a collection by
-   * its overview, and an overview stops existing with the shortcut -- so a
-   * caller that removed the shortcut first got a silent no-op, a collection
-   * still listing an id that resolves to nothing, and a shelf that could never
-   * read as empty again. One of the four callers did exactly that.
+   * Steam removes an app from a collection by its overview, and an overview
+   * stops existing with the shortcut. Given nothing, the removal did nothing,
+   * and the collection went on listing an id that resolves to nothing, a
+   * shelf that could never read as empty again. Steam's removal only reads
+   * the app id, so a game already gone is taken out by that.
    */
-  it("cannot unfile a game whose shortcut is already gone", async () => {
+  it("unfiles a game whose shortcut is already gone, by its id", async () => {
     const state = installSteam({ "[DeckyEmu] SNES": [1] }, []);
     await settle(unfileGames([{ app_id: 1, collection: "[DeckyEmu] SNES" }]));
-    expect(state["[DeckyEmu] SNES"].removed).toEqual([]);
-    expect(state["[DeckyEmu] SNES"].deleted).toBe(false);
+    expect(state["[DeckyEmu] SNES"].removed).toEqual([1]);
+    expect(state["[DeckyEmu] SNES"].deleted).toBe(true);
   });
 
   it("skips a game that was never filed anywhere", async () => {
@@ -246,5 +250,22 @@ describe("sweepEmptyCollections", () => {
     expect(state["[DeckyEmu] N64"].deleted).toBe(false);
     // Empty, but not one of ours -- somebody's own shelf is theirs to keep.
     expect(state["Shooters I like"].deleted).toBe(false);
+  });
+});
+
+describe("removed games left in collections", () => {
+  const ours = (name: string) => name.startsWith("[DeckyEmu]");
+
+  it("finds games gone from every device that no record holds", () => {
+    // 1 is listed here, 2 is on another device (it has an overview), 3 is gone.
+    installSteam({ "[DeckyEmu] SNES": [1, 2, 3], "Mine": [3] }, [1, 2]);
+    expect(findGoneInCollections(ours, new Set(["1"]))).toEqual([
+      { tag: "[DeckyEmu] SNES", appIds: [3] },
+    ]);
+  });
+
+  it("finds nothing when every game resolves", () => {
+    installSteam({ "[DeckyEmu] SNES": [1, 2] });
+    expect(findGoneInCollections(ours, new Set())).toEqual([]);
   });
 });

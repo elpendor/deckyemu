@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmModal, DialogButton, Focusable, ModalRoot } from "./steamui";
 import { FileSelectionType, addEventListener, openFilePicker, removeEventListener } from "./host";
 
@@ -15,7 +15,6 @@ import {
   installRetroArch,
   rebuildLaunchers,
   startFileServer,
-  fullRestoreCheck,
   startFullRestore,
   type BackupDrive,
   type RestoreTodo,
@@ -27,13 +26,20 @@ import { sweepEmptyCollections, unfileGames } from "./collections";
 import { ProgressBar, TransferModal, humanSize } from "./TransferModal";
 import { logError } from "./logError";
 import { keepAwake } from "./keepAwake";
-import { BackupPlaces, NETWORK } from "./BackupPlaces";
+import { BackupPlaces, LIVE, NETWORK } from "./BackupPlaces";
+import { LiveFind } from "./LiveFind";
 import { device } from "./device";
 import { RestorePickModal } from "./RestorePickModal";
 import { when } from "./restorePick";
 
 /** What to restore: null parts or games is all of them. */
-type Pick = { parts: string[] | null; games: string[] | null };
+type Pick = {
+  parts: string[] | null;
+  games: string[] | null;
+  merge: boolean;
+  keep: boolean;
+  removing: number;
+};
 
 /** Steam's sleep blocker for the restore under way, through its last step. */
 let awake = () => {};
@@ -143,7 +149,16 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
  * Restore a full backup from an SD card or USB drive, or one sent from a
  * phone or PC (see fullbackup.py).
  */
-export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void }) {
+export function RestoreEverythingModal({
+  closeModal,
+  transfer = false,
+}: {
+  closeModal?: () => void;
+  /** Get from another Deck or PC: the same restore, read live off the other
+   *  device, with no backup to pick and worded as the move it is. */
+  transfer?: boolean;
+}) {
+  const noun = transfer ? "Transfer" : "Restore";
   const [drives, setDrives] = useState<BackupDrive[] | null>(null);
   const [onDeck, setOnDeck] = useState<{ path: string; name: string; bytes: number }[]>([]);
   const [arrivals, setArrivals] = useState("");
@@ -151,6 +166,8 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
   const [unreadable, setUnreadable] = useState(0);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState({ text: "", percent: 0 });
+  // Whether the restore running is of all of it, for what the end says.
+  const whole = useRef(true);
 
   const load = useCallback(() => {
     fullBackupDrives()
@@ -160,8 +177,9 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
         setOnDeck(result.on_deck ?? []);
         setArrivals(result.arrivals ?? "");
         // Where a backup is: a drive holding one, else one sent over, else
-        // the first drive, else Phone or PC.
+        // the first drive, else Phone or PC. A transfer has one place.
         setPlace((current) => {
+          if (transfer) return LIVE;
           const paths = result.drives.map((drive) => drive.path);
           if (current === NETWORK || paths.includes(current)) return current;
           const holding = result.drives.find((drive) => drive.backups.length > 0);
@@ -171,7 +189,7 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
         });
       })
       .catch((error) => logError("could not list drives", error));
-  }, []);
+  }, [transfer]);
 
   useEffect(() => load(), [load]);
 
@@ -191,7 +209,7 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
           );
         };
         if (!ok) {
-          report(error.startsWith("Cancelled") ? "Restore cancelled" : "Restore failed", error);
+          report(error.startsWith("Cancelled") ? `${noun} cancelled` : `${noun} failed`, error);
           return;
         }
         setStatus({ text: "Finishing", percent: -1 });
@@ -200,13 +218,17 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
           (text) => setStatus({ text, percent: -1 }),
         )
           .then((problems) => {
+            // Only a restore of all of it brings everything back.
             const said = problems.length
-              ? `Everything else is back. These didn't work: ${problems.join("; ")}`
-              : "Everything is back.";
-            report("Restored", error ? `${said} ${error}` : said);
+              ? `${whole.current ? "Everything else" : "The rest of what you picked"} is back. ` +
+                `These didn't work: ${problems.join("; ")}`
+              : whole.current
+                ? "Everything is back."
+                : "What you picked is back.";
+            report(transfer ? "Transfer finished" : "Restored", error ? `${said} ${error}` : said);
             closeModal?.();
           })
-          .catch((finishError) => report("Restore failed", String(finishError)));
+          .catch((finishError) => report(`${noun} failed`, String(finishError)));
       },
     );
     return () => {
@@ -216,8 +238,11 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
   }, [closeModal]);
 
   const network = place === NETWORK;
+  const live = place === LIVE;
   const drive = (drives ?? []).find((one) => one.path === place);
-  const backups = network
+  const backups = live
+    ? []
+    : network
     ? onDeck.map((one) => ({ name: one.name, path: one.path, label: `${when(one.name)} · ${humanSize(one.bytes)}` }))
     : (drive?.backups ?? []).map((name) => ({ name, path: `${drive!.path}/${name}`, label: when(name) }));
 
@@ -246,7 +271,9 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
     })();
   };
 
-  const start = (path: string, keep: boolean, merge: boolean, pick: Pick) => {
+  const start = (path: string, pick: Pick) => {
+    const { keep, merge } = pick;
+    whole.current = pick.parts === null && pick.games === null;
     setRunning(true);
     setStatus({ text: "Starting", percent: 0 });
     stayAwake();
@@ -299,70 +326,45 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
     if (path) restore(path);
   };
 
-  // The same choice, in the same words, as replacing saves in Restore saves.
-  const confirm = (path: string, merge: boolean, pick: Pick) =>
+  // One confirmation, saying what the answers on the page before will do.
+  const confirm = (path: string, pick: Pick, from?: string) => {
+    const here = `this ${device()}`;
+    const theirs = from ? `${from}'s` : "the backup's";
+    const removing = pick.removing === 1 ? "1 game" : `${pick.removing} games`;
+    const what = pick.merge
+      ? `What you picked is added to ${here}, beside its own games, and its settings stay. ` +
+        "Where both have a save, the newer one stays."
+      : `${here[0].toUpperCase()}${here.slice(1)} gets ${theirs} settings` +
+        (pick.removing > 0
+          ? `, and its ${removing} that aren't coming over are removed with their files.`
+          : ".");
+    const saves = pick.keep
+      ? " Saves it replaces are kept under Restore saves."
+      : " Saves it replaces can't be got back.";
     openModal(
       <ConfirmModal
-        strTitle="Restore this backup?"
-        strDescription={
-          (merge
-            ? `It adds the backup's games to this ${device()} and replaces saves the backup also has. `
-            : `It replaces DeckyEmu's settings, games and saves on this ${device()}. `) +
-          `Keeping a copy first puts the saves it replaces under Restore saves, in This ${device()} - ` +
-          "earlier copies, where you can get them back. Replacing without one cannot be undone."
-        }
-        strOKButtonText="Keep a copy first"
-        onOK={() => start(path, true, merge, pick)}
-        strMiddleButtonText="Replace without keeping"
-        onMiddleButton={() => start(path, false, merge, pick)}
-        bDestructiveWarning
+        strTitle={from ? `Bring this over from ${from}?` : "Restore this backup?"}
+        strDescription={what + saves}
+        strOKButtonText={noun}
+        onOK={() => start(path, pick)}
+        bDestructiveWarning={!pick.keep || pick.removing > 0}
       />,
     );
-
-  // First what to restore, then the questions, which depend on it.
-  const restore = (path: string) =>
-    openModal(<RestorePickModal path={path} onPick={(parts, games) => ask(path, { parts, games })} />);
-
-  // Asked only when this machine has games the backup lacks: those are what a
-  // full replace would drop, and with none the two choices are the same.
-  const ask = (path: string, pick: Pick) => {
-    void fullRestoreCheck(path, pick.parts, pick.games)
-      .then((result) => result.only_here)
-      .catch((error) => {
-        logError("could not compare the backup's games", error);
-        return 0;
-      })
-      .then((onlyHere) => {
-        if (onlyHere <= 0) {
-          confirm(path, false, pick);
-          return;
-        }
-        const games = onlyHere === 1 ? "1 game" : `${onlyHere} games`;
-        openModal(
-          <ConfirmModal
-            strTitle="Keep this machine's games?"
-            strDescription={
-              `This ${device()} has ${games} the backup doesn't. Merge keeps them beside the ` +
-              `backup's games and keeps this ${device()}'s settings. Replace everything makes ` +
-              `this ${device()} match the backup: it removes them from Steam and deletes ` +
-              "their files, as removing a game does. Their saves stay."
-            }
-            strOKButtonText="Merge"
-            onOK={() => confirm(path, true, pick)}
-            strMiddleButtonText="Replace everything"
-            onMiddleButton={() => confirm(path, false, pick)}
-          />,
-        );
-      });
   };
+
+  // First what to restore and how, then one confirmation.
+  const restore = (path: string, from?: string) =>
+    openModal(
+      <RestorePickModal path={path} from={from} onPick={(pick) => confirm(path, pick, from)} />,
+    );
 
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
       <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "8px" }}>
-        Restore DeckyEmu
+        {transfer ? "Get from another Deck or PC" : "Restore DeckyEmu"}
       </div>
 
-      {drives !== null && !running && (
+      {drives !== null && !running && !transfer && (
         <BackupPlaces drives={drives} chosen={place} onChoose={setPlace} />
       )}
 
@@ -381,7 +383,11 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
           </Focusable>
         ))}
 
-      {drives !== null && !running && !network && backups.length === 0 && (
+      {drives !== null && !running && live && (
+        <LiveFind autoFocus onPaired={(path, name) => restore(path, name)} />
+      )}
+
+      {drives !== null && !running && !network && !live && backups.length === 0 && (
         <div style={{ padding: "8px 0", fontSize: "13px", opacity: 0.8 }}>
           No backup on this drive.
         </div>
@@ -399,7 +405,7 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
           in a row, so coming down from the drives a pad could land on Close
           and never reach this. It has the focus when there is no backup to
           pick, as it is then the way forward. */}
-      {!running && drives !== null && (
+      {!running && drives !== null && !live && (
         <Focusable style={{ marginBottom: "8px" }}>
           <DialogButton
             autoFocus={backups.length === 0 && !network}

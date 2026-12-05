@@ -82,4 +82,16 @@ describe("the grammar", () => {
       "1 still plays but is no longer tracked",
     );
   });
+
+  it("says when games can't start because their ROM is gone", () => {
+    const nudge = shortcutNudge(counts({ no_rom: 2 }));
+    expect(nudge?.label).toBe("2 games can't start");
+    expect(nudge?.description).toContain("2 games' ROM files are missing");
+  });
+
+  it("names the shortcuts first when there are both", () => {
+    const nudge = shortcutNudge(counts({ unknown: 1, dead: 1, no_rom: 1 }));
+    expect(nudge?.label).toBe("1 Steam shortcut needs attention");
+    expect(nudge?.description).toContain("1 game's ROM file is missing");
+  });
 });

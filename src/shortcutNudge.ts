@@ -19,6 +19,10 @@ export interface ShortcutCounts {
   dead: number;
   duplicate: number;
   orphan: number;
+  /** Games whose record names another device's Steam id. */
+  moved?: number;
+  /** Games on the list whose ROM file is gone. */
+  no_rom?: number;
 }
 
 export interface Nudge {
@@ -33,7 +37,8 @@ export interface Nudge {
  * blank row in a panel this short is worse than the problem it describes.
  */
 export function shortcutNudge(counts: ShortcutCounts | null | undefined): Nudge | null {
-  if (!counts || counts.unknown <= 0) return null;
+  const noRom = counts?.no_rom ?? 0;
+  if (!counts || (counts.unknown <= 0 && noRom <= 0)) return null;
 
   const parts: string[] = [];
   if (counts.dead > 0) {
@@ -52,14 +57,29 @@ export function shortcutNudge(counts: ShortcutCounts | null | undefined): Nudge 
         : `${counts.duplicate} are duplicates of games you already have`,
     );
   }
+  if ((counts.moved ?? 0) > 0) {
+    const moved = counts.moved ?? 0;
+    parts.push(
+      `${moved} ${moved === 1 ? "game still points" : "games still point"} at another device's shortcut`,
+    );
+  }
   if (counts.orphan > 0) {
     parts.push(`${counts.orphan} still ${counts.orphan === 1 ? "plays" : "play"} but ${counts.orphan === 1 ? "is" : "are"} no longer tracked`);
+  }
+
+  if (noRom > 0) {
+    parts.push(
+      noRom === 1 ? "1 game's ROM file is missing" : `${noRom} games' ROM files are missing`,
+    );
   }
 
   return {
     // Deliberately not "error" or "problem". A shortcut that still plays is
     // neither, and one wording has to cover all three kinds.
-    label: `${counts.unknown} Steam shortcut${counts.unknown === 1 ? "" : "s"} need${counts.unknown === 1 ? "s" : ""} attention`,
+    label:
+      counts.unknown > 0
+        ? `${counts.unknown} Steam shortcut${counts.unknown === 1 ? "" : "s"} need${counts.unknown === 1 ? "s" : ""} attention`
+        : `${noRom} game${noRom === 1 ? "" : "s"} can't start`,
     description: `${parts.join("; ")}. Library tab, Check the library.`,
   };
 }
