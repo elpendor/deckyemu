@@ -908,7 +908,10 @@ def _device():
             return found
     except OSError:
         pass
-    made = "deck-%s" % os.urandom(4).hex()
+    # Only a label in a record, but a desktop that called itself a Deck there
+    # would be the one place it still did.
+    made = "%s-%s" % ("deck" if hardware.detect().get("deck") else "pc",
+                      os.urandom(4).hex())
     try:
         os.makedirs(STATE_DIR, exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:

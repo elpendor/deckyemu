@@ -24,6 +24,7 @@ import zlib
 import appenv
 
 import hardware
+import jsonstore
 import savedata
 import sysenv
 
@@ -582,6 +583,7 @@ def _fill(out, include, entries, total, progress):
         with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED, allowZip64=True) as bundle:
             bundle.writestr(MANIFEST, json.dumps({
                 "format": FORMAT, "created": int(time.time()), "deck": socket.gethostname(),
+                "home": sysenv.user_home(),
                 "version": appenv.VERSION, "parts": sorted(include),
                 "files": len(entries), "bytes": total}, indent=2))
             for path, name in entries:
@@ -771,6 +773,82 @@ def _destinations(bundle, saves):
     return placed, nowhere
 
 
+def _old_home(manifest, bundle):
+    """The home folder the backup was made in, or "" when it cannot be told.
+
+    The manifest says since it carried `home`. An older backup is read from its
+    launchers: each sits in the launcher folder, which is the same distance
+    below home on every machine.
+    """
+    said = manifest.get("home")
+    if isinstance(said, str) and said.startswith("/"):
+        return os.path.normpath(said)
+    home = os.path.normpath(sysenv.user_home())
+    below = os.path.relpath(os.path.join(appenv.DATA_DIR, "launchers"), home)
+    if below.startswith(".."):
+        return ""
+    try:
+        library = json.loads(bundle.read("settings/library.json"))
+    except (KeyError, ValueError):
+        return ""
+    found = set()
+    for entry in library.values() if isinstance(library, dict) else ():
+        folder = os.path.dirname(str((entry or {}).get("launcher_path") or ""))
+        tail = os.sep + below
+        if folder.startswith("/") and folder.endswith(tail):
+            found.add(folder[:-len(tail)])
+    return found.pop() if len(found) == 1 else ""
+
+
+def _swap_home(value, old, new):
+    """`value` with every string under `old` moved under `new`."""
+    if isinstance(value, str):
+        if value == old:
+            return new
+        if value.startswith(old + "/"):
+            return new + value[len(old):]
+        return value
+    if isinstance(value, list):
+        return [_swap_home(one, old, new) for one in value]
+    if isinstance(value, dict):
+        return {key: _swap_home(one, old, new) for key, one in value.items()}
+    return value
+
+
+def _rehome(targets, old):
+    """Point the restored settings at this machine's home instead of `old`.
+
+    **A backup from a Deck keeps `/home/deck` in every path it recorded**, and a
+    desktop's home is the user's own name. The ROMs land under this home, while
+    the game list, the launchers and the emulators kept pointing at the other
+    one, so every game was missing its ROM. Returns how many files changed.
+    """
+    new = os.path.normpath(sysenv.user_home())
+    if not old or old == new:
+        return 0
+    settings = os.path.normpath(appenv.SETTINGS_DIR) + os.sep
+    changed = 0
+    for target in targets:
+        if not (target.endswith(".json") and os.path.normpath(target).startswith(settings)):
+            continue
+        try:
+            with open(target, encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        moved = _swap_home(payload, old, new)
+        if moved == payload:
+            continue
+        try:
+            jsonstore.write_json(target, moved, private=True)
+            changed += 1
+        except OSError as error:
+            appenv.logger.warning("Could not move %s to this home: %s", target, error)
+    if changed:
+        appenv.logger.info("Restore moved paths from %s to %s in %d file(s)", old, new, changed)
+    return changed
+
+
 def _differs(info, target):
     """Whether the file here holds something other than this member."""
     try:
@@ -796,7 +874,8 @@ def restore(path, progress=None, keep=True):
     except (OSError, zipfile.BadZipFile, ValueError) as error:
         return {"ok": False, "error": "This backup can't be read: %s" % error}
     with bundle:
-        if not _manifest(bundle):
+        manifest = _manifest(bundle)
+        if not manifest:
             return {"ok": False, "error": "This isn't a DeckyEmu backup this version can read."}
         total = sum(info.file_size for info in bundle.infolist() if not info.is_dir())
         free = shutil.disk_usage(sysenv.user_home()).free
@@ -842,6 +921,7 @@ def restore(path, progress=None, keep=True):
         try:
             placed, nowhere = _destinations(bundle, saves=False)
             put(placed)
+            _rehome([target for _, target in placed], _old_home(manifest, bundle))
             if any(info.filename.startswith("settings/emulators.d/") for info, _ in placed):
                 import emulator_catalog
 

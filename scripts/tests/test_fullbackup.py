@@ -18,6 +18,7 @@ from harness import TMP, check, section, summary  # noqa: E402
 import appenv  # noqa: E402
 import fullbackup  # noqa: E402
 import savedata  # noqa: E402
+import sysenv  # noqa: E402
 
 _home = os.path.join(TMP, "fullhome")
 _media = os.path.join(TMP, "media")
@@ -222,6 +223,43 @@ try:
           (_back["ok"], _back["nowhere"], "no place" in _back["error"]), (True, 1, True))
     _again = fullbackup.restore(_older)
     check("an identical save is not kept again", _again["kept"], "")
+
+    section("a backup from another machine's home")
+    _library_path = os.path.join(appenv.SETTINGS_DIR, "library.json")
+    _library_before = open(_library_path).read()
+    _deck_entry = {"title": "Made Up Quest", "core_id": "snes9x",
+                   "rom_path": "/home/deck/deckyemu/roms/snes/Made Up Quest.sfc",
+                   "launcher_path": "/home/deck/.local/share/deckyemu/data/launchers/q.sh",
+                   "core_path": "/home/deckhand/cores/snes9x.so",
+                   "discs": ["/home/deck/deckyemu/roms/a.cue"],
+                   "sd": "/run/media/deck/SD/x.sfc"}
+    _here = os.path.normpath(_home)
+    for _label, _manifest in (
+            ("named in the manifest", {"home": "/home/deck"}),
+            ("an older backup, read from its launchers", {})):
+        _from = os.path.join(TMP, "from-deck.zip")
+        with zipfile.ZipFile(_from, "w") as _bundle:
+            _bundle.writestr(fullbackup.MANIFEST,
+                             json.dumps(dict(_manifest, format=fullbackup.FORMAT)))
+            _bundle.writestr("settings/library.json", json.dumps({"3000000009": _deck_entry}))
+        _real_data = appenv.DATA_DIR
+        appenv.DATA_DIR = os.path.join(_home, ".local", "share", "deckyemu", "data")
+        try:
+            fullbackup.restore(_from)
+        finally:
+            appenv.DATA_DIR = _real_data
+        _got = json.load(open(_library_path))["3000000009"]
+        check("%s: ROM, launcher and disc paths move to this home" % _label,
+              (_got["rom_path"], _got["launcher_path"], _got["discs"]),
+              (_here + "/deckyemu/roms/snes/Made Up Quest.sfc",
+               _here + "/.local/share/deckyemu/data/launchers/q.sh",
+               [_here + "/deckyemu/roms/a.cue"]))
+        check("%s: a look-alike home and a drive path are left alone" % _label,
+              (_got["core_path"], _got["sd"]),
+              ("/home/deckhand/cores/snes9x.so", "/run/media/deck/SD/x.sfc"))
+    check("a backup made now names its home",
+          fullbackup.describe(_path).get("home"), sysenv.user_home())
+    _drop(_library_path, _library_before)
 
     section("imported definitions travel with settings")
     _drop(os.path.join(appenv.SETTINGS_DIR, "emulators.d", "made-up.deckyemu.json"), "{}")

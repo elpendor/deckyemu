@@ -882,6 +882,20 @@ check("the record is asked for with a deadline, so a launch cannot hang on it",
 check("and the deadline outlasts the slowest storage measured on the device",
       cloudsync.BEFORE_PLAY_SECONDS >= 10, True)
 
+section("the name a machine gives itself in a record")
+_real_detect, _real_state = cloudsync.hardware.detect, cloudsync.STATE_DIR
+try:
+    for _deck, _prefix in ((True, "deck-"), (False, "pc-")):
+        cloudsync.STATE_DIR = _tempfile.mkdtemp()
+        cloudsync.hardware.detect = lambda _deck=_deck: {"deck": _deck}
+        check("a %s calls itself %s..." % ("Deck" if _deck else "desktop", _prefix),
+              cloudsync._device().startswith(_prefix), True)
+    cloudsync.hardware.detect = lambda: {"deck": True}
+    check("a name already kept stays", cloudsync._device().startswith("pc-"), True)
+finally:
+    cloudsync.hardware.detect, cloudsync.STATE_DIR = _real_detect, _real_state
+
+
 section("a game closing is not evidence that anything was written")
 
 # **Steam counts an app as running while its launcher is still deciding.** A
