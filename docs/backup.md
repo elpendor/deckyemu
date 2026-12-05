@@ -21,9 +21,11 @@ needs room for one.
    the games under ROMs, then press **Continue** and **Transfer**.
 
 What you bring over is added beside the games already there, and their
-settings stay. To make one device an exact copy of the other instead, turn
-on **Make this PC a copy of** the other device. It's shown only when the
-device you're moving to has games the other doesn't.
+settings stay. To have the device you're moving to end up with only what you
+pick, turn on **Start from scratch**: its other games are deleted with their
+files (their saves stay), and it takes the other device's settings. It's
+shown only when the device you're moving to has games that wouldn't come
+over.
 
 When adding, what the device you're moving to already has stays:
 
@@ -127,11 +129,11 @@ A backup that's already on the machine, in Downloads for example, goes back with
 the other pieces beside it. That file is kept after the restore.
 
 Two more choices are on the same page. If this Deck or PC has games the
-backup doesn't, **Make this Deck match the backup** is shown, and it starts
-off. Off adds the backup's games beside the ones already here and keeps this
-machine's settings. On makes it match the backup: it takes the backup's
-settings, and those other games are removed from Steam with their files, as
-removing a game does. Their saves stay.
+backup doesn't, **Start from scratch** is shown, and it starts off. Off adds
+the backup's games beside the ones already here and keeps this machine's
+settings. On, this machine ends up with only what you pick: its other games
+are removed from Steam with their files, as removing a game does, and it
+takes the backup's settings. Their saves stay.
 
 **Keep a copy of saves it replaces** also starts on. It puts each save the
 restore overwrites under *This Deck — earlier copies* in **Restore saves**,

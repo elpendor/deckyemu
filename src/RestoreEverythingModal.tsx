@@ -334,10 +334,12 @@ export function RestoreEverythingModal({
     const what = pick.merge
       ? `What you picked is added to ${here}, beside its own games, and its settings stay. ` +
         "Where both have a save, the newer one stays."
-      : `${here[0].toUpperCase()}${here.slice(1)} gets ${theirs} settings` +
+      : `${here[0].toUpperCase()}${here.slice(1)} ends up with only what you picked, and ` +
+        `${theirs} settings.` +
         (pick.removing > 0
-          ? `, and its ${removing} that aren't coming over are removed with their files.`
-          : ".");
+          ? ` Its other ${removing} ${pick.removing === 1 ? "is" : "are"} deleted with ` +
+            "their files; saves stay."
+          : "");
     const saves = pick.keep
       ? " Saves it replaces are kept under Restore saves."
       : " Saves it replaces can't be got back.";

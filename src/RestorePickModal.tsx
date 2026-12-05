@@ -231,17 +231,18 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
       })()}
 
       {onlyHere > 0 && (
-        // Off, the usual case, adds to what is here. On is the one to think
-        // about, so it is the one the switch names.
+        // Off, the usual case, adds to what is here. On, this machine ends
+        // up with only what is picked: the games it has that aren't picked
+        // go, and it takes the other side's settings.
         <ToggleField
-          label={from ? `Make this ${device()} a copy of ${from}` : `Make this ${device()} match the backup`}
+          label="Start from scratch"
           description={
             merge
-              ? `Adds what you pick beside this ${device()}'s own games. Its settings stay.`
-              : `This ${device()} gets ${from ? `${from}'s` : "the backup's"} settings, and ` +
-                `${onlyHere === 1 ? "its 1 game" : `its ${onlyHere} games`} ` +
-                `${from ? "not coming over" : "not in the backup"} ` +
-                "are removed with their files. Their saves stay."
+              ? `What you pick is added to the games already on this ${device()}. Its settings stay.`
+              : `This ${device()} ends up with only what you pick, and ` +
+                `${from ? `${from}'s` : "the backup's"} settings. Its other ` +
+                `${onlyHere === 1 ? "game is" : `${onlyHere} games are`} deleted with ` +
+                `${onlyHere === 1 ? "its files" : "their files"}; saves stay.`
           }
           checked={!merge}
           onChange={(on) => setMerge(!on)}
