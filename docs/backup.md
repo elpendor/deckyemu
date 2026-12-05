@@ -40,8 +40,9 @@ Insert the drive with your backup, then press **Restore DeckyEmu** under
 **Backup and restore** and pick the backup by its date.
 
 Next you choose what to bring back. Everything starts ticked. Untick a part
-to leave it out, or under **ROMs** untick a whole system, or press **Pick
-games** to choose single games. A game comes back with all of its files: its
+to leave it out. To bring back only some games, press **Choose** beside
+**Games**: each system is a row, and a system with several games opens its
+own list. B goes back a page. A game comes back with all of its files: its
 discs, patches, updates and DLC. A game you leave out isn't added to your
 game list either, unless its ROM is already on this Deck or PC. Its saves
 still come back with **Saves**, so they're there if you restore the game
