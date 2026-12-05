@@ -53,6 +53,8 @@ function FilePicker(props: PickerProps) {
   const { select, includeFiles, extensions, showHidden, filter, done, closeModal } = props;
   const [listing, setListing] = useState<Listing | null>(null);
   const [path, setPath] = useState(props.startPath || "/");
+  // The folder just left by going up, to land back on it.
+  const [cameFrom, setCameFrom] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -79,25 +81,46 @@ function FilePicker(props: PickerProps) {
     return typeof filter === "function" ? filter({ name: entry.name }) : filter.test(entry.name);
   });
 
+  // Where focus lands once a folder is listed. While it loads, Cancel is the
+  // only button, so focus went there and stayed: one press of A then closed
+  // the dialog with nothing picked, as if the file had been chosen.
+  const target = shown.some((entry) => entry.name === cameFrom) ? cameFrom : shown[0]?.name;
+
   return (
     <ModalRoot onCancel={() => finish(null)} closeModal={() => finish(null)}>
       <DialogHeader>{select === FileSelectionType.FOLDER ? "Choose a folder" : "Choose a file"}</DialogHeader>
       <div style={{ fontSize: "13px", opacity: 0.7, marginBottom: "8px", wordBreak: "break-all" }}>
         {listing?.realpath ?? path}
       </div>
-      <Focusable style={{ display: "flex", flexDirection: "column", gap: "4px", maxHeight: "50vh", overflowY: "auto" }}>
+      <Focusable
+        // A new list per folder, so its first button takes focus again.
+        key={listing ? listing.realpath : "loading"}
+        style={{ display: "flex", flexDirection: "column", gap: "4px", maxHeight: "50vh", overflowY: "auto" }}
+      >
         {listing?.parent && (
-          <DialogButton onClick={() => setPath(listing.parent!)}>.. (up one folder)</DialogButton>
+          <DialogButton
+            autoFocus={!target}
+            onClick={() => {
+              setCameFrom(listing.realpath.slice(listing.realpath.lastIndexOf("/") + 1));
+              setPath(listing.parent!);
+            }}
+          >
+            .. (up one folder)
+          </DialogButton>
         )}
         {listing === null && <Spinner style={{ height: "32px" }} />}
         {listing?.error && <div>{listing.error}</div>}
         {shown.map((entry) => (
           <DialogButton
             key={entry.name}
+            autoFocus={entry.name === target}
             style={{ textAlign: "left" }}
             onClick={() => {
               const full = join(listing!.realpath, entry.name);
-              if (entry.is_dir) setPath(full);
+              if (entry.is_dir) {
+                setCameFrom("");
+                setPath(full);
+              }
               else finish({ path: full, realpath: full });
             }}
           >
