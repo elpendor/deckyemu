@@ -733,15 +733,27 @@ def login_finish(name, kind, pasted, existing=False, known=None, outcome=None):
     # exchange against the EU endpoint rather than the US one. Without it an EU
     # account fails with rclone reporting `Invalid 'code' provided` -- a message
     # that names the one part which was fine.
-    try:
-        with urllib.request.urlopen(
-            "http://127.0.0.1:%d/?%s" % (_AUTH_PORT, _query_from(pasted)),
-            timeout=30,
-        ) as answer:
-            answer.read()
-    except OSError as problem:
-        _login_stop()
-        return False, hardware.say("The Deck could not hand the code over: %s") % problem
+    # A browser on the same computer as rclone (the transfer page opened in the
+    # PC's own browser, or the Deck's in Desktop Mode) does reach 127.0.0.1, so
+    # the provider's redirect has already given rclone the code and rclone has
+    # exchanged it and stopped listening. The address pasted afterwards then
+    # meets a closed port: that is a finished login, not a failed one.
+    process = _login["process"]
+    if process.poll() is None:
+        try:
+            with urllib.request.urlopen(
+                "http://127.0.0.1:%d/?%s" % (_AUTH_PORT, _query_from(pasted)),
+                timeout=30,
+            ) as answer:
+                answer.read()
+        except OSError as problem:
+            # Refused while rclone is still mid-exchange from that redirect.
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                _login_stop()
+                return False, hardware.say(
+                    "The Deck could not hand the code over: %s") % problem
     return _complete(name, kind, pasted, existing, 60, known, outcome)
 
 

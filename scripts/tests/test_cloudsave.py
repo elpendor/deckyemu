@@ -318,6 +318,9 @@ class FakeProcess:
     def kill(self):
         self.killed = True
 
+    def poll(self):
+        return None
+
     def wait(self, timeout=None):
         return 0
 
@@ -612,8 +615,13 @@ class DoneProcess:
     def kill(self):
         self.killed = True
 
+    def poll(self):
+        return self.finished
+
     def wait(self, timeout=None):
         return 0
+
+    finished = 0
 
 
 def finishing_onedrive(fake_run):
@@ -641,6 +649,39 @@ half = FakeRun()
 check("a drive that cannot be read leaves no remote behind at all",
       (ok, half.calls), (False, []))
 check("and the person is told to try the login again", "Try the login" in error, True)
+
+
+section("a sign-in whose browser reached rclone itself")
+
+
+def refused(request, timeout=None):
+    raise ConnectionRefusedError(111, "Connection refused")
+
+
+def pasting_after(process):
+    """The address pasted once rclone had the code from the browser already."""
+    cloudsave._login.clear()
+    cloudsave._login.update({"process": process, "kind": "onedrive",
+                             "started": _time.time()})
+    real = _urlrequest.urlopen
+    _urlrequest.urlopen = refused
+    try:
+        return with_run(FakeRun(), lambda: cloudsave.login_finish(
+            "onedrive", "onedrive", "http://localhost/?code=A&state=B"))
+    finally:
+        _urlrequest.urlopen = real
+
+
+((ok, error), _) = with_drive(_DRIVE, lambda: pasting_after(
+    DoneProcess("---> %s <---" % _TOKEN)))
+check("a browser on the same computer finished it; pasting does too",
+      (ok, error), (True, ""))
+
+midway = DoneProcess("---> %s <---" % _TOKEN)
+midway.finished = None
+((ok, error), _) = with_drive(_DRIVE, lambda: pasting_after(midway))
+check("and so does pasting while rclone is still exchanging the code",
+      (ok, error), (True, ""))
 
 
 section("a sign-in in the Deck's own browser, and renewing one")
