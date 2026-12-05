@@ -12,16 +12,16 @@ pick where it goes: a connected SD card or USB drive, or **Phone or PC**.
 
 Everything starts ticked: ROMs, saves, emulators, BIOS and firmware, settings
 and games, and cloud sign-ins. Untick what you don't want. Emulators you leave
-out are downloaded again when you restore, and the sign-ins are login tokens
-for your cloud storage, so keep a backup holding them somewhere safe.
+out are downloaded again when you restore. The sign-ins are login tokens for
+your cloud storage, so keep a backup that holds them somewhere safe.
 
 The backup is one uncompressed file. On a drive that can't hold files over 4 GB
 it's written in pieces (`.zip.001`, `.zip.002`, …), which belong together. You
 don't need to format anything first.
 
-Your Deck stays awake while it copies. When it's done, it says **You can remove
-the drive** once the drive is safe to pull. A USB drive is unmounted for you; an
-SD card stays in, since it may hold your Steam games.
+Your Deck stays awake while it copies. When the drive is safe to pull, it says **You can
+remove the drive**. A USB drive is unmounted for you. An SD card stays mounted,
+since it may hold your Steam games.
 
 **Phone or PC** shows a QR code and a six-digit code, the same as [sending
 files](transfers.md#sending-files-from-another-device). Open it on the phone or
@@ -40,21 +40,21 @@ Insert the drive with your backup, then press **Restore DeckyEmu** under
 **Backup and restore** and pick the backup by its date.
 
 A backup on a phone or PC goes back with **Send a backup to this Deck** in the
-same dialog. Send the zip, then press **Restore** beside it. The Deck needs room
-for the zip and for what it holds while it restores; the zip is deleted once
-the restore is done.
+same dialog. Send the zip, then press **Restore** beside it. While it restores, the
+Deck needs room for the zip and for what it holds. The zip is deleted once the
+restore is done.
 
 It replaces DeckyEmu's settings, games and saves on this Deck with the backup's.
 It asks first, the same way **Restore all** does in **Restore saves**: **Keep a
 copy first** puts the saves it overwrites under *This Deck — earlier copies*, so
-a newer save isn't lost to an older backup. Then
-it finishes the job itself: it installs RetroArch, its cores and your emulators
+a newer save isn't lost to an older backup. Then it
+installs RetroArch, its cores and your emulators
 if they're missing, rebuilds the launchers, and adds your games back to Steam
 with their artwork and collections. That part downloads, so it needs a network
 and takes a while. When it's done it says **Everything is back**, or lists what
 didn't work.
 
-> **Note:** the drive has to be one your Deck can read. If it says it can't
+> The drive has to be one your Deck can read. If it says it can't
 > read the drive, the card or stick is unformatted or encrypted, for example a
 > card a phone adopted as internal storage. Format it in **Settings → Storage**,
 > or use another.

@@ -138,7 +138,7 @@ with open(os.path.join(REPO_ROOT, "docs", "emulators.md"), encoding="utf-8") as 
 
 # "Direct" is the third channel: a project with neither a flatpak nor a
 # releases API, installed from the update feed its own updater reads.
-_ROW = re.compile(r"^\| (\S[^|]*?) \| [^|]+ \| (Flathub|GitHub|Direct) — \[`([^`]+)`\]", re.M)
+_ROW = re.compile(r"^\| (\S[^|]*?) \| [^|]+ \| (Flathub|GitHub|Direct): \[`([^`]+)`\]", re.M)
 _listed = {name.strip(): (channel, ident)
            for name, channel, ident in _ROW.findall(_emulators_doc)}
 

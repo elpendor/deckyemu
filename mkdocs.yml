@@ -1,7 +1,7 @@
 site_name: DeckyEmu
 site_description: >-
-  A complete emulation setup for the Steam Deck: install emulators, transfer
-  ROMs, add games to Steam, back up saves — all with a controller.
+  An emulation setup for the Steam Deck that you run with a controller: install
+  emulators, send ROMs, add games to Steam and back up saves.
 site_url: https://elpendor.github.io/deckyemu/
 repo_url: https://github.com/elpendor/deckyemu
 repo_name: elpendor/deckyemu

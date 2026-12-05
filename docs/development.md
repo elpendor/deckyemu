@@ -1,7 +1,7 @@
 # Developing DeckyEmu
 
 How DeckyEmu is put together, how to build it, and how to run it against a
-real Deck. You need none of this to *use* it —
+real Deck. You need none of this to *use* it:
 [getting started](getting-started.md) is the walkthrough, and the rest of these
 pages are the reference.
 
@@ -56,7 +56,7 @@ Steam's browser even when nothing else of DeckyEmu works.
 
 **Core selection drives artwork lookup.** Every core installed through
 RetroArch's Core Updater ships an `.info` file whose `database` field is the
-exact libretro playlist name — which is also the exact directory name on
+exact libretro playlist name, which is also the exact directory name on
 `thumbnails.libretro.com`. So choosing a core says precisely which system's
 artwork to search. Cores installed without their `.info` fall back to a built-in
 table of common ones.
@@ -148,8 +148,8 @@ For frontend logs and React state, open `chrome://inspect` in a desktop Chrome,
 add `<deck-ip>:8081` under *Discover network targets*, and inspect
 **SharedJSContext**.
 
-The deployed sourcemap points stack traces at the original `.tsx` — deployed
-only. A published release ships without one, so traces there are minified.
+The deployed sourcemap points stack traces at the original `.tsx`, in deployed
+builds only. A published release ships without one, so traces there are minified.
 Deploy from this repo when you need to read them.
 
 Each backend log line starts with the timestamp and level, and the message
@@ -238,7 +238,7 @@ it sends is deleted from the Deck afterwards.
 
 ### Backend logic tests
 
-The riskiest logic — name cleanup and artwork matching — needs no Deck:
+The riskiest logic, name cleanup and artwork matching, needs no Deck:
 
 ```sh
 python scripts/test_backend.py            # includes live thumbnail lookups
@@ -247,7 +247,7 @@ python scripts/test_backend.py --offline  # pure logic, no network
 
 The live checks are the valuable ones. They assert that real ROM filenames
 resolve to real cover art, including the awkward cases. Run them before
-deploying — they catch far more than poking at the UI does.
+deploying. They catch far more than trying things in the UI does.
 
 New backend checks go in `scripts/tests/`, one file per subject, each runnable
 on its own. The frontend suite is vitest (`pnpm run test:ui`) and covers the
@@ -272,8 +272,8 @@ python scripts/check_workarounds.py vita3k              # one entry
 python scripts/check_workarounds.py vita3k --build 3829 # against one build
 ```
 
-It asks whether each fix is still needed — reading the upstream issue it names,
-and re-running the patch detection against a real build. `--build` names a
+It asks whether each fix is still needed, by reading the upstream issue it
+names and re-running the patch detection against a real build. `--build` names a
 release tag instead of taking the newest, which answers "would the patch fit
 that one" without installing it.
 
@@ -284,8 +284,8 @@ the merge actually retired:
   rest of the workaround still is.
 - The workaround's own `fixed_in` when the whole thing is.
 
-A patch with a ceiling isn't checked against newer builds — the bytes it looks
-for are supposed to be gone.
+A patch with a ceiling isn't checked against newer builds, because the bytes it
+looks for should be gone there.
 
 Run it when you want to know; there's no schedule.
 `.github/workflows/workarounds.yml` is the same check as a manual dispatch, with
@@ -294,8 +294,8 @@ own connection.
 
 Two things about reading its output. It needs `squashfs-tools` to unpack an
 AppImage. And it distinguishes **needs a decision** from **could not be
-checked** — an unauthenticated run hits GitHub's rate limit within a handful of
-calls, and that's not a finding about a fix. Both fail the run, because a check
+checked**. An unauthenticated run hits GitHub's rate limit within a handful of
+calls, and that says nothing about a fix. Both fail the run, because a check
 that didn't happen has no result:
 
 ```sh
@@ -314,19 +314,19 @@ why. Warnings don't fail the gate; errors do.
 **Prefix your commit subject** with one of `feat:`, `fix:`, `perf:`,
 `internal:`, `docs:`, `chore:` or `refactor:`. Release notes are generated from
 these subjects by `scripts/changelog.py`, and the prefix decides which heading
-the line appears under — so the subject should read as the sentence a user would
-want:
+the line appears under, so write the subject as the sentence a user would want
+to read:
 
     fix: a renamed game takes back its own shortcut instead of making a second
 
 A scope or a `!` is accepted and ignored (`fix(store):`, `perf!:`).
 
 > **`SECTIONS` in that script is the list of prefixes that means anything.** A
-> prefix that isn't in it reaches the notes with the prefix still attached, which
-> isn't a tidy fallback but machine syntax in front of a reader.
+> prefix that isn't in it reaches the notes with the prefix still attached, so
+> readers see machine syntax.
 
-There's no changelog file to update and no release notes to write — they come
-from the log. CI is dispatched by hand (`gh workflow run ci.yml -f publish=true
+There's no changelog file to update and no release notes to write, because
+they come from the log. CI is dispatched by hand (`gh workflow run ci.yml -f publish=true
 -f bump=patch`), which is what bumps the version, tags it and publishes the zip
 DeckyEmu's own updater reads. Adding `-f prerelease=true` publishes a release
 no installed copy updates to, for testing the real downloads first; promote it
@@ -603,7 +603,7 @@ start resolves its libraries from there instead of from the OS:
     flatpak: libcrypto.so.3: version `OPENSSL_3.4.0' not found
 
 The binary dies in milliseconds with nothing resembling a normal error, which
-makes it look like the command itself is wrong. It isn't — the same command
+makes it look like the command itself is wrong. It isn't: the same command
 works from a shell.
 
 The generated launcher scripts `unset` those variables, and
@@ -617,8 +617,8 @@ recording:
 
 - `AddShortcut(name, exe, dir, launchOptions)` accepts four arguments but only
   reliably acts on the first two. Re-apply the rest with `SetShortcut*`, and
-  those only stick once Steam has registered the app in `appStore` — hence the
-  overview poll in `src/steam/shortcuts.ts`.
+  those only stick once Steam has registered the app in `appStore`, which is why
+  `src/steam/shortcuts.ts` polls the overview.
 - `SetCustomArtworkForApp` wants bare base64, not a data URI; the image type is
   a separate argument. Asset types are `Capsule=0, Hero=1, Logo=2, Header=3,
   Icon=4, HeroBlur=5`; DeckyEmu writes the first four.
