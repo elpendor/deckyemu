@@ -108,7 +108,11 @@ try:
     ]
     _health = LOOP.run_until_complete(_plugin.shortcut_health())
     check("the panel has nothing to report", (_health["unknown"], _health["moved"]), (0, 0))
-    check("because the record moved to this machine's id", sorted(store.get_library()),
+    # Only this test's games: run inside test_backend.py, the library still
+    # holds the ones earlier tests added.
+    check("because the record moved to this machine's id",
+          sorted(key for key in store.get_library()
+                 if key in {str(DECK_ID), str(PC_ID), str(MARIO_ID)}),
           sorted([str(PC_ID), str(MARIO_ID)]))
     steam_shortcuts.ours = lambda: [
         _shortcut(PC_ID, "Kirby's Adventure", _kirby),

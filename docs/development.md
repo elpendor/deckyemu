@@ -458,6 +458,7 @@ py_modules/                 Backend logic. Plain Python, no third-party
                             config, and the rule for when that is allowed
   emu_firmware.py           Match a BIOS or key file by name and put it where the
                             emulator reads it
+  firmware_check.py         Installed BIOS files and keys that have gone missing
   ra_firmware.py            RetroArch's BIOS rows, read off each core's .info
   bios_dat.py               Recognise a BIOS by checksum, from libretro's list
   httpshim.py               http.server, or a stand-in built on socket and

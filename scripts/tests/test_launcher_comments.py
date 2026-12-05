@@ -64,20 +64,23 @@ def _runs(*words):
 check("and nothing the ROM path carried does either", _runs("rm", "-rf", "~"), False)
 check("the one rm in it is the gate's own, taking its token",
       _runs("rm", "-f"), True)
-# Several `exec`s, and only one of them runs anything. The others take no
-# command and only redirect this shell's descriptors: `exec >>log 2>&1` for the
-# launch log, and `exec 3<>pipe` (or `3</dev/null`) for the in-game page's
-# command pipe. The check that matters is unchanged: exactly one `exec` takes a
-# command, and that command is the emulator.
+# The emulator is no longer `exec`ed (format 62): it runs between the start
+# time and `_dke_status=$?`, which takes how it ended. Every `exec` left only
+# redirects this shell's descriptors: `exec >>log 2>&1` for the launch log, and
+# `exec 3<>pipe` (or `3</dev/null`) for the in-game page's command pipe. The
+# check that matters is unchanged: one command runs, and it is the emulator.
 _execs = [at for at, word in enumerate(_words) if word == "exec"]
 _redirect = re.compile(r"^\d*[<>]")
-_commands = [_words[at + 1] for at in _execs if not _redirect.match(_words[at + 1])]
-check("the script still runs exactly one command", len(_commands), 1)
-check("which is the emulator", _commands[0], "/usr/bin/retroarch")
-check("and the other execs only redirect, so nothing else is run",
-      len(_execs), 4)
+check("no exec runs a command",
+      [_words[at + 1] for at in _execs if not _redirect.match(_words[at + 1])], [])
+check("the emulator runs once", _words.count("_dke_status=$?"), 1)
+_status = _words.index("_dke_status=$?")
+# `_dke_t0=$(date +%s)` splits into two words, the second ending the timing.
+_started = max(at for at, word in enumerate(_words[:_status]) if word == "+%s)")
+_argv = _words[_started + 1:_status]
+check("which is the emulator", _argv[:1], ["/usr/bin/retroarch"])
 # The command ends with `<&3`, its stdin, which is a redirection and no word.
-_argv = _words[:-1] if _words[-1] == "<&3" else _words
+_argv = _argv[:-1] if _argv[-1:] == ["<&3"] else _argv
 check("with the whole ROM path as one argument, newlines and all",
       _argv[-1], _rom)
 check("and the core it was asked for", _argv[-2:], [_core, _rom][-2:])

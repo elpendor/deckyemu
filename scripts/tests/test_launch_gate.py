@@ -36,7 +36,7 @@ from harness import TMP, check, section, summary  # noqa: E402
 import launch_gate  # noqa: E402
 import launchers  # noqa: E402
 
-section("the gate is in every launcher, and only above the exec")
+section("the gate is in every launcher, and only above the emulator")
 
 _LAUNCHER = launchers.write_launcher(
     {"kind": "native", "exe": "/usr/bin/retroarch"},
@@ -48,10 +48,12 @@ with io.open(_LAUNCHER, encoding="utf-8") as _handle:
     _body = _handle.read()
 
 check("a generated launcher carries the gate", "_dke_self=" in _body, True)
-# Below the exec it would run after the emulator had already started, which is
-# every bit as useless as not being there.
-check("above the exec, which is the only place it does anything",
-      _body.index("_dke_self=") < _body.index("\nexec "), True)
+# Below the emulator it would run after the game had already started, which is
+# every bit as useless as not being there. The emulator is no longer `exec`ed
+# (format 62): it runs and `_dke_status=$?` takes how it ended, so that line
+# marks where it ran.
+check("above the emulator, which is the only place it does anything",
+      _body.index("_dke_self=") < _body.index("\n_dke_status=$?"), True)
 check("and the paths in it are this install's, not a placeholder",
       "{gate}" in _body, False)
 check("naming the directory the backend reads",
