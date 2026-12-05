@@ -309,6 +309,9 @@ export function LibraryPanel({ onRefresh }: Props) {
       for (const game of cleared.games) {
         removeShortcut(game.app_id);
       }
+      for (const appId of cleared.unclaimed ?? []) {
+        removeShortcut(appId);
+      }
 
       // A backstop for shelves earlier sessions left standing, not the
       // mechanism for the games just removed -- see `sweepEmptyCollections`.

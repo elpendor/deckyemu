@@ -849,6 +849,181 @@ def _rehome(targets, old):
     return changed
 
 
+#: Settings whose answer on this machine wins a merge: preferences, which say
+#: how this machine is used, rather than records of what is on it.
+_HERE_WINS = ("settings.json",)
+
+
+#: Settings that describe this machine rather than the user's choices, kept as
+#: they are here by every restore, merge or not. `setup_app_id` is the hidden
+#: shortcut DeckyEmu opens emulators through: the Deck's id named no app on a
+#: desktop, so the desktop's own setup shortcut read as an unknown shortcut.
+#: The rest record what this machine's launchers, link and cloud copies are,
+#: as `_SETTINGS_SKIP` does for whole files.
+_MACHINE_KEYS = ("setup_app_id", "launcher_format", "transfer_port", "transfer_token",
+                 "cloud_last_sync", "cloud_last_ids", "cloud_last_remote")
+
+
+def _keep_machine_keys(before, target):
+    """Put this machine's `_MACHINE_KEYS` back into the restored settings."""
+    try:
+        with open(target, encoding="utf-8") as handle:
+            restored = json.load(handle)
+    except (OSError, ValueError):
+        return
+    if not isinstance(restored, dict):
+        return
+    here = before if isinstance(before, dict) else {}
+    kept = {key: value for key, value in restored.items() if key not in _MACHINE_KEYS}
+    kept.update({key: here[key] for key in _MACHINE_KEYS if key in here})
+    if kept != restored:
+        try:
+            jsonstore.write_json(target, kept, private=True)
+        except OSError as error:
+            appenv.logger.warning("Could not keep this machine's settings: %s", error)
+
+
+def _merged(here, there, here_wins=False):
+    """`there` (the backup's) and `here` together, neither losing an entry.
+
+    A dict keeps every key of both, and the backup's value where both have one
+    (this machine's, with `here_wins`). A list keeps the backup's items and adds
+    this machine's that it lacks, matched by `id` when the items carry one.
+    Anything else is the backup's.
+    """
+    if isinstance(here, dict) and isinstance(there, dict):
+        return dict(there, **here) if here_wins else dict(here, **there)
+    if isinstance(here, list) and isinstance(there, list):
+        def key(item):
+            return ("id", item.get("id")) if isinstance(item, dict) and "id" in item \
+                else ("item", json.dumps(item, sort_keys=True))
+        seen = {key(item) for item in there}
+        return there + [item for item in here if key(item) not in seen]
+    return there
+
+
+def _settings_now(targets):
+    """{target: what it holds now}, for the settings JSON a restore will write."""
+    settings = os.path.normpath(appenv.SETTINGS_DIR) + os.sep
+    held = {}
+    for target in targets:
+        if not (target.endswith(".json") and os.path.normpath(target).startswith(settings)):
+            continue
+        try:
+            with open(target, encoding="utf-8") as handle:
+                held[target] = json.load(handle)
+        except (OSError, ValueError):
+            continue
+    return held
+
+
+def _same_game(entry, others):
+    """Whether `entry` is one of `others` by its ROM or its launcher."""
+    for field in ("rom_path", "launcher_path"):
+        value = str((entry or {}).get(field) or "")
+        if value and any(str((one or {}).get(field) or "") == value for one in others):
+            return True
+    return False
+
+
+def _merge_settings(before):
+    """Put back what this machine held beside what the restore wrote.
+
+    A game here and in the backup under another app id -- the same ROM, added
+    on both machines -- is kept once, as the backup's: re-adding it reuses
+    this machine's shortcut, which runs the same launcher. Returns how many of
+    this machine's games were kept.
+    """
+    kept = 0
+    for target, here in before.items():
+        try:
+            with open(target, encoding="utf-8") as handle:
+                there = json.load(handle)
+        except (OSError, ValueError):
+            there = None
+        if there is None:
+            merged = here
+        else:
+            if os.path.basename(target) == "library.json" and isinstance(here, dict) \
+                    and isinstance(there, dict):
+                here = {key: entry for key, entry in here.items()
+                        if key in there or not _same_game(entry, there.values())}
+                kept = sum(1 for key in here if key not in there)
+            merged = _merged(here, there, os.path.basename(target) in _HERE_WINS)
+        try:
+            jsonstore.write_json(target, merged, private=True)
+        except OSError as error:
+            appenv.logger.warning("Could not merge %s: %s", target, error)
+    return kept
+
+
+def _theirs(path):
+    """The backup's game list, its paths moved to this home, or None."""
+    try:
+        with open_backup(path) as bundle:
+            manifest = _manifest(bundle) or {}
+            try:
+                theirs = json.loads(bundle.read("settings/library.json"))
+            except KeyError:
+                theirs = {}
+            old = _old_home(manifest, bundle)
+    except (OSError, zipfile.BadZipFile, ValueError):
+        return None
+    if not isinstance(theirs, dict):
+        return None
+    return _swap_home(theirs, old, os.path.normpath(sysenv.user_home())) if old else theirs
+
+
+def only_here(path):
+    """How many games on this machine a backup does not have: what a merge
+    would keep and a full replace would drop. 0 when it cannot be read."""
+    import store
+
+    library = store.get_library()
+    theirs = _theirs(path)
+    if not library or theirs is None:
+        return 0
+    return sum(1 for key, entry in library.items()
+               if key not in theirs and not _same_game(entry, theirs.values()))
+
+
+def leaving(path, merge):
+    """This machine's games a restore of `path` will no longer list, and whose
+    Steam shortcut nothing will reuse: [{app_id, entry, delete_rom}].
+
+    Replacing drops every game the backup does not have. Merging drops only a
+    game the backup has under another app id (`_merge_settings`). Either way a
+    game whose launcher a listed game also runs is not here: re-adding that one
+    reuses its shortcut. `delete_rom` is False when a listed game uses the
+    same ROM.
+    """
+    import store
+
+    library = store.get_library()
+    theirs = _theirs(path)
+    if not library or theirs is None:
+        return []
+    staying = list(theirs.values())
+    if merge:
+        staying += [entry for key, entry in library.items()
+                    if key not in theirs and not _same_game(entry, theirs.values())]
+    out = []
+    for key, entry in library.items():
+        if key in theirs or not str(key).isdigit():
+            continue
+        if merge and not _same_game(entry, theirs.values()):
+            continue
+        launcher = str((entry or {}).get("launcher_path") or "")
+        if launcher and any(str((one or {}).get("launcher_path") or "") == launcher
+                            for one in staying):
+            continue
+        rom = str((entry or {}).get("rom_path") or "")
+        used = bool(rom) and any(str((one or {}).get("rom_path") or "") == rom
+                                 for one in staying)
+        out.append({"app_id": int(key), "entry": entry, "delete_rom": not used})
+    return out
+
+
 def _differs(info, target):
     """Whether the file here holds something other than this member."""
     try:
@@ -863,11 +1038,13 @@ def _differs(info, target):
         return False
 
 
-def restore(path, progress=None, keep=True):
+def restore(path, progress=None, keep=True, merge=False):
     """Put everything in a backup back where it belongs. Returns what happened.
 
     With `keep`, saves here that it would overwrite with something different
-    go to the earlier copies first, as a save replace's do.
+    go to the earlier copies first, as a save replace's do. With `merge`, this
+    machine's games, lists and settings stay beside the backup's (see
+    `_merge_settings`) instead of being replaced by them.
     """
     try:
         bundle = open_backup(path)
@@ -920,8 +1097,14 @@ def restore(path, progress=None, keep=True):
         kept = ""
         try:
             placed, nowhere = _destinations(bundle, saves=False)
+            before = _settings_now([target for _, target in placed])
             put(placed)
             _rehome([target for _, target in placed], _old_home(manifest, bundle))
+            if merge and before:
+                counts["kept_here"] = _merge_settings(before)
+            settings_file = os.path.join(appenv.SETTINGS_DIR, "settings.json")
+            if any(target == settings_file for _, target in placed):
+                _keep_machine_keys(before.get(settings_file), settings_file)
             if any(info.filename.startswith("settings/emulators.d/") for info, _ in placed):
                 import emulator_catalog
 
@@ -943,6 +1126,9 @@ def restore(path, progress=None, keep=True):
     if progress:
         progress("Done", 100)
     written, failed = counts["written"], counts["failed"]
+    if merge:
+        appenv.logger.info("Restore merged: kept %d game(s) only on this machine",
+                           counts.get("kept_here", 0))
     appenv.logger.info("Restored %d file(s) from %s, %d failed, %d with no place%s",
                        written, path, failed, len(nowhere),
                        ", replaced saves kept in %s" % kept if kept else "")

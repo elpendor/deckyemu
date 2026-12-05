@@ -329,7 +329,8 @@ import plugin_library  # noqa: E402
 check("forgetting a record leaves the game's updates and DLC",
       "gamecontent" in inspect.getsource(plugin_audit.Audit.forget_games), False)
 check("removing the game deletes them",
-      "gamecontent.forget" in inspect.getsource(plugin_library.Library.unregister_game), True)
+      ("_forget_game" in inspect.getsource(plugin_library.Library.unregister_game)
+       and "gamecontent.forget" in inspect.getsource(plugin_library.Library._forget_game)), True)
 check("and so does clearing the library",
       "gamecontent.forget" in inspect.getsource(plugin_library.Library.clear_library), True)
 

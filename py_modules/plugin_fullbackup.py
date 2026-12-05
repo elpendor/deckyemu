@@ -9,6 +9,7 @@ import appenv
 import fileserver
 import fullbackup
 import plugin_base
+import store
 
 #: How the download page lists what a backup holds.
 _PART_NAMES = {"roms": "ROMs", "saves": "saves", "emulators": "emulators",
@@ -64,7 +65,12 @@ class FullBackup(plugin_base.PluginContext):
         self._detach(run(), "full_backup_done", False, "", 0, False, once=True)
         return {"ok": True, "started": True}
 
-    async def start_full_restore(self, path: str, keep: bool = True):
+    async def full_restore_check(self, path: str):
+        """How many games here the backup lacks, so the panel can ask whether
+        to merge or replace. 0 means there is nothing to ask."""
+        return {"ok": True, "only_here": await self._run(fullbackup.only_here, path)}
+
+    async def start_full_restore(self, path: str, keep: bool = True, merge: bool = False):
         """Start restoring a backup found on a connected drive, sent here, or
         chosen with the file browser; it reports on `full_restore_progress`
         and ends on `full_restore_done`.
@@ -88,17 +94,43 @@ class FullBackup(plugin_base.PluginContext):
             asyncio.run_coroutine_threadsafe(
                 appenv.emit("full_restore_progress", text, percent), loop)
 
+        # Read before the restore replaces the records that say what they are.
+        going = await self._run(fullbackup.leaving, path, bool(merge))
+
         async def run():
             awake = await self._run(fullbackup.stay_awake, "Restoring a backup")
             try:
-                result = await self._run(fullbackup.restore, path, progress, keep)
+                result = await self._run(fullbackup.restore, path, progress, keep,
+                                         bool(merge))
             finally:
                 await self._run(fullbackup.release, awake)
+            left = []
+            # Only what the restored list really no longer has: a restore that
+            # failed or was cancelled before the list was written still has
+            # every game, and none of them is removed.
+            listed = await self._run(store.get_library)
+            going_now = [one for one in going if str(one["app_id"]) not in listed]
+            if going_now:
+                # A game the restore no longer lists is removed the way removing
+                # it by hand removes it: its launcher, its files, and -- in the
+                # panel, which alone can reach Steam -- its shortcut and shelf.
+                # Left behind, they were "shortcuts need attention" after every
+                # restore onto a machine with games, and Delete all missed them.
+                for one in going_now:
+                    await self._forget_game(one["app_id"], one["entry"])
+                    if one["delete_rom"]:
+                        await self._delete_game_files(one["entry"].get("rom_path", ""))
+                    left.append({"app_id": one["app_id"],
+                                 "title": one["entry"].get("title") or "",
+                                 "collection": one["entry"].get("collection") or ""})
+                if left:
+                    appenv.logger.info("Restore removed %d game(s) it no longer lists: %s",
+                                       len(left), ", ".join(g["title"] for g in left))
             if result.get("ok") and not result.get("nowhere") and path in sent:
                 # Sent over for this restore and now spent; it is also where it
                 # came from, and holding 10 GB twice on the Deck helps nobody.
                 await self._run(os.remove, path)
-            todo = await self._run(fullbackup.still_to_do)
+            todo = dict(await self._run(fullbackup.still_to_do), leaving=left)
             await appenv.emit("full_restore_done", bool(result.get("ok")),
                               result.get("error") or "", todo)
 

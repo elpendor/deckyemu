@@ -940,10 +940,19 @@ export interface RestoreTodo {
   retroarch: boolean;
   /** Every restored game's app id; the panel checks which Steam is missing. */
   games: number[];
+  /**
+   * Games this machine had that the restore no longer lists. Their launchers
+   * and files are already gone; the panel takes them out of Steam.
+   */
+  leaving?: { app_id: number; title: string; collection: string }[];
 }
   /** Restored games' app ids; the panel asks Steam which are missing. */
+/** How many games here the backup lacks: 0 means a restore need not ask. */
+export const fullRestoreCheck = callable<[path: string], { ok: boolean; only_here: number }>(
+  "full_restore_check",
+);
 export const startFullRestore = callable<
-  [path: string, keep: boolean],
+  [path: string, keep: boolean, merge: boolean],
   { ok: boolean; error?: string; started?: boolean }
 >("start_full_restore");
 /** A restored game, as Steam needs it to add it back. */

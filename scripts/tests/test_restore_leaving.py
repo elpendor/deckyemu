@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""A restore removes the games it no longer lists, and Delete all removes every
+shortcut of ours, so nothing is left in Steam that cannot start.
+
+    python scripts/tests/test_restore_leaving.py
+
+Found on a desktop that had games of its own when a Deck's backup was restored
+over it: the backup's list replaced the desktop's, the desktop's games kept
+their Steam shortcuts and launchers, and "shortcuts need attention" counted
+them. Delete all then removed only the games it had records for, deleted the
+left-behind launchers, and left those shortcuts in Steam unable to start.
+"""
+
+import asyncio
+import json
+import os
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from harness import REPO_ROOT, TMP, check, section, summary  # noqa: E402
+
+sys.path.insert(0, REPO_ROOT)
+
+import appenv  # noqa: E402
+import fullbackup  # noqa: E402
+import launchers  # noqa: E402
+import main  # noqa: E402
+import romshelf  # noqa: E402
+import steam_shortcuts  # noqa: E402
+import store  # noqa: E402
+
+plugin = main.Plugin()
+plugin.loop = asyncio.new_event_loop()
+asyncio.set_event_loop(plugin.loop)
+
+
+def run(coro):
+    return plugin.loop.run_until_complete(coro)
+
+
+def _drop(path, text="x"):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+roms = romshelf.library_dir(create=True)
+only_here_rom = _drop(os.path.join(roms, "snes", "Only Here.sfc"), "rom")
+shared_rom = _drop(os.path.join(roms, "snes", "Shared.sfc"), "rom")
+reused_rom = _drop(os.path.join(roms, "snes", "Reused.sfc"), "rom")
+only_here_launcher = _drop(os.path.join(launchers.LAUNCHER_DIR, "only-here.sh"), "#!/bin/sh\n")
+shared_launcher = _drop(os.path.join(launchers.LAUNCHER_DIR, "shared-here.sh"), "#!/bin/sh\n")
+reused_launcher = _drop(os.path.join(launchers.LAUNCHER_DIR, "reused.sh"), "#!/bin/sh\n")
+
+
+def _here():
+    store.clear_library()
+    store.remember_games({
+        "101": {"app_id": 101, "title": "Only Here", "rom_path": only_here_rom,
+                "launcher_path": only_here_launcher, "collection": "SNES"},
+        "102": {"app_id": 102, "title": "Shared (here)", "rom_path": shared_rom,
+                "launcher_path": shared_launcher},
+        "103": {"app_id": 103, "title": "Reused", "rom_path": reused_rom,
+                "launcher_path": reused_launcher},
+    })
+
+
+# The backup has the shared ROM under another id and launcher, and the reused
+# game under another id with the same launcher, whose shortcut re-adding reuses.
+backup = os.path.join(TMP, "leaving.zip")
+with zipfile.ZipFile(backup, "w") as bundle:
+    bundle.writestr(fullbackup.MANIFEST, json.dumps({"format": fullbackup.FORMAT}))
+    bundle.writestr("settings/library.json", json.dumps({
+        "201": {"app_id": 201, "title": "Shared", "rom_path": shared_rom,
+                "launcher_path": os.path.join(launchers.LAUNCHER_DIR, "shared.sh")},
+        "203": {"app_id": 203, "title": "Reused", "rom_path": reused_rom,
+                "launcher_path": reused_launcher},
+    }))
+
+
+def restore(merge):
+    # Its own capture: run inside the whole suite, an earlier file may have
+    # put something else in place of the harness's emit.
+    heard = []
+    real_emit = appenv.emit
+
+    async def emit(event, *args):
+        heard.append((event, args))
+
+    appenv.emit = emit
+    try:
+        started = run(plugin.start_full_restore(backup, False, merge))
+        task = plugin._detached_tasks().get(("full_restore_done", False, "", None))
+        if task is not None:
+            run(task)
+    finally:
+        appenv.emit = real_emit
+    done = [args for event, args in heard if event == "full_restore_done"]
+    return started, (done[-1] if done else None)
+
+
+section("replacing everything")
+_here()
+started, done = restore(False)
+check("it starts", started.get("ok"), True)
+leaving = (done[2] or {}).get("leaving") if done else None
+check("the games the backup doesn't list are handed to the panel, with their shelf",
+      sorted((g["app_id"], g["collection"]) for g in leaving or []),
+      [(101, "SNES"), (102, "")])
+check("their launchers are deleted",
+      (os.path.exists(only_here_launcher), os.path.exists(shared_launcher)), (False, False))
+check("a ROM only they used is deleted, one the backup uses stays",
+      (os.path.exists(only_here_rom), os.path.exists(shared_rom)), (False, True))
+check("a game whose shortcut the backup's reuses keeps its launcher and ROM",
+      (os.path.exists(reused_launcher), os.path.exists(reused_rom)), (True, True))
+check("the list is the backup's", sorted(store.get_library()), ["201", "203"])
+
+section("merging")
+only_here_rom = _drop(only_here_rom, "rom")
+only_here_launcher = _drop(only_here_launcher, "#!/bin/sh\n")
+shared_launcher = _drop(shared_launcher, "#!/bin/sh\n")
+_here()
+started, done = restore(True)
+leaving = (done[2] or {}).get("leaving") if done else None
+check("only the duplicate of a backup game leaves", [g["app_id"] for g in leaving or []], [102])
+check("the game only here stays, with its files",
+      ("101" in store.get_library(), os.path.exists(only_here_rom),
+       os.path.exists(only_here_launcher)), (True, True, True))
+check("the duplicate's launcher goes, the ROM the backup uses stays",
+      (os.path.exists(shared_launcher), os.path.exists(shared_rom)), (False, True))
+
+section("a restore that wrote no list removes nothing")
+_here()
+no_list = os.path.join(TMP, "no-list.zip")
+with zipfile.ZipFile(no_list, "w") as bundle:
+    bundle.writestr(fullbackup.MANIFEST, json.dumps({"format": fullbackup.FORMAT}))
+backup = no_list
+started, done = restore(False)
+check("nothing is handed over", (done[2] or {}).get("leaving") if done else None, [])
+check("and every game is still listed", sorted(store.get_library()), ["101", "102", "103"])
+
+section("Delete all reaches shortcuts no game claims")
+store.clear_library()
+store.remember_game(301, {"app_id": 301, "title": "Listed"})
+store.set_settings({"setup_app_id": 999})
+real_ours = steam_shortcuts.ours
+steam_shortcuts.ours = lambda *a, **k: [
+    {"app_id": 301, "exe": "a", "launcher_exists": True},
+    {"app_id": 302, "exe": "b", "launcher_exists": False},
+    {"app_id": 999, "exe": "setup", "launcher_exists": True},
+]
+try:
+    cleared = run(plugin.clear_library())
+finally:
+    steam_shortcuts.ours = real_ours
+check("the unclaimed shortcut is handed over, the setup shortcut is not",
+      cleared.get("unclaimed"), [302])
+
+if __name__ == "__main__":
+    summary()

@@ -257,6 +257,54 @@ try:
         check("%s: a look-alike home and a drive path are left alone" % _label,
               (_got["core_path"], _got["sd"]),
               ("/home/deckhand/cores/snes9x.so", "/run/media/deck/SD/x.sfc"))
+    section("merging a backup into a machine with games of its own")
+    _settings_path = os.path.join(appenv.SETTINGS_DIR, "settings.json")
+    _settings_before = open(_settings_path).read()
+    _rom_here = _here + "/deckyemu/roms/snes/Only Here.sfc"
+    _both_rom = _here + "/deckyemu/roms/snes/Made Up Quest.sfc"
+    _drop(_library_path, json.dumps({
+        "100": {"title": "Only Here", "rom_path": _rom_here},
+        "200": {"title": "Made Up Quest", "rom_path": _both_rom},
+    }))
+    _drop(_settings_path, json.dumps({"menu_combo": "here", "only_here": 1}))
+    _drop(os.path.join(appenv.SETTINGS_DIR, "collections.json"), json.dumps(["Here", "Both"]))
+    _merging = os.path.join(TMP, "merging.zip")
+    with zipfile.ZipFile(_merging, "w") as _bundle:
+        _bundle.writestr(fullbackup.MANIFEST,
+                         json.dumps({"format": fullbackup.FORMAT, "home": "/home/deck"}))
+        _bundle.writestr("settings/library.json", json.dumps({"3000000009": _deck_entry}))
+        _bundle.writestr("settings/settings.json",
+                         json.dumps({"menu_combo": "deck", "only_there": 2}))
+        _bundle.writestr("settings/collections.json", json.dumps(["Both", "There"]))
+    check("it counts the one game only here, not the one both have",
+          fullbackup.only_here(_merging), 1)
+    fullbackup.restore(_merging, merge=True)
+    _lib = json.load(open(_library_path))
+    check("the game only here stays, the one both have is the backup's",
+          sorted(_lib), ["100", "3000000009"])
+    check("this machine's settings win, and the backup's others come along",
+          json.load(open(_settings_path)),
+          {"menu_combo": "here", "only_here": 1, "only_there": 2})
+    check("lists hold both",
+          json.load(open(os.path.join(appenv.SETTINGS_DIR, "collections.json"))),
+          ["Both", "There", "Here"])
+    _drop(_library_path, json.dumps({"100": {"title": "Only Here", "rom_path": _rom_here}}))
+    fullbackup.restore(_merging)
+    check("replacing still replaces", sorted(json.load(open(_library_path))), ["3000000009"])
+
+    section("what describes this machine stays this machine's")
+    _drop(_settings_path, json.dumps({"setup_app_id": 111, "menu_combo": "here"}))
+    _machine = os.path.join(TMP, "machine.zip")
+    with zipfile.ZipFile(_machine, "w") as _bundle:
+        _bundle.writestr(fullbackup.MANIFEST, json.dumps({"format": fullbackup.FORMAT}))
+        _bundle.writestr("settings/settings.json", json.dumps(
+            {"setup_app_id": 999, "transfer_token": "deck's", "menu_combo": "deck"}))
+    fullbackup.restore(_machine)
+    check("replacing keeps this machine's setup shortcut, and drops the Deck's link",
+          json.load(open(_settings_path)), {"setup_app_id": 111, "menu_combo": "deck"})
+    os.remove(os.path.join(appenv.SETTINGS_DIR, "collections.json"))
+    _drop(_settings_path, _settings_before)
+
     check("a backup made now names its home",
           fullbackup.describe(_path).get("home"), sysenv.user_home())
     _drop(_library_path, _library_before)

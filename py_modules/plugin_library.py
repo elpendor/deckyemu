@@ -33,6 +33,7 @@ import emulators
 import gamecontent
 import gameicon
 import rompatch
+import steam_shortcuts
 import store
 
 
@@ -42,6 +43,13 @@ class Library(plugin_base.PluginContext):
     async def unregister_game(self, app_id: int):
         """Forget a game and delete its launcher. Steam removal is done frontend-side."""
         entry = await self._run(store.forget_game, app_id)
+        await self._forget_game(app_id, entry)
+        return entry
+
+    async def _forget_game(self, app_id, entry):
+        """Delete what DeckyEmu keeps for one game besides its ROM and record:
+        its launcher, updates, DLC, ROM hacks and icon. Shared by removing a
+        game and by a restore that leaves one behind."""
         if entry:
             await self._run(launchers.remove_launcher, entry.get("launcher_path", ""))
             # Its updates and DLC are copies this plugin keeps, gigabytes of
@@ -64,7 +72,7 @@ class Library(plugin_base.PluginContext):
         # is named after the app id -- which Steam reuses, so a stale one would
         # end up on whatever game is added next under that id.
         await self._run(gameicon.forget, app_id)
-        return entry
+
     async def games_needing_layout(self):
         """Games already added whose emulator depends on a Steam Input layout.
 
@@ -213,6 +221,14 @@ class Library(plugin_base.PluginContext):
         await self._run(store.clear_library)
 
         await appenv.emit("clear_library_progress", "Tidying up leftover launchers", 96)
+        # Steam shortcuts that run a launcher of ours but that no record claims:
+        # a game whose record a restore replaced, say. Deleting their launchers
+        # below without them left those games in Steam, unable to start, after
+        # a button that says it removes every DeckyEmu game. The hidden setup
+        # shortcut is ours on purpose and stays.
+        setup_id = int((await self._run(store.get_settings)).get("setup_app_id") or 0)
+        unclaimed = [item["app_id"] for item in await self._run(steam_shortcuts.ours)
+                     if str(item["app_id"]) not in library and item["app_id"] != setup_id]
         strays = await self._run(self._stray_launchers, set())
         for path in strays:
             if await self._run(launchers.remove_launcher, path):
@@ -227,6 +243,7 @@ class Library(plugin_base.PluginContext):
             "games": games,
             # Deduped but order-stable, so the frontend can report them.
             "collections": list(dict.fromkeys(g["collection"] for g in games if g["collection"])),
+            "unclaimed": unclaimed,
             "launchers_deleted": removed,
             "freed": freed,
         }

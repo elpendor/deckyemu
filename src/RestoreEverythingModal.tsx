@@ -15,13 +15,15 @@ import {
   installRetroArch,
   rebuildLaunchers,
   startFileServer,
+  fullRestoreCheck,
   startFullRestore,
   type BackupDrive,
   type RestoreTodo,
 } from "./backend";
 import { openModal } from "./modalStack";
 import { createOrReuseShortcut } from "./reuseShortcut";
-import { addToCollection, applyArtwork, setShortcutIcon, shortcutExists } from "./steam";
+import { addToCollection, applyArtwork, removeShortcut, setShortcutIcon, shortcutExists } from "./steam";
+import { sweepEmptyCollections, unfileGames } from "./collections";
 import { ProgressBar, TransferModal, humanSize } from "./TransferModal";
 import { logError } from "./logError";
 import { keepAwake } from "./keepAwake";
@@ -69,6 +71,18 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
       problems.push(`${label}: ${String(error)}`);
     }
   };
+
+  // The games this machine had that the restore no longer lists. Off their
+  // shelves first, while Steam can still name them, then out of Steam.
+  const leaving = todo.leaving ?? [];
+  if (leaving.length > 0) {
+    const named = leaving.length === 1 ? "1 game" : `${leaving.length} games`;
+    await attempt(`Removing ${named} the backup doesn't have`, async () => {
+      await unfileGames(leaving);
+      for (const game of leaving) removeShortcut(game.app_id);
+      await sweepEmptyCollections();
+    });
+  }
 
   if (todo.retroarch) {
     await attempt("Installing RetroArch", async () => {
@@ -236,11 +250,11 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
     })();
   };
 
-  const start = (path: string, keep: boolean) => {
+  const start = (path: string, keep: boolean, merge: boolean) => {
     setRunning(true);
     setStatus({ text: "Starting", percent: 0 });
     stayAwake();
-    startFullRestore(path, keep)
+    startFullRestore(path, keep, merge)
       .then((result) => {
         if (!result.ok) {
           awake();
@@ -290,22 +304,57 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
   };
 
   // The same choice, in the same words, as replacing saves in Restore saves.
-  const restore = (path: string) =>
+  const confirm = (path: string, merge: boolean) =>
     openModal(
       <ConfirmModal
         strTitle="Restore this backup?"
         strDescription={
-          `It replaces DeckyEmu's settings, games and saves on this ${device()}. Keeping a copy ` +
-          `first puts the saves it replaces under Restore saves, in This ${device()} - earlier ` +
-          "copies, where you can get them back. Replacing without one cannot be undone."
+          (merge
+            ? `It adds the backup's games to this ${device()} and replaces saves the backup also has. `
+            : `It replaces DeckyEmu's settings, games and saves on this ${device()}. `) +
+          `Keeping a copy first puts the saves it replaces under Restore saves, in This ${device()} - ` +
+          "earlier copies, where you can get them back. Replacing without one cannot be undone."
         }
         strOKButtonText="Keep a copy first"
-        onOK={() => start(path, true)}
+        onOK={() => start(path, true, merge)}
         strMiddleButtonText="Replace without keeping"
-        onMiddleButton={() => start(path, false)}
+        onMiddleButton={() => start(path, false, merge)}
         bDestructiveWarning
       />,
     );
+
+  // Asked only when this machine has games the backup lacks: those are what a
+  // full replace would drop, and with none the two choices are the same.
+  const restore = (path: string) => {
+    void fullRestoreCheck(path)
+      .then((result) => result.only_here)
+      .catch((error) => {
+        logError("could not compare the backup's games", error);
+        return 0;
+      })
+      .then((onlyHere) => {
+        if (onlyHere <= 0) {
+          confirm(path, false);
+          return;
+        }
+        const games = onlyHere === 1 ? "1 game" : `${onlyHere} games`;
+        openModal(
+          <ConfirmModal
+            strTitle="Keep this machine's games?"
+            strDescription={
+              `This ${device()} has ${games} the backup doesn't. Merge keeps them beside the ` +
+              `backup's games and keeps this ${device()}'s settings. Replace everything makes ` +
+              `this ${device()} match the backup: it removes them from Steam and deletes ` +
+              "their files, as removing a game does. Their saves stay."
+            }
+            strOKButtonText="Merge"
+            onOK={() => confirm(path, true)}
+            strMiddleButtonText="Replace everything"
+            onMiddleButton={() => confirm(path, false)}
+          />,
+        );
+      });
+  };
 
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>

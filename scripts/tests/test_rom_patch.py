@@ -230,7 +230,8 @@ import plugin_audit  # noqa: E402
 import plugin_library  # noqa: E402
 
 check("removing a game deletes its patches",
-      "rompatch.forget" in inspect.getsource(plugin_library.Library.unregister_game), True)
+      ("_forget_game" in inspect.getsource(plugin_library.Library.unregister_game)
+       and "rompatch.forget" in inspect.getsource(plugin_library.Library._forget_game)), True)
 check("and so does clearing the library",
       "rompatch.forget" in inspect.getsource(plugin_library.Library.clear_library), True)
 check("but forgetting a record, the library check's repair, does not",

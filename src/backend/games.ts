@@ -904,6 +904,8 @@ export interface ClearedLibrary {
   ok: boolean;
   games: Array<{ app_id: number; title: string; collection: string }>;
   collections: string[];
+  /** Shortcuts running a launcher of ours that no game claimed; removed too. */
+  unclaimed?: number[];
   launchers_deleted: number;
   /** Bytes recovered by deleting the games themselves, ROMs and installs alike. */
   freed: number;

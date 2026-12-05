@@ -156,6 +156,14 @@ class PluginContext:
         """Remove a catalog emulator, optionally with the data it wrote."""
         raise NotImplementedError
 
+    def _forget_game(self, app_id: int, entry: dict) -> Awaitable[None]:
+        """Delete what DeckyEmu keeps for one game besides its ROM and record."""
+        raise NotImplementedError
+
+    def _delete_game_files(self, rom_path: str) -> Awaitable[int]:
+        """Delete the ROM or install DeckyEmu put on the disk for one game."""
+        raise NotImplementedError
+
     @staticmethod
     def _stray_launchers(referenced: set) -> list:
         """Launcher scripts in our own directory that nothing in `referenced` claims."""

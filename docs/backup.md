@@ -48,6 +48,12 @@ A backup that's already on the machine, in Downloads for example, goes back with
 **Choose a file**. Pick the `.zip`, or the `.zip.001` of a backup in pieces with
 the other pieces beside it. That file is kept after the restore.
 
+If this Deck or PC has games the backup doesn't, the restore asks first. **Merge**
+keeps them beside the backup's games and keeps this machine's settings. **Replace
+everything** makes it match the backup: it removes those games from Steam and
+deletes their files, as removing a game does. Their saves stay. Use Merge to
+bring a Deck's games to a PC you already play on.
+
 It replaces DeckyEmu's settings, games and saves on this Deck with the backup's.
 It asks first, the same way **Restore all** does in **Restore saves**: **Keep a
 copy first** puts the saves it overwrites under *This Deck — earlier copies*, so
