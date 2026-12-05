@@ -163,7 +163,8 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #      Game Mode
 #  60  on a desktop, RetroArch reads pads through SDL2, which skips the raw
 #      pads Steam Input wraps
-FORMAT_VERSION = 60
+#  61  the pads Steam holds open join that list, as Steam's own misses some
+FORMAT_VERSION = 61
 
 
 def _slug(title):
@@ -601,6 +602,51 @@ def env_hook():
     ]
 
 
+def steam_pads():
+    """Shell that adds the pads Steam holds open to SDL's list of pads to skip.
+
+    Steam gives every game SDL_GAMECONTROLLER_IGNORE_DEVICES, the pads Steam
+    Input wraps, so a game reads only Steam's virtual pad. The list is fixed
+    per Steam build and misses pads: an 8BitDo Ultimate 2.4G (2dc8:3106) was
+    not on it, so RetroArch opened it raw beside the virtual pad, and its
+    stock profile opened RetroArch's menu on Home as Steam opened its own
+    (Fedora, Dec 2026). A pad Steam has open is a pad it wraps, so its id
+    joins the list. Only when Steam gave a list: with Steam Input off for a
+    game there is none, and the raw pad is the only one that game has.
+    `_dke_proc` and `_dke_sys` exist for the tests.
+    """
+    return "\n".join([
+        "# Steam's list of pads it wraps misses some; add the ones it has open.",
+        "# See launchers.steam_pads.",
+        'if [ -n "${SDL_GAMECONTROLLER_IGNORE_DEVICES:-}" ]; then',
+        '  _dke_ids=""',
+        '  for _dke_comm in $(grep -l -x steam "${_dke_proc:-/proc}"/[0-9]*/comm'
+        ' 2>/dev/null); do',
+        '    for _dke_dev in $(ls -l "${_dke_comm%/comm}/fd" 2>/dev/null |'
+        " sed -n -e 's#.* -> /dev/\\(input/event[0-9]*\\)$#\\1#p'"
+        " -e 's#.* -> /dev/\\(hidraw[0-9]*\\)$#\\1#p'); do",
+        '      _dke_at="${_dke_sys:-/sys}/class/${_dke_dev%%[0-9]*}"',
+        '      _dke_at="${_dke_at%/event}/${_dke_dev##*/}/device"',
+        '      if [ -r "$_dke_at/id/vendor" ]; then',
+        '        _dke_id="0x$(cat "$_dke_at/id/vendor")/0x$(cat "$_dke_at/id/product")"',
+        "      else",
+        "        _dke_id=$(sed -n 's/^HID_ID=[0-9A-Fa-f]*:0*\\([0-9A-Fa-f]\\{4\\}\\)"
+        ":0*\\([0-9A-Fa-f]\\{4\\}\\)$/0x\\1\\/0x\\2/p' \"$_dke_at/uevent\""
+        " 2>/dev/null)",
+        "      fi",
+        '      _dke_id=$(printf %s "$_dke_id" | tr A-F a-f)',
+        '      case "$_dke_id,$SDL_GAMECONTROLLER_IGNORE_DEVICES,$_dke_ids," in',
+        '        ,*|*,"$_dke_id",*) ;;',
+        '        *) _dke_ids="$_dke_ids,$_dke_id" ;;',
+        "      esac",
+        "    done",
+        "  done",
+        '  export SDL_GAMECONTROLLER_IGNORE_DEVICES="$SDL_GAMECONTROLLER_IGNORE_DEVICES$_dke_ids"',
+        "  unset _dke_ids _dke_comm _dke_dev _dke_at _dke_id",
+        "fi",
+    ])
+
+
 #: Prefixes of the variables a Vulkan layer needs inside a flatpak sandbox:
 #: each layer's own namespace, so new variables need no edit here, and nothing
 #: outside them crosses.
@@ -746,6 +792,7 @@ def write_launcher(
             preflight(rom_path, emulator, install, core_path, title_id),
             cloud_gate(),
             log_capture(path),
+            steam_pads(),
             ran_marker(),
             game_config_setup(emulator, rom_path),
             game_beside_setup(emulator, rom_path),
@@ -890,6 +937,7 @@ def write_gui_launcher(emulator, title, args=(), allow=(), errand=""):
             "",
             # Such a program finds its settings and archive in its own folder.
             _gui_working_dir(emulator),
+            steam_pads(),
             "exec %s" % " ".join(shlex.quote(arg) for arg in argv),
             "",
         ]
