@@ -58,7 +58,12 @@ def out_of_step(sys_root="/sys"):
 
 
 def _branch():
-    """The branch the installed GL extensions use, so the new one matches."""
+    """The branch the installed NVIDIA extensions use, so the new one matches.
+
+    Only NVIDIA's: GL.default follows the runtime's version (25.08, 26.08),
+    and asking Flathub for an NVIDIA driver on that branch finds nothing,
+    which is how the first version of this failed on a Fedora desktop.
+    """
     seen = set()
     for runtimes in _runtimes():
         try:
@@ -66,7 +71,7 @@ def _branch():
         except OSError:
             continue
         for name in names:
-            if not name.startswith(_PREFIX):
+            if not name.startswith(_PREFIX + "nvidia-"):
                 continue
             arch = os.path.join(runtimes, name, installer.buildbot_arch())
             try:

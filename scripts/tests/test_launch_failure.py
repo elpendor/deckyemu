@@ -69,6 +69,10 @@ sysenv.flatpak_roots = lambda: (os.path.join(flat_root, "system"),
 _write(os.path.join(flat_root, "system", "runtime",
                     "org.freedesktop.Platform.GL.nvidia-580-196-07",
                     "x86_64", "1.4", "active"), "")
+# GL.default follows the runtime's branches, which NVIDIA's do not.
+_write(os.path.join(flat_root, "system", "runtime",
+                    "org.freedesktop.Platform.GL.default",
+                    "x86_64", "26.08", "active"), "")
 
 
 def kind(status, seconds, text="", quit=False, sys_root=sys_amd):
@@ -138,7 +142,7 @@ check("the system's version", gldriver.version(sys_nv), "620.73.04")
 check("none without the card", gldriver.version(sys_amd), "")
 check("lagging", gldriver.out_of_step(sys_nv), "620.73.04")
 argv = gldriver.install_argv("620.73.04")
-check("fetched for the user, on the branch the installed copy uses",
+check("fetched for the user, on the branch the installed NVIDIA copy uses",
       argv[-1][-3:] if argv else None,
       ["-y", "flathub", "runtime/org.freedesktop.Platform.GL.nvidia-620-73-04/x86_64/1.4"]
       if argv else None)

@@ -230,9 +230,16 @@ class RetroArchInstall(plugin_base.PluginContext):
                 code = await process.wait()
                 # remote-add may fail: the remote is usually there already.
                 if code != 0 and "install" in argv:
-                    await appenv.emit(
-                        "gl_driver_done", False,
-                        "Flatpak stopped with code %d: %s" % (code, output.reason))
+                    reason = output.reason
+                    if "Nothing matches" in reason:
+                        # Flathub publishes each driver a few days after it
+                        # ships, and a new one can be missing until then.
+                        reason = ("Flathub doesn't have the copy for driver %s "
+                                  "yet. Try again in a day or two, or use "
+                                  "Start anyway." % driver)
+                    else:
+                        reason = "Flatpak stopped with code %d: %s" % (code, reason)
+                    await appenv.emit("gl_driver_done", False, reason)
                     return
             ok = await self._run(gldriver.installed, driver)
             await appenv.emit(
