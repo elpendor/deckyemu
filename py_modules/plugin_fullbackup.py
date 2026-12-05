@@ -120,6 +120,12 @@ class FullBackup(plugin_base.PluginContext):
                                          bool(merge), parts, games)
             finally:
                 await self._run(fullbackup.release, awake)
+            # The restore rewrote the emulator list and may have brought
+            # RetroArch's cores, but what this plugin holds in memory is from
+            # before it. Left stale, an emulator removed earlier and brought
+            # back here still read as gone, and rebuilding the launchers then
+            # skipped every game it runs, leaving them nothing to start.
+            await self.refresh_retroarch()
             left = []
             # Only what the restored list really no longer has: a restore that
             # failed or was cancelled before the list was written still has

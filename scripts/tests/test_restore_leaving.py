@@ -24,6 +24,7 @@ from harness import REPO_ROOT, TMP, check, section, summary  # noqa: E402
 sys.path.insert(0, REPO_ROOT)
 
 import appenv  # noqa: E402
+import emulators as emulators_module  # noqa: E402
 import fullbackup  # noqa: E402
 import launchers  # noqa: E402
 import main  # noqa: E402
@@ -117,6 +118,20 @@ check("a ROM only they used is deleted, one the backup uses stays",
 check("a game whose shortcut the backup's reuses keeps its launcher and ROM",
       (os.path.exists(reused_launcher), os.path.exists(reused_rom)), (True, True))
 check("the list is the backup's", sorted(store.get_library()), ["201", "203"])
+
+section("what the plugin holds in memory is read again")
+# An emulator removed before the restore and brought back by it: held as gone,
+# the launcher rebuild skipped its games and left them nothing to run.
+plugin._emulators = []
+_real_list = emulators_module.list_emulators
+emulators_module.list_emulators = lambda: [{"id": "vita3k", "name": "Vita3K"}]
+try:
+    _here()
+    restore(False)
+    check("the restored emulator list is the one held",
+          [one.get("id") for one in plugin._emulators], ["vita3k"])
+finally:
+    emulators_module.list_emulators = _real_list
 
 section("merging")
 only_here_rom = _drop(only_here_rom, "rom")
