@@ -100,6 +100,39 @@ class InGame(plugin_base.PluginContext):
         async with lock:
             return await self._ingame_command(appid, command, slot)
 
+    async def ingame_quit(self, appid: int):
+        """Ask the game's RetroArch to quit, as Quit in its own menu does.
+
+        For Steam's Exit game (cleanExit.ts). Steam's own way is two signals a
+        millisecond apart, INT then TERM, and RetroArch takes a second signal
+        during its shutdown as "exit now": it ends without writing what a core
+        saves only on unloading -- Beetle GBA's battery save, measured on a
+        desktop, Dec 2026. A quit through the command pipe is the clean exit.
+
+        Twice, for RetroArch's "press Quit twice" setting, which takes the
+        first as asking; a RetroArch already gone by the second is fine.
+        False when there is no pipe: not a RetroArch game, or not running.
+        """
+        try:
+            fd = os.open(ingame.pipe_path(int(appid)), os.O_WRONLY | getattr(os, "O_NONBLOCK", 0))
+        except OSError:
+            return {"ok": False}
+        try:
+            if not stat.S_ISFIFO(os.fstat(fd).st_mode):
+                return {"ok": False}
+            for index in range(2):
+                if index:
+                    await asyncio.sleep(ingame.STEP_SECONDS)
+                try:
+                    os.write(fd, b"QUIT\n")
+                except OSError:
+                    # Nobody reading: RetroArch has already gone.
+                    break
+        finally:
+            os.close(fd)
+        appenv.logger.info("Asked RetroArch to quit for %s", appid)
+        return {"ok": True}
+
     #: appid -> the lock ingame_command holds while it talks to RetroArch.
     _ingame_locks: dict = {}
 

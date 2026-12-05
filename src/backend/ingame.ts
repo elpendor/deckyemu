@@ -43,6 +43,9 @@ export const inGameCommand = callable<
   [appid: number, command: InGameCommand, slot?: number],
   { ok: boolean; error?: string }
 >("ingame_command");
+/** Ask the game's RetroArch to quit cleanly; false when it has no pipe. */
+export const inGameQuit = callable<[appid: number], { ok: boolean }>("ingame_quit");
+
 export const inGameSetSpeed = callable<[appid: number, speed: string], { ok: boolean; error?: string }>(
   "ingame_set_speed",
 );
