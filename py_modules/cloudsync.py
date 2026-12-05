@@ -235,6 +235,14 @@ def _excludes(source):
     return args
 
 
+def _counted(source, name):
+    """Whether `name`, as a record spells it (`<root>/<path>`), is a file the
+    cloud copies at all. Records written before a rule held it back still
+    list it, and so does the storage."""
+    _root, _, relative = name.partition("/")
+    return not _held_back(source, relative or name)
+
+
 def _kept_off(source):
     """Every rule that keeps a file out of the cloud: `saves_except`, which no
     copy carries, and `saves_machine`, which only the full backup does."""
@@ -1051,6 +1059,10 @@ def changed_since_push(source_id, remote=""):
         return True
     was = mine.get("files") or {}
     now = _local_files(source)
+    # Only what is still copied. A record written before a file was held back
+    # (`saves_machine`) still names it, and every emulator whose settings
+    # stopped travelling read as changed on every device that updated.
+    was = {name: said for name, said in was.items() if _counted(source, name)}
     if set(was) != set(now):
         return True
     for name, (size, mtime) in now.items():
@@ -1586,6 +1598,10 @@ def compare(remote, source_id, seconds=BEFORE_PLAY_SECONDS):
     for name, said in up_there.items():
         root = name.split("/", 1)[0]
         if not isinstance(said, dict):
+            continue
+        # Up there from before it was held back: never brought down, so not
+        # missing -- counted, it sent every launch to fetch nothing.
+        if not _counted(source, name):
             continue
         roots.add(root)
         if name not in here_now:

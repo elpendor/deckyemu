@@ -68,6 +68,25 @@ check("but the full backup still carries them, for a reset Deck",
       ["config/dolphin-emu/Dolphin.ini", "config/dolphin-emu/Profiles/x.ini",
        "config/pulse/cookie", "data/GC/MemoryCardA.raw"])
 
+section("records from before a file was held back")
+cloudsync._keep_mine("dolphin", {"device": "deck-x", "at": 1, "files": dict(
+    {name: {"size": size, "mtime": mtime}
+     for name, (size, mtime) in cloudsync._local_files(SOURCE).items()},
+    **{"dolphin/config/dolphin-emu/Dolphin.ini": {"size": 3, "mtime": 1}})},
+    "dropbox")
+check("a held-back file in this machine's old record is not a change",
+      cloudsync.changed_since_push("dolphin", "dropbox"), False)
+real_state_early = cloudsync._remote_state
+cloudsync._remote_state = lambda remote, source_id, seconds, quick=False: (
+    {"device": "deck-other", "at": 9, "files": {
+        "dolphin/config/dolphin-emu/Dolphin.ini": {"size": 3, "mtime": 1}}}, "")
+try:
+    check("nor is one up there missing here, so a launch fetches nothing",
+          cloudsync.compare("dropbox", "dolphin")["missing"], 0)
+finally:
+    cloudsync._remote_state = real_state_early
+os.remove(os.path.join(cloudsync.STATE_DIR, "dolphin.json"))
+
 section("the catalog says which files those are")
 listed = {e["id"]: e.get("saves_machine") for e in emulator_catalog.CATALOG}
 check("every emulator saved whole names its machine files, but Azahar, whose "
