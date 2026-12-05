@@ -395,6 +395,21 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
         </Focusable>
       )}
 
+      {/* Its own row, not beside Close: Steam returns to the button last used
+          in a row, so coming down from the drives a pad could land on Close
+          and never reach this. It has the focus when there is no backup to
+          pick, as it is then the way forward. */}
+      {!running && drives !== null && (
+        <Focusable style={{ marginBottom: "8px" }}>
+          <DialogButton
+            autoFocus={backups.length === 0 && !network}
+            onClick={() => void chooseFile()}
+          >
+            Choose a file
+          </DialogButton>
+        </Focusable>
+      )}
+
       {running && (
         <div style={{ margin: "8px 0" }}>
           <div style={{ fontSize: "13px", marginBottom: "4px" }}>{status.text}</div>
@@ -404,9 +419,6 @@ export function RestoreEverythingModal({ closeModal }: { closeModal?: () => void
 
       <Focusable flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
         {!running && drives?.length === 0 && <DialogButton onClick={load}>Look for drives</DialogButton>}
-        {!running && drives !== null && (
-          <DialogButton onClick={() => void chooseFile()}>Choose a file</DialogButton>
-        )}
         {running ? (
           <DialogButton onClick={() => void cancelFullBackup()}>Cancel</DialogButton>
         ) : (
