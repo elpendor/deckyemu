@@ -1438,6 +1438,39 @@ def _art_of(name):
     return digits
 
 
+def _emulators_for(library, games):
+    """The ids of the emulators `games` start in, or None when `games` is
+    None: every game, and with them every emulator."""
+    import emulators
+
+    if games is None:
+        return None
+    picked = {str(game) for game in games}
+    return {emulators.emulator_id(entry.get("core_id") or "")
+            for key, entry in library.items()
+            if key in picked and isinstance(entry, dict)
+            and emulators.is_emulator_id(entry.get("core_id") or "")}
+
+
+def _keep_emulators(target, used, before):
+    """Leave on the emulator list at `target` only what this machine listed
+    before and what the picked games start in: the rest of the other
+    machine's list would be installed and set up here for no game."""
+    here = {str((one or {}).get("id") or "") for one in before or []
+            if isinstance(one, dict)}
+    try:
+        with open(target, encoding="utf-8") as handle:
+            listed = json.load(handle)
+    except (OSError, ValueError):
+        return
+    if not isinstance(listed, list):
+        return
+    kept = [one for one in listed if isinstance(one, dict)
+            and str(one.get("id") or "") in used | here]
+    if len(kept) != len(listed):
+        jsonstore.write_json(target, kept, private=True)
+
+
 def _library_of(bundle):
     try:
         library = json.loads(bundle.read("settings/library.json"))
@@ -1546,6 +1579,8 @@ def _selection(bundle, manifest, parts=None, games=None):
                for name in members}
     claimed = {name for members in owned.values() for name in members}
     keep_other = games is None or any(key in owned for key in picked)
+    # Some games picked: only the emulators they start in come with them.
+    used = _emulators_for(library, games)
     allowed = set()
     for info in bundle.infolist():
         name = info.filename
@@ -1554,6 +1589,9 @@ def _selection(bundle, manifest, parts=None, games=None):
         if name in skipped or _art_of(name) in dropped:
             continue
         if _part(name) == "roms" and name not in claimed and not keep_other:
+            continue
+        if used is not None and _part(name) == "emulators" \
+                and name.split("/")[1] not in used:
             continue
         allowed.add(name)
     return allowed, dropped, missing, external
@@ -1717,6 +1755,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
             return {"ok": False, "error": "This isn't a DeckyEmu archive this version can read."}
         allowed, dropped, missing, external = _selection(bundle, manifest, parts, games)
         library_before = _library_of(bundle)
+        used = _emulators_for(library_before, games)
         total = sum(info.file_size for info in bundle.infolist() if info.filename in allowed)
         free = shutil.disk_usage(sysenv.user_home()).free
         if total + _MARGIN > free:
@@ -1808,6 +1847,9 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                 _file_external(library_file, external)
             if merge and before:
                 counts["kept_here"] = _merge_settings(before)
+            emulators_file = os.path.join(appenv.SETTINGS_DIR, "emulators.json")
+            if used is not None and any(target == emulators_file for _, target in placed):
+                _keep_emulators(emulators_file, used, before.get(emulators_file))
             settings_file = os.path.join(appenv.SETTINGS_DIR, "settings.json")
             if any(target == settings_file for _, target in placed):
                 _keep_machine_keys(before.get(settings_file), settings_file)
@@ -1880,6 +1922,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                      "- earlier copies."))
     return {"ok": failed == 0, "written": written, "failed": failed,
             "nowhere": len(nowhere), "kept": kept, "missing": absent,
+            "emulators": None if used is None else sorted(used),
             "error": (_failed_note(failed, getattr(bundle, "lost", False)) if failed
                       else " ".join(notes))}
 
@@ -1894,9 +1937,10 @@ def emulator_present(entry):
     return bool(emu_install.installed_appimage(entry["id"]))
 
 
-def still_to_do():
+def still_to_do(only=None):
     """What a restore leaves: emulators to reinstall, and whether RetroArch is
-    needed. Read from the restored settings."""
+    needed. Read from the restored settings. `only` limits the emulators to
+    those ids: the ones a restore of some games brought."""
     import emulator_catalog
     import emulators
     import ra_detect
@@ -1906,6 +1950,8 @@ def still_to_do():
     for emulator in emulators.list_emulators():
         entry = emulator_catalog.find(emulator.get("id") or "")
         if not entry or entry["source"]["kind"] == "byo":
+            continue
+        if only is not None and entry["id"] not in only:
             continue
         if not emulator_present(entry):
             missing.append({"id": entry["id"], "name": entry["name"]})

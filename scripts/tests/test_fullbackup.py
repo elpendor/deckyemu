@@ -417,6 +417,51 @@ try:
     check("with no game picked, no ROM file comes back at all",
           _restored("snes/Stray.sfc", "ps2/Two Discs.m3u"), [False, False])
 
+    section("some games picked bring only the emulators they start in")
+    # Two Genesis games sent from a Deck set up again every emulator here
+    # and installed the Deck's ports besides: the whole list came with them.
+    _emu_dir = os.path.join(_home, "deckyemu", "emulators")
+    _emu_list = os.path.join(appenv.SETTINGS_DIR, "emulators.json")
+    _emu_before = open(_emu_list).read() if os.path.exists(_emu_list) else None
+    _drop(_emu_list, json.dumps([{"id": "mine"}]))
+    _with_emus = os.path.join(TMP, "with-emulators.zip")
+    with zipfile.ZipFile(_with_emus, "w") as _bundle:
+        _bundle.writestr(fullbackup.MANIFEST, json.dumps(
+            {"format": fullbackup.FORMAT, "home": "/home/deck"}))
+        _bundle.writestr("settings/library.json", json.dumps({
+            "3300000001": {"title": "Genesis", "core_id": "genesis_plus_gx",
+                           "rom_path": "/home/deck/deckyemu/roms/genesis/G.md"},
+            "3300000002": {"title": "Vita", "core_id": "emu:vita3k",
+                           "rom_path": "/home/deck/deckyemu/roms/psvita/V.vpk"}}))
+        _bundle.writestr("settings/emulators.json", json.dumps(
+            [{"id": "vita3k"}, {"id": "shipwright"}]))
+        _bundle.writestr("roms/genesis/G.md", "g")
+        _bundle.writestr("roms/psvita/V.vpk", "v")
+        _bundle.writestr("emulators/vita3k/Vita3K.AppImage", "app")
+        _bundle.writestr("emulators/shipwright/soh.appimage", "app")
+
+    def _emus():
+        listed = sorted(one["id"] for one in json.load(open(_emu_list)))
+        return listed, sorted(name for name in ("vita3k", "shipwright")
+                              if os.path.isdir(os.path.join(_emu_dir, name)))
+
+    _only = fullbackup.restore(_with_emus, merge=True, games=["3300000001"])
+    check("a RetroArch game alone brings no emulator, and keeps this list",
+          (_only["emulators"], _emus()), ([], (["mine"], [])))
+    fullbackup.restore(_with_emus, merge=True, games=["3300000002"])
+    check("a Vita game brings Vita3K and nothing else",
+          _emus(), (["mine", "vita3k"], ["vita3k"]))
+    check("every game brings every emulator",
+          fullbackup.restore(_with_emus, merge=True)["emulators"], None)
+    check("all of the list then", _emus()[0], ["mine", "shipwright", "vita3k"])
+    for _name in ("vita3k", "shipwright"):
+        shutil.rmtree(os.path.join(_emu_dir, _name), ignore_errors=True)
+    if _emu_before is None:
+        os.remove(_emu_list)
+    else:
+        _drop(_emu_list, _emu_before)
+    _drop(_library_path, _library_kept)
+
     _clear()
     _drop(_library_path, json.dumps({"3100000003": _pick_lib["3100000003"]}))
     check("a game here the restore leaves out counts as only here",

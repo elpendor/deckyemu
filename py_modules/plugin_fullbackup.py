@@ -140,10 +140,14 @@ class FullBackup(plugin_base.PluginContext):
             # would set it up. One missing here is reinstalled by the panel
             # afterwards, which does this itself. Not after a restore that
             # failed, was cancelled or wrote none of what setup touches.
+            # With some games picked, only the emulators they start in.
             touched = parts is None or bool({"emulators", "settings", "firmware"} & set(parts))
+            only = None if games is None else set(result.get("emulators") or [])
             for emulator in list(self._emulators) if result.get("written") and touched else []:
                 entry = emulator_catalog.find(emulator.get("id") or "")
                 if not entry or (entry.get("source") or {}).get("kind") == "byo":
+                    continue
+                if only is not None and entry["id"] not in only:
                     continue
                 if not await self._run(fullbackup.emulator_present, entry):
                     continue
@@ -190,7 +194,7 @@ class FullBackup(plugin_base.PluginContext):
                 await self._run(os.remove, path)
             if live:
                 await self._run(livetransfer.finished, path)
-            todo = dict(await self._run(fullbackup.still_to_do), leaving=left)
+            todo = dict(await self._run(fullbackup.still_to_do, only), leaving=left)
             await appenv.emit("full_restore_done", bool(result.get("ok")),
                               result.get("error") or "", todo)
 

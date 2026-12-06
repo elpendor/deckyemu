@@ -82,7 +82,7 @@ with zipfile.ZipFile(backup, "w") as bundle:
     }))
 
 
-def restore(merge):
+def restore(merge, games=None):
     # Its own capture: run inside the whole suite, an earlier file may have
     # put something else in place of the harness's emit.
     heard = []
@@ -93,7 +93,7 @@ def restore(merge):
 
     appenv.emit = emit
     try:
-        started = run(plugin.start_full_restore(backup, False, merge))
+        started = run(plugin.start_full_restore(backup, False, merge, None, games))
         task = plugin._detached_tasks().get(("full_restore_done", False, "", None))
         if task is not None:
             run(task)
@@ -177,6 +177,14 @@ try:
     _here()
     restore(True)
     check("but after one that did", _set_up, ["vita3k"])
+    _set_up.clear()
+    _here()
+    restore(True, ["201"])
+    check("not for a game picked that does not start in it", _set_up, [])
+    fullbackup.emulator_present = lambda entry: False
+    _here()
+    _, done = restore(True, ["201"])
+    check("nor is it installed for that game", (done[2] or {}).get("emulators"), [])
 finally:
     emulators_module.list_emulators, fullbackup.emulator_present = _real[0], _real[1]
     plugin._set_up_emulator = _real[2]
