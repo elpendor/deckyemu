@@ -6,6 +6,8 @@ import { runningGames } from "./steam";
 /** How long RetroArch gets to quit before Steam's own close goes ahead. */
 const QUIT_WAIT_MS = 8000;
 const QUIT_POLL_MS = 200;
+/** How long the service gets to answer before Steam's close goes ahead. */
+const ASK_WAIT_MS = 3000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -54,18 +56,25 @@ export function patchCleanExit(): () => void {
   const original = apps?.TerminateApp as ((...args: unknown[]) => unknown) | undefined;
   if (!apps || typeof original !== "function") return () => undefined;
 
-  // One quit per game at a time: Steam may ask again while the first waits.
+  // One quit per game at a time: Steam, or a player pressing Exit game
+  // again, may ask while the first waits. The repeat is dropped: Steam's close
+  // would kill RetroArch mid-shutdown. The first falls back to it anyway.
   const quitting = new Set<number>();
 
   const patched = function (this: unknown, ...args: unknown[]) {
     const appId = appIdOfGameId(String(args[0] ?? ""));
-    if (!appId || !addedGame(appId) || quitting.has(appId)) {
+    if (!appId || !addedGame(appId)) {
       return original.apply(this, args);
     }
+    if (quitting.has(appId)) return undefined;
     quitting.add(appId);
     void (async () => {
       try {
-        const asked = await inGameQuit(appId);
+        // A service that stopped answering must not leave Exit game dead.
+        const asked = await Promise.race([
+          inGameQuit(appId),
+          sleep(ASK_WAIT_MS).then(() => undefined),
+        ]);
         if (asked?.ok && (await gone(appId))) return;
       } catch (error) {
         logError("could not ask RetroArch to quit", error);

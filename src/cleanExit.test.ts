@@ -82,9 +82,32 @@ describe("Steam's Exit game", () => {
     expect(terminated).toEqual([[OURS_GAMEID, false]]);
   });
 
+  it("waits out a second Exit game instead of killing RetroArch mid-quit", async () => {
+    addedGame.mockReturnValue({ app_id: OURS });
+    inGameQuit.mockResolvedValue({ ok: true });
+    patchCleanExit();
+    terminate(OURS_GAMEID);
+    terminate(OURS_GAMEID);
+    expect(terminated).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1000);
+    running = [];
+    await vi.runAllTimersAsync();
+    expect(inGameQuit).toHaveBeenCalledTimes(1);
+    expect(terminated).toEqual([]);
+  });
+
   it("closes at once when the game has no pipe", async () => {
     addedGame.mockReturnValue({ app_id: OURS });
     inGameQuit.mockResolvedValue({ ok: false });
+    patchCleanExit();
+    terminate(OURS_GAMEID);
+    await vi.runAllTimersAsync();
+    expect(terminated).toEqual([[OURS_GAMEID, false]]);
+  });
+
+  it("closes the game when the service never answers", async () => {
+    addedGame.mockReturnValue({ app_id: OURS });
+    inGameQuit.mockReturnValue(new Promise(() => undefined));
     patchCleanExit();
     terminate(OURS_GAMEID);
     await vi.runAllTimersAsync();
