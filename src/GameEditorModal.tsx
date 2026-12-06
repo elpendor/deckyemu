@@ -32,6 +32,7 @@ import {
   updateGame,
   type AddedGame,
   type Core,
+  type RomProbe,
   type GameOptions,
   type Workaround,
   gameDetailsSource,
@@ -56,10 +57,14 @@ import {
   defaultSystem,
   isEmulatorId,
   coreLabel,
+  pickerOptions,
   pinnedLabel,
   systemOptions,
+  uninstalledPick,
   withCurrentCore,
 } from "./corePicker";
+import { installAndWait } from "./emulatorInstall";
+import { InstallProgress } from "./InstallProgress";
 import { preselectCore } from "./CoreInstallPanel";
 import { ScrollList } from "./ScrollList";
 import { openManagePage } from "./manageRoute";
@@ -255,7 +260,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
   const [romPath, setRomPath] = useState(game.rom_path);
   const [coreId, setCoreId] = useState(game.core_id);
   const [cores, setCores] = useState<
-    { matching: Core[]; all: Core[]; systemForCore: Record<string, string> } | null
+    { matching: Core[]; all: Core[]; systemForCore: Record<string, string>; probe: RomProbe | null } | null
   >(null);
   /**
    * Which of a multi-system core's systems this game is.
@@ -298,6 +303,10 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
   const [patchStart, setPatchStart] = useState("");
   const [patchBusy, setPatchBusy] = useState("");
   const [saving, setSaving] = useState(false);
+  // What Save is doing while it installs the emulator picked, shown over the
+  // buttons: a bare "Saving..." for the minute an install takes said nothing.
+  const [installStatus, setInstallStatus] = useState("");
+  const [installPercent, setInstallPercent] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [artApplied, setArtApplied] = useState(0);
   const [error, setError] = useState("");
@@ -367,6 +376,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
           matching: probe.matching_cores,
           all: probe.all_cores,
           systemForCore: probe.system_for_core ?? {},
+          probe,
         });
         setShowAll(probe.matching_cores.length === 0);
       })
@@ -374,25 +384,32 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
         if (!current) return;
         logError("could not probe ROM for editing", probeError);
         setError("Could not read that ROM, so the core list is unavailable.");
-        setCores({ matching: [], all: [], systemForCore: {} });
+        setCores({ matching: [], all: [], systemForCore: {}, probe: null });
       });
     return () => {
       current = false;
     };
   }, [romPath]);
 
-  const visible = useMemo(() => {
-    if (!cores) return [];
-    const base = showAll || cores.matching.length === 0 ? cores.all : cores.matching;
-    // The game's own core belongs in its own editor even when the filter would
-    // drop it -- see withCurrentCore for the two ways that happens.
-    return withCurrentCore(base, cores.all, coreId);
-  }, [cores, showAll, coreId]);
-
-  // Shared with the add panel rather than built again here: this list had
-  // already drifted once, staying flat after the panel learned to separate
-  // emulators from cores.
-  const coreOptions: DropdownOption[] = useMemo(() => buildCoreOptions(visible), [visible]);
+  // The same list as the add flow's, emulators not installed yet included:
+  // switching Ape Escape to DuckStation offered nothing, because this list
+  // was built from what is installed alone. Where the file says no system,
+  // the shelf the game is on does.
+  const picker = useMemo(() => {
+    if (!cores) return { options: [], hidden: 0 };
+    const probe = cores.probe && !(cores.probe.file_systems ?? []).length && game.system
+      ? { ...cores.probe, file_systems: [game.system] }
+      : cores.probe;
+    if (probe) return pickerOptions(probe, showAll, coreId);
+    // No probe: everything installed, the game's own core among it.
+    return { options: buildCoreOptions(withCurrentCore(cores.all, cores.all, coreId)), hidden: 0 };
+  }, [cores, showAll, coreId, game.system]);
+  const coreOptions: DropdownOption[] = picker.options;
+  // An emulator picked that is not installed yet: Save installs it first.
+  const installing = useMemo(
+    () => uninstalledPick(cores?.probe ?? undefined, coreId),
+    [cores, coreId],
+  );
 
   const systemChoices: DropdownOption[] = useMemo(
     () => systemOptions(cores?.all.find((core) => core.id === coreId)),
@@ -896,6 +913,20 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     setSaving(true);
     setError("");
     try {
+      if (installing) {
+        setInstallStatus(`Installing ${installing.name}`);
+        setInstallPercent(0);
+        const installed = await installAndWait(installing.emulator_id, (text, percent) => {
+          setInstallStatus(text || `Installing ${installing.name}`);
+          setInstallPercent(percent);
+        });
+        setInstallStatus("");
+        setInstallPercent(0);
+        if (!installed.ok) {
+          setError(installed.message);
+          return false;
+        }
+      }
       const result = await updateGame(
         game.app_id, title, coreId, romPath, currentOptions(), system,
       );
@@ -948,7 +979,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
         // changed, and it used to report only the platform -- which is the
         // thing that usually does not change when you switch core, so
         // swapping snes9x for bsnes said "now runs on Super Nintendo".
-        const label = coreLabel(cores?.all ?? [], coreId);
+        const label = installing?.name ?? coreLabel(cores?.all ?? [], coreId);
         notes.push(
           label
             ? `now runs on ${label} (${result.platform})`
@@ -976,7 +1007,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
     // `cores?.all` because the toast names what the game now runs on, and a
     // stale list would name the core it ran on before.
   }, [game, title, coreId, system, romPath, patches, currentOptions, onSaved,
-      closeModal, cores?.all]);
+      closeModal, cores?.all, installing]);
 
   /**
    * Launch the game to check the change worked.
@@ -1139,7 +1170,9 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
       <div style={FIELD}>
         <Label
           hint={
-            coreChanged
+            installing
+              ? `Saving installs ${installing.name} first.`
+              : coreChanged
               ? "Changing this rewrites the launcher and may move the game to another collection."
               : `For ${game.platform || game.system || "an unknown system"}.`
           }
@@ -1159,9 +1192,9 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
             onChange={(option) => setCoreId(String(option.data))}
           />
         )}
-        {cores && cores.matching.length > 0 && (
+        {cores && (showAll || picker.hidden > 0) && (
           <DialogButton onClick={() => setShowAll((previous) => !previous)} style={BUTTON}>
-            {showAll ? "Show matching only" : "Show everything installed"}
+            {showAll ? "Only emulators for this system" : "Include emulators for other systems"}
           </DialogButton>
         )}
 
@@ -1455,6 +1488,10 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
         <div style={{ color: "#e35d5d", fontSize: "13px", marginTop: "6px" }}>{error}</div>
       )}
 
+      {installStatus && (
+        <InstallProgress label={installStatus} percent={installPercent} status="" />
+      )}
+
       {/* Outside the tabs, so Save is visibly for the whole editor. One row that
           does not wrap: a Steam button claims a full line whenever its row lets
           it, and three stacked buttons under a fixed-height tab box ran off the
@@ -1465,7 +1502,7 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
           disabled={busy || !title.trim() || pending.length === 0}
           style={{ flex: 1, minWidth: 0 }}
         >
-          {saving ? "Saving..." : "Save"}
+          {installStatus ? "Installing..." : saving ? "Saving..." : "Save"}
         </DialogButton>
         <DialogButton
           onClick={() => void testLaunch()}

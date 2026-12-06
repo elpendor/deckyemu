@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ResolvedGame, RomProbe } from "./backend";
-import { classify, classifyProbe } from "./batchPlan";
+import { classify, classifyProbe, forFileSystem } from "./batchPlan";
 
 /**
  * Where each file lands on the batch review. What starts ticked is what gets
@@ -52,6 +52,24 @@ function resolved(extra: Partial<ResolvedGame> = {}): ResolvedGame {
 describe("classifyProbe", () => {
   it("leaves an ordinary ROM to the lookup", () => {
     expect(classifyProbe(probe())).toBeNull();
+  });
+
+  describe("a file nothing installed plays, with something that would", () => {
+    const port = { core_id: "emu:p", emulator_id: "p", name: "Portly", port: true, plays: "x", system: "" };
+    const emu = { core_id: "emu:e", emulator_id: "e", name: "Emmy", port: false, plays: "", system: "" };
+    const nothing = (list: typeof port[]) => probe({ suggested_core_id: "", uninstalled_emulators: list });
+
+    it("installs the port that is its game, even where a core could be installed", () => {
+      expect(classifyProbe(nothing([emu, port]), 3)?.reason).toBe("Installs Portly on Add");
+    });
+    it("installs an emulator only where no core could", () => {
+      expect(classifyProbe(nothing([emu]), 0)?.reason).toBe("Installs Emmy on Add");
+      expect(classifyProbe(nothing([emu]), 3)?.reason).toBe("Installs a core first");
+    });
+    it("ticked, with the install as its step", () => {
+      const verdict = classifyProbe(nothing([port]))!;
+      expect([verdict.include, verdict.step, verdict.blocked]).toEqual([true, "emulator", undefined]);
+    });
   });
 
   it("puts what belongs to a game under Other files, never ticked", () => {
@@ -175,5 +193,28 @@ describe("classify", () => {
       classify(probe(), resolved({ match_kind: "index", title_source: "libretro", art_game_name: "Harbor Dash" }))
         .reason,
     ).toBe("Close match");
+  });
+});
+
+describe("forFileSystem", () => {
+  const psp = { id: "psp_core", databases: ["Sony - PlayStation Portable"] };
+  const xbox = { id: "xbox_core", databases: ["Microsoft - Xbox"] };
+  const unknown = { id: "any_core", databases: [] as string[] };
+
+  it("keeps only the cores for the system the file names", () => {
+    expect(forFileSystem(probe({ file_systems: ["Microsoft - Xbox"] }), [psp, xbox, unknown])
+      .map((core) => core.id)).toEqual(["xbox_core", "any_core"]);
+  });
+
+  it("so an Xbox disc with only other systems' cores offers its emulator", () => {
+    const disc = probe({
+      suggested_core_id: "", file_systems: ["Microsoft - Xbox"],
+      uninstalled_emulators: [{ emulator_id: "xemu", name: "xemu", system: "Microsoft - Xbox" } as never],
+    });
+    expect(classifyProbe(disc, forFileSystem(disc, [psp]).length)?.reason).toBe("Installs xemu on Add");
+  });
+
+  it("keeps them all when the file names no system", () => {
+    expect(forFileSystem(probe(), [psp, xbox])).toHaveLength(2);
   });
 });

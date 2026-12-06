@@ -138,7 +138,9 @@ What each field does:
 - **Updates and DLC**: for Switch games on Ryujinx.
   [More below](#switch-updates-and-dlc).
 - **Core or emulator**: changing this can change the system, and the platform
-  label and the collection change with it.
+  label and the collection change with it. It's the same list as when adding a
+  game, so an emulator that would play it but isn't installed is there too,
+  marked *installs when you add*. Pick it and **Save** installs it first.
 - **System**: for cores that cover more than one, which is most of them. It
   decides the shelf your game sits on, the folder its ROM goes in, and where its
   cover comes from. Change it to move a game off the wrong shelf, then run

@@ -64,6 +64,19 @@ export interface GameContentOwner {
   problem: string;
 }
 
+/** A catalog emulator that would run a file, not installed yet. */
+export interface UninstalledEmulator {
+  /** As the picker and the library spell it: `emu:<id>`. */
+  core_id: string;
+  emulator_id: string;
+  name: string;
+  port: boolean;
+  /** The one game a port plays, or "". */
+  plays: string;
+  /** The system it would take this file as, or "". */
+  system: string;
+}
+
 export interface RomProbe {
   /**
    * Set when the file is a Switch update or DLC rather than a game. The core
@@ -171,6 +184,18 @@ export interface RomProbe {
    * system row, so the answer is a default on screen rather than a guess.
    */
   system_for_core: Record<string, string>;
+  /**
+   * Emulators not installed here that would run this file: a port only for the
+   * game it plays, an emulator only for this file's system. Picked, the row
+   * installs it on Add. Absent from an older backend.
+   */
+  uninstalled_emulators?: UninstalledEmulator[];
+  /**
+   * The system the file itself says it is -- its disc, its folder, the platform
+   * it was sent as -- or empty when nothing does. The picker shows that
+   * system's emulators and keeps the rest behind its switch.
+   */
+  file_systems?: string[];
   /** The platform picked on the upload page, or "". */
   system_hint?: string;
   /**

@@ -135,6 +135,78 @@ describe("a package whose emulator is missing", () => {
   });
 });
 
+describe("an emulator that plays the file but is not installed", () => {
+  // Banjo-Kazooie went to the N64 core with no word that Lighthouse, which
+  // plays only that game, was one install away.
+  const n64 = { id: "n64_libretro", extensions: ["z64"], databases: ["Nintendo - Nintendo 64"] };
+  const port = { id: "emu:lighthouse", extensions: ["z64"], databases: ["Nintendo - Nintendo 64"], port: true };
+  const offered = {
+    core_id: "emu:lighthouse", emulator_id: "lighthouse", name: "Lighthouse", port: true,
+    plays: "Banjo-Kazooie", system: "Nintendo - Nintendo 64",
+  };
+  const before = probe({
+    suggested_core_id: "n64_libretro", matching_cores: [n64], all_cores: [n64],
+    match_extension: "z64", uninstalled_emulators: [offered],
+  });
+  const path = "/inbox/Banjo-Kazooie.z64";
+
+  it("keeps what is installed as the default", async () => {
+    probeRom.mockResolvedValue(before);
+    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }]);
+    const row = store.getBatch().rows[0];
+    expect(row.coreId).toBe("n64_libretro");
+    expect(row.verdict.step ?? "").toBe("");
+    expect(installEmulator).not.toHaveBeenCalled();
+  });
+
+  it("picked, says Add installs it, and installs it first", async () => {
+    probeRom.mockResolvedValueOnce(before).mockResolvedValueOnce(probe({
+      suggested_core_id: "emu:lighthouse", matching_cores: [port, n64], all_cores: [n64, port],
+      match_extension: "z64", uninstalled_emulators: [],
+    }));
+    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }]);
+    await store.setRowCore(path, "emu:lighthouse");
+    let row = store.getBatch().rows[0];
+    expect(row.verdict.step).toBe("emulator");
+    expect(row.verdict.reason).toBe("Installs Lighthouse on Add");
+    expect(row.include).toBe(true);
+
+    const running = store.runStep(path);
+    await vi.waitFor(() => expect(installEmulator).toHaveBeenCalledWith("lighthouse"));
+    emit("emulator_install_done", "lighthouse", true, "");
+    expect(await running).toEqual([path]);
+    row = store.getBatch().rows[0];
+    expect(row.coreId).toBe("emu:lighthouse");
+    expect(row.verdict.step ?? "").toBe("");
+  });
+
+  it("for a file nothing installed plays, is the row's emulator from the start", async () => {
+    // spawn.mpq said "Nothing claims .mpq files" with DevilutionX one
+    // install away.
+    const diablo = {
+      core_id: "emu:devilutionx", emulator_id: "devilutionx", name: "DevilutionX", port: true,
+      plays: "Diablo", system: "",
+    };
+    probeRom.mockResolvedValue(probe({ match_extension: "mpq", uninstalled_emulators: [diablo] }));
+    await store.startBatch([{ path: "/inbox/spawn.mpq", name: "spawn.mpq" }]);
+    const row = store.getBatch().rows[0];
+    expect(row.coreId).toBe("emu:devilutionx");
+    expect(row.verdict.step).toBe("emulator");
+    expect(row.verdict.reason).toBe("Installs DevilutionX on Add");
+    expect(row.include).toBe(true);
+  });
+
+  it("picked and then unpicked, installs nothing", async () => {
+    probeRom.mockResolvedValue(before);
+    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }]);
+    await store.setRowCore(path, "emu:lighthouse");
+    await store.setRowCore(path, "n64_libretro");
+    const row = store.getBatch().rows[0];
+    expect(row.verdict.step ?? "").toBe("");
+    expect(row.include).toBe(true);
+  });
+});
+
 describe("a disc set sent without its playlist", () => {
   const discs = ["Harbor Dash (Disc 1).chd", "Harbor Dash (Disc 2).chd"];
   const files = discs.map((name) => ({ path: `/inbox/${name}`, name }));

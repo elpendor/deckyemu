@@ -157,10 +157,15 @@ and then to the list. Nothing opens on top. The lines are:
   a search box. Picking one sets the cover, and the name too unless you typed
   your own. Title matching is fuzzy, and a wrong cover is easier to fix here
   than later.
-- **Emulator**, for this game alone. It lists only the cores and emulators that
-  handle the file type, with the one you used last first, and
-  **Show everything installed** when the right one isn't there. A package has
-  no such line, because it names its own emulator.
+- **Emulator**, for this game alone. A native port that plays this exact
+  game comes first, then the emulators for the game's system. Ones that
+  aren't installed yet sit in the same order, marked *installs when you add*.
+  Pick one and the row says *Installs ‹emulator› on Add*, and **Add** installs
+  it before adding the game. The game's system is what the file itself says
+  (a GameCube disc does) or the folder it's in. When nothing says, every
+  emulator that opens the file type is listed. **Include emulators for other
+  systems** lists everything installed, for a file taken as the wrong system.
+  A package has no such line, because it names its own emulator.
 - **System**, when the emulator covers more than one. It starts on what the
   file says it is, and it decides which shelf the game goes on and where its
   cover comes from.
@@ -320,7 +325,7 @@ DeckyEmu warns about three layouts:
 | Symptom | Likely cause |
 | --- | --- |
 | The panel says the backend is not responding | DeckyEmu restarts when its files change, and calls made at that moment are dropped. Press **Try again**. This is expected right after an update |
-| No cores are offered for a ROM | Nothing installed handles that file type. Its row says *Installs a core first*, and **Add** installs one |
+| No cores are offered for a ROM | Nothing installed handles that file type. Its row says *Installs a core first*, or *Installs ‹emulator› on Add* when a native port plays that very game (or an emulator plays it and no core would), and **Add** installs it |
 | A core is installed but a ROM still matches nothing | The core may be missing its `.info` file, so nothing knows what it plays. Reinstall it from **Install cores** |
 | An emulator says "installed, but not set up for adding games yet" | Something other than DeckyEmu installed it, so nothing knows what it plays. Press the chain-link button on its row to register it |
 | A game launches the emulator but no game | Its launch arguments are wrong. Edit them with the pencil on the emulator's row |

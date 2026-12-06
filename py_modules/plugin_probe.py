@@ -25,6 +25,7 @@ import shutil
 import appenv
 
 import hardware
+import installer
 import plugin_base
 
 import discset
@@ -88,6 +89,51 @@ def _sift_ports(cores, rom_path):
             refused.append(entry.get("name") or core["id"])
         kept.append(core)
     return kept, identified, refused
+
+def _uninstalled_for(rom_path, match_extension, installed_ids, systems,
+                     database_extensions):
+    """Catalog emulators not installed here that would run this file.
+
+    Without this the add flow offered only what was installed: Banjo-Kazooie
+    went to the N64 core with no word that Lighthouse, which plays only that
+    game, was one install away. Picked, the row installs it first, as a
+    package's emulator is installed.
+
+    A port only for the file it identifies as its game -- by its bytes, and by
+    the port's own list of dumps where it has one -- or, for a port that names
+    no id, for a format nothing else uses. An emulator only for the systems
+    this file reads as (`systems`), when anything says what that is.
+    """
+    found = []
+    for entry in emulator_catalog.CATALOG:
+        if entry["id"] in installed_ids or entry["source"]["kind"] == "byo":
+            continue
+        if match_extension not in emulator_catalog.extensions_for(entry, database_extensions):
+            continue
+        if entry.get("port"):
+            needs = entry.get("needs") or {}
+            verdict = port_lists.verdict(entry, rom_path)
+            if not (verdict == port_lists.ITS_GAME
+                    or verdict == port_lists.UNKNOWN and not needs.get("id")):
+                continue
+        elif systems and not set(emulator_catalog._system_keys(entry)) & set(systems):
+            continue
+        system = platforms.system_for_extension(
+            entry.get("databases") or [], match_extension) or (
+            next((key for key in emulator_catalog._system_keys(entry) if key in systems), "")
+            if systems else "")
+        found.append({
+            "core_id": emulators.core_id(entry["id"]),
+            "emulator_id": entry["id"],
+            "name": entry["name"],
+            "port": bool(entry.get("port")),
+            "plays": entry.get("plays", ""),
+            "system": system,
+        })
+    # A port first: it plays this very game, where an emulator plays its system.
+    found.sort(key=lambda one: (not one["port"], one["name"].lower()))
+    return found
+
 
 class Probe(plugin_base.PluginContext):
     """What a file is, and what it is called."""
@@ -203,7 +249,14 @@ class Probe(plugin_base.PluginContext):
         # image is the only evidence there is. See platforms.SYSTEM_FOLDERS.
         # A platform the sender picked on the upload page outranks the folder.
         hinted = await self._run(systemhint.hint_for, rom_path)
-        folder_system = hinted or await self._run(platforms.system_for_folder, rom_path)
+        # A disc that names its own system, where the extension cannot.
+        disc = ""
+        if match_extension in ("iso", "gcm", "rvz", "wia"):
+            disc = await self._run(platforms.disc_system, rom_path)
+        # And the disc's own answer where the folder has none: a GameCube ISO
+        # in the transfer folder was suggested PCSX2, first among `.iso`.
+        folder_system = (hinted or await self._run(platforms.system_for_folder, rom_path)
+                         or disc)
 
         self._rank_cores(matching, identified, folder_system, romset, remembered)
 
@@ -266,10 +319,6 @@ class Probe(plugin_base.PluginContext):
             discset.discs_in_sibling_folders, rom_path
         )
 
-        # A disc that names its own system, where the extension cannot.
-        disc = ""
-        if match_extension in ("iso", "gcm", "rvz", "wia"):
-            disc = await self._run(platforms.disc_system, rom_path)
         result = {
             "extension": extension,
             "match_extension": match_extension,
@@ -386,7 +435,30 @@ class Probe(plugin_base.PluginContext):
             "system_hint": hinted,
         }
 
+        # What this file reads as, for the emulators it could have installed:
+        # the disc or the folder when they say, else what the installed ones
+        # that claim it would take it as.
+        systems = [one for one in (disc, folder_system) if one] or sorted({
+            value for value in result["system_for_core"].values() if value
+        } | {
+            database for core in matching for database in (core.get("databases") or [])
+            if len(core.get("databases") or []) == 1
+        })
+        # What the picker orders by. `file_systems` only from evidence about
+        # this file -- its disc, its folder, the platform it was sent as --
+        # never from the cores that claim its format: a `.chd` names no system.
+        result["file_systems"] = [folder_system] if folder_system else []
+        result["uninstalled_emulators"] = [] if archived else await self._run(
+            _uninstalled_for, rom_path, match_extension,
+            {emulators.emulator_id(core["id"]) for core in cores
+             if core["id"].startswith("emu:")},
+            systems, await self._run(installer.database_extensions))
+
         await self._probe_kinds(result, rom_path, extension, romset)
+        # What is not a game, or installs into its own emulator, offers none.
+        if (result.get("save_backup") or result.get("rom_patch") or result.get("game_content")
+                or any(result.get(kind) for kind in ("ps3_package", "ps4_package", "vita_package"))):
+            result["uninstalled_emulators"] = []
         await self._probe_warnings(result, rom_path, extension, wrong_dump)
         appenv.logger.info(
             "probe_rom -> ext=%s match_ext=%s matching=%s suggested=%s backup=%s",

@@ -15,7 +15,6 @@ import {
   type AppliedArt,
   getStatus,
   installCore,
-  installEmulator,
   installPs3Package,
   installPs4Package,
   installVitaPackage,
@@ -40,10 +39,14 @@ import {
 import { refreshAddedGames } from "./addedGames";
 import { addGameToSteam } from "./addToSteam";
 import {
-  classify, classifyProbe, otherVerdict, PICKED, unpacksTo, withPick, type OtherKind, type Verdict,
+  classify, classifyProbe, firstToInstall, forFileSystem, installsFirst, otherVerdict, PICKED, unpacksTo, withPick,
+  type OtherKind, type Verdict,
 } from "./batchPlan";
-import { chooseSystem } from "./corePicker";
+import { chooseSystem, uninstalledPick } from "./corePicker";
+
+export { uninstalledPick };
 import { discsMustSplit as mustSplit } from "./discSet";
+import { installAndWait } from "./emulatorInstall";
 import { addEventListener, removeEventListener } from "./host";
 import { logError } from "./logError";
 import { pendingPackage, type PackageSystem } from "./packageState";
@@ -227,9 +230,13 @@ function verdictWithoutProbe(resolved: ResolvedGame | null): Verdict {
   return { bucket: "ready", reason: "", include: true };
 }
 
+
 async function lookUp(
   row: BatchRow, coreId: string, systemId: string, title = "",
 ): Promise<Partial<BatchRow>> {
+  // Not installed yet, so the backend knows nothing of it: the row keeps the
+  // lookup it has, and the one after the install is the real one.
+  if (uninstalledPick(row.probe, coreId)) return {};
   try {
     const resolved = await resolveGameStashed(row.path, coreId, title, systemId);
     return {
@@ -437,7 +444,8 @@ async function examine(row: BatchRow, single = false): Promise<Partial<BatchRow>
     let installable: InstallableCore[] = [];
     if (!probe.suggested_core_id && !packaged && !probe.save_backup && !probe.rom_patch
       && !probe.game_content && !probe.archived_content && !probe.can_unpack) {
-      installable = await suggestCoresForExtension(probe.match_extension).catch(() => []);
+      installable = forFileSystem(probe,
+        await suggestCoresForExtension(probe.match_extension).catch(() => []));
     }
     const early = classifyProbe(probe, installable.length, retroarchFound);
     // A package, or a file whose unpacked form is known (an .nsz, a zipped
@@ -463,9 +471,12 @@ async function examine(row: BatchRow, single = false): Promise<Partial<BatchRow>
       };
     }
     if (early) {
+      // An emulator Add installs first is the row's emulator from the start.
+      const waiting = early.step === "emulator" && !packaged ? firstToInstall(probe, installable.length) : null;
       return {
         probe, title: probe.provisional_title, verdict: early, include: early.include,
         installable, installableId: installable[0]?.id ?? "",
+        ...(waiting ? { coreId: waiting.core_id, systemId: waiting.system } : {}),
       };
     }
 
@@ -663,11 +674,27 @@ export async function setRowCore(path: string, coreId: string): Promise<void> {
   const row = rowAt(path);
   if (!row || row.coreId === coreId) return;
   const asked = generation;
+  const installing = uninstalledPick(row.probe, coreId);
+  if (installing) {
+    // Add installs it, then looks the game up with it. Its requirements are
+    // said once it is there to ask.
+    updateRow(path, {
+      coreId, corePicked: true, include: true, needs: NO_NEEDS,
+      systemId: row.systemPicked ? row.systemId : installing.system || row.systemId,
+      verdict: installsFirst(installing.name),
+    });
+    return;
+  }
   const systemId = chooseSystem(row.probe, coreId, row.systemPicked ? row.systemId : "");
+  // Off an emulator that was to be installed, nothing is installed after all.
+  const wasInstalling = Boolean(uninstalledPick(row.probe, row.coreId));
   updateRow(path, {
     coreId, systemId, corePicked: true, busy: !row.fixed, include: true,
     // A file nothing claimed is addable from the moment it has an emulator.
-    verdict: row.verdict.pick ? PICKED : fixedVerdict(path), needs: await needsFor(coreId),
+    verdict: row.verdict.pick ? PICKED
+      : wasInstalling ? { bucket: "check", reason: "Chosen by you", include: true }
+        : fixedVerdict(path),
+    needs: await needsFor(coreId),
   });
   if (row.fixed) return;
   const patch = await lookUp({ ...row, coreId, systemId }, coreId, systemId);
@@ -904,27 +931,25 @@ async function packageStep(row: BatchRow): Promise<string[]> {
  */
 async function emulatorStep(row: BatchRow): Promise<string[]> {
   const packaged = pendingPackage(row.probe);
-  if (!packaged) return reexamine(row.path);
-  const id = packaged.state.emulator_id;
-  const finished = new Promise<{ ok: boolean; message: string }>((resolve) => {
-    const progress = addEventListener<[string, string, number]>(
-      "emulator_install_progress", (one, text, percent) => {
-        if (one === id) updateRow(row.path, { stepStatus: text, stepPercent: percent });
-      });
-    const done = addEventListener<[string, boolean, string]>(
-      "emulator_install_done", (one, ok, message) => {
-        if (one !== id) return;
-        removeEventListener("emulator_install_progress", progress);
-        removeEventListener("emulator_install_done", done);
-        resolve({ ok, message });
-      });
-  });
-  updateRow(row.path, { stepStatus: `Installing ${packaged.state.emulator_name}` });
-  const started = await installEmulator(id);
-  if (!started.ok) return failStep(row.path, started.error ?? "Could not start the install.");
-  const { ok, message } = await finished;
-  if (!ok) return failStep(row.path, message || "The install did not complete.");
+  const picked = packaged ? null : uninstalledPick(row.probe, row.coreId);
+  if (!packaged && !picked) return reexamine(row.path);
+  const id = packaged ? packaged.state.emulator_id : picked!.emulator_id;
+  const name = packaged ? packaged.state.emulator_name : picked!.name;
+  updateRow(row.path, { stepStatus: `Installing ${name}` });
+  const { ok, message } = await installAndWait(
+    id, (text, percent) => updateRow(row.path, { stepStatus: text, stepPercent: percent }));
+  if (!ok) return failStep(row.path, message);
   const [now] = await reexamine(row.path);
+  if (picked) {
+    // Checked again, the file's own answer may be another emulator; the one
+    // installed for it is the one it was picked for.
+    const after = rowAt(now);
+    if (after && after.coreId !== picked.core_id
+      && (after.probe?.all_cores ?? []).some((core) => core.id === picked.core_id)) {
+      await setRowCore(now, picked.core_id);
+    }
+    return [now];
+  }
   const after = rowAt(now);
   return after?.verdict.step === "package" ? runStep(now) : [now];
 }

@@ -39,13 +39,16 @@ import {
   contentSummary,
   contentWithGames,
   subscribeBatch,
+  uninstalledPick,
   unpackRow,
   type Batch,
   type BatchRow,
 } from "./batchImport";
 import type { Bucket } from "./batchPlan";
 import { confirmJoinDisc } from "./confirmDiscSet";
-import { coreLabel, coreOptions, installableOptions, runnersPhrase, systemOptions } from "./corePicker";
+import {
+  coreLabel, coreOptions, installableOptions, pickerOptions, runnersPhrase, systemOptions,
+} from "./corePicker";
 import { discSetLabel, withDisc, withoutDiscTag } from "./discSet";
 import { FileName } from "./FileName";
 import { FileSelectionType, openFilePicker } from "./host";
@@ -106,6 +109,8 @@ function systemLabel(row: BatchRow): string {
 function coreName(row: BatchRow): string {
   const packaged = row.probe?.ps4_package ?? row.probe?.vita_package ?? row.probe?.ps3_package;
   if (packaged && row.coreId === `emu:${packaged.emulator_id}`) return packaged.emulator_name;
+  const installing = uninstalledPick(row.probe, row.coreId);
+  if (installing) return installing.name;
   return coreLabel(row.probe?.all_cores ?? [], row.coreId);
 }
 
@@ -399,9 +404,10 @@ function GamePage({ row, onBack, register }: {
   const [error, setError] = useState("");
   // Only for a core covering several systems, as in the panel.
   const systems = systemOptions(coreOf(row));
-  const matching = row.probe?.matching_cores ?? [];
   const all = row.probe?.all_cores ?? [];
-  const cores = everything || matching.length === 0 ? all : matching;
+  // What would run it once installed, in its place among what is here.
+  const uninstalled = row.probe?.uninstalled_emulators ?? [];
+  const picker = pickerOptions(row.probe, everything, row.coreId);
   const warnings = warningsOf(row);
   // One game only where the emulator can be given the set; this disc alone
   // is its own entry, and the other discs stay where they are.
@@ -478,15 +484,16 @@ function GamePage({ row, onBack, register }: {
           )}
           {choice === "emulator" && (
             <>
-              <OptionList options={coreOptions(cores)} selected={row.coreId}
+              <OptionList options={picker.options}
+                selected={row.coreId}
                 onPick={(data) => picked(() => void setRowCore(row.path, String(data)))} />
-              {matching.length > 0 && all.length > matching.length && (
+              {picker.hidden > 0 && (
                 <Focusable style={{ marginTop: "8px" }}>
                   <DialogButton
                     onClick={() => { playToggle(!everything); setEverything(!everything); }}
                     style={{ ...ICON_BUTTON_WIDE, justifyContent: "flex-start", width: "100%" }}
                   >
-                    <SwitchLabel name="Show everything installed" on={everything} />
+                    <SwitchLabel name="Include emulators for other systems" on={everything} />
                   </DialogButton>
                 </Focusable>
               )}
@@ -541,7 +548,7 @@ function GamePage({ row, onBack, register }: {
             and the picker for its file type would change every such file. */}
         {/* A package names its own emulator. */}
         {/* Also with one installed, for a file nothing claims: it is the pick. */}
-        {(all.length > 1 || (all.length > 0 && !row.coreId)) && !packaged && (
+        {(all.length > 1 || (all.length > 0 && !row.coreId) || uninstalled.length > 0) && !packaged && (
           <SummaryLine label="Emulator" value={coreName(row) || "Not chosen"} onClick={() => open("emulator")}
             autoFocus={from === "emulator" || (from === null && Boolean(row.verdict.pick))} />
         )}

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { type Core, type InstallableCore } from "./backend";
+import { type Core, type InstallableCore, type RomProbe } from "./backend";
 import {
   coreLabel,
   coreOptions,
   defaultSystem,
   installableOptions,
   isEmulatorId,
+  pickerOptions,
   pinnedLabel,
   runnersPhrase,
   systemOptions,
@@ -406,5 +407,57 @@ describe("runnersPhrase", () => {
       "1 port, 1 emulator and 2 RetroArch cores",
     );
     expect(runnersPhrase([emulator, emulator])).toBe("2 emulators");
+  });
+});
+
+describe("pickerOptions", () => {
+  const core = (id: string, databases: string[], port = false) =>
+    ({ id, display_name: id.replace("emu:", ""), databases, port }) as Core;
+  const dolphin = core("emu:dolphin", ["Nintendo - GameCube", "Nintendo - Wii"]);
+  const pcsx2 = core("emu:pcsx2", ["Sony - PlayStation 2"]);
+  const ppsspp = core("emu:ppsspp", ["Sony - PlayStation Portable"]);
+  const waiting = (id: string, port: boolean) => ({
+    core_id: `emu:${id}`, emulator_id: id, name: id, port, plays: "", system: "",
+  });
+  const twilight = {
+    matching_cores: [dolphin, pcsx2, ppsspp], all_cores: [dolphin, pcsx2, ppsspp],
+    file_systems: ["Nintendo - GameCube"],
+    uninstalled_emulators: [waiting("dusklight", true), waiting("primehack", false)],
+  } as unknown as RomProbe;
+  const ids = (probe: RomProbe, everything = false, current = "") =>
+    pickerOptions(probe, everything, current).options.map((one) => one.data);
+
+  it("puts the port that plays this disc first, installed or not", () => {
+    expect(ids(twilight)[0]).toBe("emu:dusklight");
+  });
+  it("shows the disc's own system, then what installs for it", () => {
+    expect(ids(twilight)).toEqual(["emu:dusklight", "emu:dolphin", "emu:primehack"]);
+  });
+  it("keeps other systems behind the switch, and counts them for it", () => {
+    expect(pickerOptions(twilight, false).hidden).toBe(2);
+    expect(ids(twilight, true)).toEqual(
+      ["emu:dusklight", "emu:dolphin", "emu:primehack", "emu:pcsx2", "emu:ppsspp"]);
+  });
+  it("lists a core once, though the probe sends it in two lists", () => {
+    // The probe's lists are separate copies: the same core, two objects.
+    const copy = (list: Core[]) => list.map((one) => ({ ...one }));
+    const copies = { ...twilight, all_cores: copy(twilight.all_cores) } as RomProbe;
+    expect(ids(copies, false, "emu:dolphin")).toEqual(["emu:dusklight", "emu:dolphin", "emu:primehack"]);
+    expect(ids(copies, true)).toEqual(
+      ["emu:dusklight", "emu:dolphin", "emu:primehack", "emu:pcsx2", "emu:ppsspp"]);
+  });
+
+  it("always shows what the game is set to", () => {
+    expect(ids(twilight, false, "emu:pcsx2")).toContain("emu:pcsx2");
+  });
+  it("where the file names no system, lists all that open its format", () => {
+    const unknown = { ...twilight, file_systems: [], uninstalled_emulators: [] } as RomProbe;
+    expect(ids(unknown)).toEqual(["emu:dolphin", "emu:pcsx2", "emu:ppsspp"]);
+    expect(pickerOptions(unknown, false).hidden).toBe(0);
+  });
+  it("where nothing installed plays its system, still lists the format", () => {
+    const wiiU = { ...twilight, file_systems: ["Nintendo - Wii U"] } as RomProbe;
+    expect(ids(wiiU)).toEqual(
+      ["emu:dusklight", "emu:dolphin", "emu:pcsx2", "emu:ppsspp", "emu:primehack"]);
   });
 });

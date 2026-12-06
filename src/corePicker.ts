@@ -1,6 +1,6 @@
 import { type DropdownOption } from "./steamui";
 
-import { type Core, type InstallableCore, type RomProbe } from "./backend";
+import { type Core, type InstallableCore, type RomProbe, type UninstalledEmulator } from "./backend";
 
 /** Whether a picker entry is a standalone emulator rather than a libretro core. */
 export const isEmulatorId = (id: string) => id.startsWith("emu:");
@@ -74,6 +74,84 @@ export function coreOptions(cores: Core[]): DropdownOption[] {
   // One group is no grouping: a heading over the whole list says nothing, and
   // Steam draws it as a row that cannot be picked.
   return groups.length > 1 ? groups : cores.map(option);
+}
+
+/**
+ * Emulators not installed that would run the file, said as what picking one
+ * does.
+ */
+export function uninstalledOptions(list: UninstalledEmulator[] | undefined): DropdownOption[] {
+  return (list ?? []).map((one) => ({
+    data: one.core_id,
+    label: `${one.name} · installs when you add`,
+  }));
+}
+
+/** The emulator `coreId` names when it is one to install, not one installed. */
+export function uninstalledPick(probe: RomProbe | null | undefined, coreId: string): UninstalledEmulator | null {
+  if (!coreId || (probe?.all_cores ?? []).some((core) => core.id === coreId)) return null;
+  return (probe?.uninstalled_emulators ?? []).find((one) => one.core_id === coreId) ?? null;
+}
+
+/**
+ * The add flow's emulator list, ordered by how well each fits the file and
+ * only then by whether it is installed.
+ *
+ * Installed-first put Dusklight, which plays exactly the Twilight Princess disc
+ * being added, under PCSX2, PPSSPP, RPCS3 and Xenia -- every program that opens
+ * an `.iso`, for a disc that had already said it is a GameCube game. So:
+ *
+ * 1. Ports that read this file as their game, installed or not.
+ * 2. What plays the file's own system, installed and then not.
+ * 3. Behind `everything` only, the rest that opens the format.
+ *
+ * The file's system is only what the file says -- its disc, its folder, the
+ * platform it was sent as. Where nothing says, every installed core that
+ * claims the format is the list, as it was. A core that names no system at
+ * all is kept, since nothing shows it is wrong. `current` is always shown:
+ * a selection in no option draws nothing.
+ *
+ * `hidden` counts what the switch would add, so it is drawn only when it
+ * would add something.
+ */
+export function pickerOptions(
+  probe: RomProbe | null | undefined, everything: boolean, current = "",
+): { options: DropdownOption[]; hidden: number } {
+  const matching = probe?.matching_cores ?? [];
+  const all = probe?.all_cores ?? [];
+  const waiting = probe?.uninstalled_emulators ?? [];
+  const systems = probe?.file_systems ?? [];
+  const fits = (core: Core) => systems.length === 0 || (core.databases ?? []).length === 0
+    || core.databases.some((database) => systems.includes(database));
+  const option = (core: Core) => ({ data: core.id, label: coreShortName(core.display_name) });
+  // Emulators before RetroArch cores, as `coreOptions` groups them; the
+  // backend's own ranking stands within each.
+  const kind = (core: Core) => (isEmulatorId(core.id) ? 0 : 1);
+  const byKind = (list: Core[]) => [...list].sort((a, b) => kind(a) - kind(b));
+
+  // Nothing matches the format: everything installed, as before.
+  const source = matching.length > 0 ? matching : all;
+  const ports = source.filter((core) => core.port);
+  const own = source.filter((core) => !core.port && fits(core));
+  // A file whose system nothing installed plays keeps the format's list.
+  const shown = [...ports, ...(own.length > 0 ? own : source.filter((core) => !core.port))];
+  // By id: the probe sends the matching list and the full one as separate
+  // copies, so the same core is two objects, and Majora's Mask listed
+  // Mupen64Plus-Next twice.
+  const listed = new Set(shown.map((core) => core.id));
+  const rest = all.filter((core) => !listed.has(core.id));
+  const extra = everything ? rest : rest.filter((core) => core.id === current);
+
+  return {
+    options: [
+      ...ports.map(option),
+      ...uninstalledOptions(waiting.filter((one) => one.port)),
+      ...byKind(shown.filter((core) => !core.port)).map(option),
+      ...uninstalledOptions(waiting.filter((one) => !one.port)),
+      ...byKind(extra).map(option),
+    ],
+    hidden: rest.length,
+  };
 }
 
 /**

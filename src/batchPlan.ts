@@ -1,4 +1,4 @@
-import type { ResolvedGame, RomProbe } from "./backend";
+import type { ResolvedGame, RomProbe, UninstalledEmulator } from "./backend";
 import { pendingPackage } from "./packageState";
 
 /**
@@ -35,6 +35,31 @@ export interface Verdict {
   /** Nothing claims the file, so it waits for an emulator picked by hand. */
   pick?: boolean;
 }
+
+/**
+ * What a file nothing installed plays installs on its own: a port that is its
+ * game, else an emulator when no RetroArch core could be installed instead.
+ */
+export function firstToInstall(probe: RomProbe, installable = 0): UninstalledEmulator | null {
+  const list = probe.uninstalled_emulators ?? [];
+  return list.find((one) => one.port) ?? (installable > 0 ? null : list[0] ?? null);
+}
+
+/**
+ * The installable cores that would run the file as its own system, when the
+ * file names one: an Xbox disc was told "Installs a core first" because a PSP
+ * core opens `.iso` too, and xemu was never offered.
+ */
+export function forFileSystem<T extends { databases: string[] }>(probe: RomProbe, cores: T[]): T[] {
+  const systems = probe.file_systems ?? [];
+  if (!systems.length) return cores;
+  return cores.filter((core) => !core.databases.length
+    || core.databases.some((one) => systems.includes(one)));
+}
+
+/** An emulator picked that is not installed: Add installs it first. */
+export const installsFirst = (name: string): Verdict =>
+  check(`Installs ${name} on Add`, true, "emulator");
 
 /** The verdict once an emulator is picked for a file nothing claimed. */
 export const PICKED: Verdict = { bucket: "check", reason: "Chosen by you", include: true };
@@ -101,6 +126,12 @@ export function classifyProbe(
   if (mustUnpack) return check("Unpacks first", true, "unpack");
 
   if (!probe.suggested_core_id) {
+    // Nothing installed plays it, and something that would is one install
+    // away: spawn.mpq said "Nothing claims .mpq files" with DevilutionX not
+    // installed. A port first, since it plays this very game; an emulator only
+    // where no RetroArch core would do.
+    const waiting = firstToInstall(probe, installable);
+    if (waiting) return installsFirst(waiting.name);
     // Forcing something installed is sometimes right, so the pencil offers it.
     const pickable = (probe.all_cores ?? []).length > 0;
     const pick = (reason: string): Verdict => ({ ...blocked(reason, ""), pick: true });
