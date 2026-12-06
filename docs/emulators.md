@@ -75,6 +75,9 @@ configuration and turns fullscreen on. The bindings come from tested
 configurations, credited under
 [Credits](https://github.com/elpendor/deckyemu#credits).
 
+On a PC, Wii games aim the Wii Remote's pointer with the **right stick** as well
+as the mouse. On a Deck the right trackpad does it, as before.
+
 Installing also turns off whatever an emulator draws over the game. A menu bar
 that slides in, a notification in the corner or a mouse pointer are harmless on
 a desktop, but on a handheld you have no pointer to dismiss them. For xemu, the

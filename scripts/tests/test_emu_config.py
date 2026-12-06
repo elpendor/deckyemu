@@ -1103,6 +1103,16 @@ try:
         check("a %s config's pad is rebound on %s" % (
             "Deck" if not _deck else "desktop", "a desktop" if not _deck else "a Deck"),
             _device, ["Device = SDL/0/%s" % _to])
+
+    # The Wii pointer follows the mouse, which a Deck's trackpad drives through
+    # Steam; a desktop pad has no trackpad, so the right stick aims there too.
+    _ir = _dolphin["setup"]["files"][
+        "%s/WiimoteNew.ini" % emu_catalog.dolphin._DOLPHIN_CONFIG]["Wiimote1"]["IR/Up"]
+    for _deck, _want in ((True, "`XInput2/0/Virtual core pointer:Cursor Y-`"),
+                         (False, "`XInput2/0/Virtual core pointer:Cursor Y-`|`Axis 4-`")):
+        hardware.detect = lambda _deck=_deck: {"deck": _deck}
+        check("the Wii pointer on %s" % ("a Deck" if _deck else "a desktop"),
+              emu_config._expand(_ir), _want)
 finally:
     hardware.detect = _real_detect
 

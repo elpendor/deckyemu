@@ -1022,6 +1022,12 @@ DESKTOP_PAD_NAME = "Steam Virtual Gamepad"
 # Deck kept "Steam Deck Controller" as the user's choice and bound nothing.
 OTHER_STEAM_PAD_TOKEN = "{other_steam_pad}"
 
+# Text kept only on a desktop: `{desktop:...}`. A Deck has trackpads and a gyro
+# that Steam turns into a mouse; a desktop pad has neither, so a binding that
+# reads the mouse there needs a stick beside it. Dolphin's Wii pointer
+# followed the cursor and nothing on an 8BitDo could move it.
+_DESKTOP_ONLY_RE = re.compile(r"\{desktop:(.*?)\}")
+
 # Kept in step with the Xenia entry's `saves` by a test, for the reason above.
 _XENIA_CONTENT = os.path.join(".local", "share", "Xenia", "content")
 _XUID_RE = re.compile(r"^[0-9A-F]{16}$")
@@ -1080,6 +1086,9 @@ def _expand(value):
             here, there = ((DECK_PAD_NAME, DESKTOP_PAD_NAME) if deck
                            else (DESKTOP_PAD_NAME, DECK_PAD_NAME))
             value = value.replace(STEAM_PAD_TOKEN, here).replace(OTHER_STEAM_PAD_TOKEN, there)
+        if "{desktop:" in value:
+            keep = not hardware.detect()["deck"]
+            value = _DESKTOP_ONLY_RE.sub(lambda found: found.group(1) if keep else "", value)
         if SCREEN_WIDTH_TOKEN in value or SCREEN_HEIGHT_TOKEN in value:
             width, height = hardware.screen_size(game_mode.chosen_screen())
             value = value.replace(SCREEN_WIDTH_TOKEN, str(width))

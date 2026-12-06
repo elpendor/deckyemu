@@ -96,10 +96,12 @@ _DOLPHIN_WIIMOTE = {
     "IR/Total Yaw": "19.",
     "IR/Total Pitch": "22.",
     "IR/Auto-Hide": "True",
-    "IR/Up": "`XInput2/0/Virtual core pointer:Cursor Y-`",
-    "IR/Down": "`XInput2/0/Virtual core pointer:Cursor Y+`",
-    "IR/Left": "`XInput2/0/Virtual core pointer:Cursor X-`",
-    "IR/Right": "`XInput2/0/Virtual core pointer:Cursor X+`",
+    # On a desktop the right stick aims too: there is no trackpad or gyro
+    # for Steam to turn into a mouse, so the cursor alone never moved.
+    "IR/Up": "`XInput2/0/Virtual core pointer:Cursor Y-`{desktop:|`Axis 4-`}",
+    "IR/Down": "`XInput2/0/Virtual core pointer:Cursor Y+`{desktop:|`Axis 4+`}",
+    "IR/Left": "`XInput2/0/Virtual core pointer:Cursor X-`{desktop:|`Axis 3-`}",
+    "IR/Right": "`XInput2/0/Virtual core pointer:Cursor X+`{desktop:|`Axis 3+`}",
     "IR/Hide": "`Thumb L`",
     "IR/Calibration": (
         "100.00 101.96 108.24 112.67 116.44 114.62 108.11 101.96 100.00 101.96 "
@@ -178,7 +180,8 @@ _DOLPHIN_SETUP = {
     #   7  that name is the gamepad's, not the joystick's
     #   8  a pad bound by the other machine's name is replaced, so a config
     #      received from a Deck binds this desktop's pad
-    "version": 8,
+    #   9  on a desktop the right stick moves the Wii pointer
+    "version": 9,
     "files": {
         # `False` is Dolphin's own default, so it is stated as replaceable.
         # Anything else there was chosen by somebody and is left alone.
