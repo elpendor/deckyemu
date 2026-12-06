@@ -16,7 +16,7 @@ import { openModal } from "./modalStack";
  * one note or the other and exits.
  */
 export function showMissingPiece(
-  piece: Exclude<MissingPiece, "driver" | "firmware">,
+  piece: Exclude<MissingPiece, "driver" | "firmware" | "steaminput">,
   title: string,
   name = "",
 ) {

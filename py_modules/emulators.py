@@ -458,12 +458,33 @@ def _plugin_dir():
     return getattr(appenv, "APP_DIR", "") or ""
 
 
-#: Environment an emulator gets on a desktop only: kept here rather than in
-#: its record, which a transfer carries from a Deck. Dolphin binds its pad by
-#: the name SDL gives it, and SDL takes that from the controller behind Steam's
-#: virtual pad when Steam says which; on a desktop that is whatever is plugged
-#: in. Cleared, the name is the pad's own (`emu_config.STEAM_PAD_TOKEN`).
-DESKTOP_ENV = {"dolphin": {"SteamVirtualGamepadInfo": ""}}
+def _desktop_pads(resolved):
+    """A desktop's pads, the same for every emulator: Steam's virtual ones.
+
+    Steam Input turns whatever is plugged in -- an Xbox pad, a DualSense, an
+    8BitDo -- into `Microsoft X-Box 360 pad N`, one per controller, in Steam's
+    player order, and every emulator's bindings name those. Two things would
+    undo that, and both are taken out here, in code rather than in the record
+    a transfer carries from a Deck:
+
+    `SteamVirtualGamepadInfo` names the file where Steam says which controller
+    is behind each pad. SDL reads it and renames the pad after the controller,
+    which changes its name and GUID -- Dolphin's pad became "8BitDo Ultimate
+    Wireless / Pro 2 Wired Controller" and bound nothing. Cleared, a pad keeps
+    its own.
+
+    The Deck's motion variables (`deck_gyro.motion_env`) hide the virtual pad
+    to reach the Deck's sensors. A desktop has neither, and with them an
+    emulator saw the raw controller instead of the pad its bindings name.
+    """
+    from emulator_catalog import deck_gyro
+
+    for name, value in deck_gyro.motion_env().items():
+        if resolved.get(name) == value:
+            del resolved[name]
+    if "gyroshim" in str(resolved.get("LD_PRELOAD") or ""):
+        del resolved["LD_PRELOAD"]
+    resolved["SteamVirtualGamepadInfo"] = ""
 
 
 def resolved_env(emulator):
@@ -513,9 +534,8 @@ def resolved_env(emulator):
     if is_port(emulator.get("id") or ""):
         for name in ("SDL_VIDEO_X11_WMCLASS", "SDL_VIDEO_WAYLAND_WMCLASS"):
             resolved.setdefault(name, "deckyemu-%s" % emulator["id"])
-    desktop = DESKTOP_ENV.get(emulator.get("id") or "")
-    if desktop and not hardware.detect()["deck"]:
-        resolved.update(desktop)
+    if not hardware.detect()["deck"]:
+        _desktop_pads(resolved)
     return resolved
 
 

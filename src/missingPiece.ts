@@ -16,7 +16,7 @@
  * "driver" has its own dialog, `DriverUpdateModal`; "firmware" too,
  * `MissingFirmwareModal`, as both offer to start the game anyway.
  */
-export type MissingPiece = "rom" | "emulator" | "driver" | "firmware";
+export type MissingPiece = "rom" | "emulator" | "driver" | "firmware" | "steaminput";
 
 export interface MissingMessage {
   heading: string;
@@ -24,7 +24,7 @@ export interface MissingMessage {
 }
 
 export function missingPieceMessage(
-  piece: Exclude<MissingPiece, "driver" | "firmware">,
+  piece: Exclude<MissingPiece, "driver" | "firmware" | "steaminput">,
   title: string,
   name = "",
 ): MissingMessage {

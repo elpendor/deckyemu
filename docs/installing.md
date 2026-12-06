@@ -63,6 +63,12 @@ app menu opens the usual window. You can change that later in **Settings →
 Library**, and uninstalling DeckyEmu puts Steam's icon back. If gamescope fails
 to start, you get the usual window instead of no Steam at all.
 
+Any controller Steam supports works: an Xbox pad, a DualSense, a Switch Pro,
+an 8BitDo. DeckyEmu turns **Steam Input** on for each of its games, so every
+emulator gets the same pad whichever one you hold. If you turn it off for a
+game in its controller settings, starting that game says so and offers to
+turn it back on, as the emulator's controls wouldn't work without it.
+
 With more than one screen, Game Mode opens on your desktop's primary screen
 and stays there when a game closes. To use another one, pick it under **Game
 Mode screen** in **Settings → Library**; it applies the next time Game Mode

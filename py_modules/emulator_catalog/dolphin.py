@@ -172,7 +172,8 @@ _DOLPHIN_SETUP = {
     #   4  Dolphin's own on-screen messages off
     #   5  two-disc games change disc by themselves
     #   6  the pads bound on a desktop by the name SDL gives Steam's pad there
-    "version": 6,
+    #   7  that name is the gamepad's, not the joystick's
+    "version": 7,
     "files": {
         # `False` is Dolphin's own default, so it is stated as replaceable.
         # Anything else there was chosen by somebody and is left alone.

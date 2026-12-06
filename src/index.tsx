@@ -34,6 +34,7 @@ import { AddGamePanel } from "./AddGamePanel";
 import { editGameMenuItem } from "./EditGameMenuItem";
 import { refreshAddedGames, rememberAddedGames } from "./addedGames";
 import { repairGameIcons } from "./repairIcons";
+import { repairSteamInput } from "./repairSteamInput";
 import { repairGameLayouts } from "./repairLayouts";
 import { AddedGamesPanel } from "./AddedGamesPanel";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -596,6 +597,9 @@ function startWithState() {
   void repairGameIcons().catch((error: unknown) =>
     console.error("[deckyemu] could not repair game icons", error),
   );
+
+  // On a desktop, Steam Input on for every game: repairSteamInput.ts.
+  void repairSteamInput();
 
   /*
    * Whether the dot is wanted, read once at load.

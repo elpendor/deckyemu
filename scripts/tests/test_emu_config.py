@@ -1077,7 +1077,7 @@ try:
     _pad = _dolphin["setup"]["files"][
         "%s/GCPadNew.ini" % emu_catalog.dolphin._DOLPHIN_CONFIG]["GCPad1"]["Device"]
     for _deck, _name, _env in ((True, "SDL/0/Steam Deck Controller", None),
-                               (False, "SDL/0/Microsoft X-Box 360 pad 0", "")):
+                               (False, "SDL/0/Steam Virtual Gamepad", "")):
         hardware.detect = lambda _deck=_deck: {"deck": _deck}
         _where = "a Deck" if _deck else "a desktop"
         check("on %s the pad is %s" % (_where, _name), emu_config._expand(_pad), _name)

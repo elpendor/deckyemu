@@ -12,8 +12,15 @@ import { showLaunchConflict } from "./LaunchConflictModal";
 import { showDriverUpdate } from "./DriverUpdateModal";
 import { showMissingFirmware } from "./MissingFirmwareModal";
 import { showMissingPiece } from "./MissingPieceModal";
+import { showSteamInputOff } from "./SteamInputOffModal";
 import type { MissingPiece } from "./missingPiece";
-import { launchApp, onGameLaunch, runningGames, type RunningGame } from "./steam";
+import {
+  launchApp,
+  onGameLaunch,
+  runningGames,
+  turnOnSteamInput,
+  type RunningGame,
+} from "./steam";
 import { logError } from "./logError";
 
 /**
@@ -189,6 +196,18 @@ async function handleLaunch(appId: number): Promise<void> {
         title: game.title,
         driver: stopped.name,
         onLaunch: () => launchApp(appId),
+        onStartAnyway: () => launchApproved(appId),
+      });
+      return;
+    }
+    if (stopped.piece === "steaminput") {
+      showSteamInputOff({
+        title: game.title,
+        emulator: stopped.name,
+        onTurnOn: () => {
+          turnOnSteamInput(appId);
+          launchApp(appId);
+        },
         onStartAnyway: () => launchApproved(appId),
       });
       return;

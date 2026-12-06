@@ -1006,17 +1006,16 @@ XENIA_PROFILE_TOKEN = "{xenia_profile}"
 SCREEN_WIDTH_TOKEN = "{screen_width}"
 SCREEN_HEIGHT_TOKEN = "{screen_height}"
 
-# Steam's virtual pad, by the name SDL gives the emulator for it, for a
-# config that binds a device by name: Dolphin. On a Deck, SDL names it after
-# the controller behind it, read from the file Steam points
-# `SteamVirtualGamepadInfo` at. A desktop's controller is whatever is plugged
-# in -- an 8BitDo there made Dolphin's pad "8BitDo Ultimate Wireless / Pro 2
-# Wired Controller", and a profile naming the Deck's bound nothing -- so its
-# launcher clears that variable (`emulators.DESKTOP_ENV`) and SDL names the
-# pad after its device node, the same for every controller.
+# Steam's virtual pad, by the name Dolphin binds a device by: SDL's gamepad
+# name for it. On a Deck that is "Steam Deck Controller". A desktop's
+# controller is whatever is plugged in, and the Deck's name there bound
+# nothing; with Steam's controller info cleared (`emulators._desktop_pads`)
+# the pad is "Steam Virtual Gamepad" whatever is behind it. Found by trying
+# it in Wind Waker with an 8BitDo, after "Microsoft X-Box 360 pad 0" -- the
+# joystick name -- bound nothing either.
 STEAM_PAD_TOKEN = "{steam_pad}"
 DECK_PAD_NAME = "Steam Deck Controller"
-DESKTOP_PAD_NAME = "Microsoft X-Box 360 pad 0"
+DESKTOP_PAD_NAME = "Steam Virtual Gamepad"
 
 # Kept in step with the Xenia entry's `saves` by a test, for the reason above.
 _XENIA_CONTENT = os.path.join(".local", "share", "Xenia", "content")

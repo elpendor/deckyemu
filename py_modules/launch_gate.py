@@ -433,6 +433,28 @@ _FIRMWARE_TEST = r"""if [ -z "$_dke_missing" ] && [ -z "${_dke_ok:-}" ] && [ -r 
 fi"""
 
 
+#: On a desktop, a controller Steam Input does not wrap. Every emulator's
+#: bindings there name Steam's virtual pads (`emulators._desktop_pads`), which
+#: exist only while Steam Input wraps the controllers, and a game Steam left
+#: on its default may get the controller unwrapped: an 8BitDo reached Dolphin
+#: as itself and no button worked. So a launch with a pad plugged in and no
+#: virtual one stops and the panel offers to turn Steam Input on. Steam makes
+#: the virtual pads as the game starts, so they get two seconds to appear. No
+#: pad at all is somebody on a keyboard, and nothing to stop for.
+_STEAM_INPUT_TEST = r"""if [ -z "$_dke_missing" ] && [ -z "${_dke_ok:-}" ] \
+    && grep -q '^H: Handlers=.*js[0-9]' /proc/bus/input/devices 2>/dev/null; then
+  _dke_tries=0
+  until grep -q 'Vendor=28de Product=11ff' /proc/bus/input/devices 2>/dev/null; do
+    _dke_tries=$((_dke_tries + 1))
+    if [ "$_dke_tries" -gt 10 ]; then
+      _dke_missing='steaminput'
+      break
+    fi
+    sleep 0.2
+  done
+fi"""
+
+
 def _firmware_test(key):
     """The shell that stops a game whose recorded BIOS or keys are gone."""
     import firmware_check
@@ -447,7 +469,9 @@ def preflight(rom_path, emulator, install, core_path, title_id="",
 
     With `title_id` (Vita3K) there is no ROM file to test. `flatpak` adds
     the graphics driver check, see `_DRIVER_TEST`. `firmware_key`, the
-    emulator's id or the core's, adds the check for its BIOS and keys.
+    emulator's id or the core's, adds the check for its BIOS and keys. A
+    standalone emulator on a desktop gets the Steam Input check
+    (`_STEAM_INPUT_TEST`); RetroArch there reads the pads itself.
     """
     tests = []
     if rom_path and not title_id:
@@ -467,6 +491,9 @@ def preflight(rom_path, emulator, install, core_path, title_id="",
     if flatpak:
         tests.append(_driver_test())
 
+    if emulator and not hardware.detect()["deck"]:
+        tests.append(_STEAM_INPUT_TEST)
+
     if not tests:
         return ""
     return (_LAUNCH_PREFLIGHT
@@ -477,7 +504,8 @@ def preflight(rom_path, emulator, install, core_path, title_id="",
 def take_missing(app_id):
     """Which piece this game's launcher could not find: (kind, name, what).
 
-    `kind` is "rom", "emulator", "driver", "firmware" or ""; `name` is the
+    `kind` is "rom", "emulator", "driver", "firmware", "steaminput" or "";
+    `name` is the
     emulator's name as the launcher recorded it, or the system's NVIDIA driver
     version for "driver"; `what` is the missing BIOS or key for "firmware".
     Consumed by reading, and expires.
@@ -495,7 +523,7 @@ def take_missing(app_id):
         except OSError:
             pass
     kind = lines[0].strip() if lines else ""
-    if not fresh or kind not in ("rom", "emulator", "driver", "firmware"):
+    if not fresh or kind not in ("rom", "emulator", "driver", "firmware", "steaminput"):
         return "", "", ""
     # Capped, as they go straight into a sentence on screen.
     return (kind, (lines[1].strip()[:80] if len(lines) > 1 else ""),

@@ -17,12 +17,14 @@ import plugin_base
 import emulators
 import fileserver
 import findfiles
+import hardware
 import launch_gate
 import launchdiag
 import launchers
 import libretro_meta
 import ra_cores
 import romshelf
+import steam_shortcuts
 import store
 import vita_games
 
@@ -429,6 +431,14 @@ class Shortcuts(plugin_base.PluginContext):
         if others == launch_gate.GAME_MODE_BOUNCE:
             return {"bounced": False, "game_mode": True, "others": ""}
         return {"bounced": bool(others), "others": others}
+
+    async def steam_input_wanted(self) -> dict:
+        """Our games to turn Steam Input on for: on a desktop, those Steam
+        left on its default (`steam_shortcuts.steam_input_wanted`). None on a
+        Deck, whose own controller Steam always wraps."""
+        if hardware.detect()["deck"]:
+            return {"app_ids": []}
+        return {"app_ids": await self._run(steam_shortcuts.steam_input_wanted)}
 
     async def approve_launch(self, app_id: int) -> dict:
         """Let this game past the gate once, because the user said so."""

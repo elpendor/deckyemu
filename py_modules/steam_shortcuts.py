@@ -23,6 +23,7 @@ file underneath a running Steam would be overwritten at best.
 """
 
 import os
+import re
 import struct
 
 import appenv
@@ -156,3 +157,55 @@ def ours():
                 }
             )
     return found
+
+
+#: Steam Input for one game, as Steam's own setting writes it into
+#: `localconfig.vdf`: off, the global default, or on. Read off the values
+#: Steam's app properties offer (`SetThirdPartyControllerConfiguration`).
+STEAM_INPUT_OFF, STEAM_INPUT_DEFAULT, STEAM_INPUT_ON = 0, 1, 2
+
+#: One app's block in `localconfig.vdf`, which is text VDF. Keyed by the app
+#: id, signed for a shortcut's: Steam writes 2411872935 as -1883094361 in
+#: some places and unsigned in others, so both are matched.
+_APP_BLOCK = re.compile(r'"(-?\d+)"\s*\{([^{}]*)\}')
+_STEAM_INPUT = re.compile(r'"UseSteamControllerConfig"\s+"(\d+)"')
+
+
+def steam_input_settings():
+    """{app id: Steam Input setting} for every app a user set one for.
+
+    Read from each account's `localconfig.vdf`. An app missing from it is on
+    Steam's default, the same as `STEAM_INPUT_DEFAULT`.
+    """
+    found = {}
+    for path in findfiles.under_each(
+            os.path.join(sysenv.steam_dir(), "userdata"), "config", "localconfig.vdf"):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError as error:
+            appenv.logger.warning("Could not read %s: %s", path, error)
+            continue
+        for match in _APP_BLOCK.finditer(text):
+            setting = _STEAM_INPUT.search(match.group(2))
+            if setting:
+                found[int(match.group(1)) & 0xFFFFFFFF] = int(setting.group(1))
+    return found
+
+
+def steam_input_wanted():
+    """The app ids of our shortcuts whose Steam Input is not on and was not
+    turned off by somebody: those Steam left on its default.
+
+    On a desktop every emulator's bindings name Steam's virtual pads
+    (`emulators._desktop_pads`), and Steam's default leaves a controller
+    unwrapped -- an 8BitDo on a desktop reached Dolphin as itself, and no
+    button did anything. One turned off on purpose stays off.
+    """
+    settings = steam_input_settings()
+    # Not the shortcut that opens an emulator's own window, whose layout is
+    # set up for that window.
+    return sorted({one["app_id"] for one in ours() if one["app_id"]
+                   and one["title"] != launchers.SETUP_SHORTCUT_TITLE
+                   and settings.get(one["app_id"], STEAM_INPUT_DEFAULT)
+                   == STEAM_INPUT_DEFAULT})

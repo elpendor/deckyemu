@@ -27,6 +27,7 @@ const launchMissing = vi.fn();
 const showGameModeSetup = vi.fn();
 const showDriverUpdate = vi.fn();
 const showMissingFirmware = vi.fn();
+const showSteamInputOff = vi.fn();
 
 vi.mock("./LaunchConflictModal", () => ({
   showLaunchConflict: (...args: unknown[]) => showLaunchConflict(...args),
@@ -43,6 +44,10 @@ vi.mock("./MissingPieceModal", () => ({
 // And the one that says a BIOS or key DeckyEmu installed is gone.
 vi.mock("./MissingFirmwareModal", () => ({
   showMissingFirmware: (...args: unknown[]) => showMissingFirmware(...args),
+}));
+// And the one a desktop shows when Steam Input is off for the game.
+vi.mock("./SteamInputOffModal", () => ({
+  showSteamInputOff: (...args: unknown[]) => showSteamInputOff(...args),
 }));
 // And the one that offers the NVIDIA driver update.
 vi.mock("./DriverUpdateModal", () => ({
@@ -66,8 +71,11 @@ const { watchLaunches, namedFromIds } = await import("./launchGate");
 const OURS = { app_id: 100, title: "Donkey Kong Country", core_id: "emu:shadps4" };
 
 /** A Steam with `running` up, recording every launch it is asked for. */
+let steamInput: [number, number][] = [];
+
 function installSteam(running: { appid: number; display_name: string }[] = []) {
   const launched: string[] = [];
+  steamInput = [];
   (globalThis as Record<string, unknown>).appStore = {
     GetAppOverviewByAppID: (appId: number) => ({ appid: appId, gameid: `gid-${appId}` }),
     GetAppOverviewByGameID: (gameId: string) => ({ appid: Number(gameId.replace("gid-", "")) }),
@@ -76,6 +84,8 @@ function installSteam(running: { appid: number; display_name: string }[] = []) {
   (globalThis as Record<string, unknown>).SteamClient = {
     Apps: {
       RunGame: (gameId: string) => launched.push(gameId),
+      SetThirdPartyControllerConfiguration: (appId: number, setting: number) =>
+        steamInput.push([appId, setting]),
       RegisterForGameActionStart: (cb: (a: number, g: string, s: string) => void) => {
         fire = cb;
         return { unregister: () => (fire = null) };
@@ -95,7 +105,7 @@ const settle = async () => {
 beforeEach(() => {
   for (const spy of [showLaunchConflict, launchBounced, approveLaunch, addedGame,
                      launchNoticesForGame, showFixNotice, showMissingPiece,
-                     launchMissing, showGameModeSetup, showDriverUpdate]) {
+                     launchMissing, showGameModeSetup, showDriverUpdate, showSteamInputOff]) {
     spy.mockReset();
   }
   addedGame.mockReturnValue(undefined);
@@ -363,6 +373,32 @@ describe("a game whose file or emulator has gone", () => {
     await settle();
     expect(approveLaunch).toHaveBeenCalledWith(100);
     expect(launched).toEqual(["gid-100", "gid-100"]);
+  });
+
+  it("offers to turn Steam Input on when a desktop's pad is not Steam's", async () => {
+    const launched = installSteam();
+    addedGame.mockReturnValue(OURS);
+    launchMissing.mockResolvedValue({ missing: "steaminput", name: "Dolphin" });
+    watchLaunches();
+    fire!(1, "gid-100", "LaunchApp");
+    await settle();
+
+    expect(showMissingPiece).not.toHaveBeenCalled();
+    const offer = showSteamInputOff.mock.calls[0][0];
+    expect([offer.title, offer.emulator]).toEqual([OURS.title, "Dolphin"]);
+
+    // Turned on for this game, as Steam's own menu does, then started.
+    offer.onTurnOn();
+    await settle();
+    expect(steamInput).toEqual([[100, 2]]);
+    expect(approveLaunch).not.toHaveBeenCalled();
+    expect(launched).toEqual(["gid-100"]);
+
+    // Start anyway gets past the launcher's check once, and changes nothing.
+    offer.onStartAnyway();
+    await settle();
+    expect(approveLaunch).toHaveBeenCalledWith(100);
+    expect(steamInput).toEqual([[100, 2]]);
   });
 
   it("stays quiet when nothing is missing", async () => {

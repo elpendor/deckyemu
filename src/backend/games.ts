@@ -960,9 +960,16 @@ export const approveLaunch = callable<[appId: number], { ok: boolean }>("approve
  * knows what is on the disk, and a dialog built from this side's own guess could
  * appear over a game that started perfectly well.
  */
+/** Our games on a desktop Steam left on its Steam Input default, to turn on. */
+export const steamInputWanted = callable<[], { app_ids: number[] }>("steam_input_wanted");
+
 export const launchMissing = callable<
   [appId: number],
-  { missing: "" | "rom" | "emulator" | "driver" | "firmware"; name: string; what?: string }
+  {
+    missing: "" | "rom" | "emulator" | "driver" | "firmware" | "steaminput";
+    name: string;
+    what?: string;
+  }
 >("launch_missing");
 
 /**

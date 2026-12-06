@@ -6,8 +6,35 @@
  * shortcuts.vdf on the backend and why `shortcutExists` can only answer whether
  * something exists under an id, not whether it is still the right game.
  */
+import { device } from "../device";
 import { appStore, collectionStore, steamClient, waitForOverview } from "./client";
 import { pinGamepadLayout } from "./layout";
+
+/** Steam Input's "on" in a game's controller properties, as Steam's own menu
+ * sets it: 0 off, 1 Steam's default, 2 on. */
+const STEAM_INPUT_ON = 2;
+
+/**
+ * Turn Steam Input on for one game. Returns whether Steam took the call.
+ *
+ * On a desktop every emulator binds Steam's virtual pads, which exist only
+ * while Steam Input wraps the controllers, and Steam's default leaves many
+ * unwrapped: an 8BitDo reached Dolphin as itself and no button worked. See
+ * `emulators._desktop_pads` on the backend.
+ */
+export function turnOnSteamInput(appId: number): boolean {
+  const apps = steamClient()?.Apps as
+    | { SetThirdPartyControllerConfiguration?: (appId: number, setting: number) => void }
+    | undefined;
+  if (typeof apps?.SetThirdPartyControllerConfiguration !== "function") return false;
+  try {
+    apps.SetThirdPartyControllerConfiguration(appId, STEAM_INPUT_ON);
+    return true;
+  } catch (error) {
+    console.error("[deckyemu] could not turn Steam Input on", appId, error);
+    return false;
+  }
+}
 
 export interface CreateShortcutArgs {
   title: string;
@@ -64,6 +91,8 @@ export async function createShortcut(args: CreateShortcutArgs): Promise<number> 
   // on the answer -- making the caller hold for a couple of seconds would buy
   // only a return value nobody reads. See layout.ts for what it is repairing.
   void pinGamepadLayout(appId, 8, args.layout ?? "");
+  // A Deck's own controller is always Steam Input's; a desktop's may not be.
+  if (device() === "PC") turnOnSteamInput(appId);
 
   return appId;
 }
