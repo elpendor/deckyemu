@@ -181,7 +181,7 @@ try:
     check("is an OSError, which the restore counts and goes past", _raised, "OSError")
     check("and marks the device gone, so the rest fail at once", _gone.lost, True)
     check("and the restore says so", fullbackup._failed_note(3, True).startswith(
-        "The other device stopped sending, so 3 file(s)"), True)
+        "The other device stopped sending, so 3 files didn't arrive"), True)
 
     section("restoring from it, picking one game")
     _become(_receiver)

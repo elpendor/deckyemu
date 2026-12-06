@@ -453,6 +453,9 @@ try:
     _only = fullbackup.restore(_with_emus, merge=True, games=["3300000001"])
     check("a RetroArch game alone brings no emulator, and keeps this list",
           (_only["emulators"], _emus()), ([], (["mine"], [])))
+    _again = fullbackup.restore(_with_emus, merge=True, games=["3300000001"])
+    check("a game already here as it is is said to be, not skipped in silence",
+          "Genesis was already on this" in _again["error"], True)
     check("this machine's record of its emulators' settings stays",
           json.load(open(_setup_state)), {"mine": {"v": "here"}, "dolphin": {"v": "here"}})
     fullbackup.restore(_with_emus, merge=True, games=["3300000002"])

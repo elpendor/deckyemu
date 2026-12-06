@@ -1747,11 +1747,19 @@ def _newer_here(info, target):
         return False
 
 
+def _counted(count, one, many):
+    """`one` for 1, else `many` with the count put in: "1 file was" against
+    "3 files were"."""
+    return one if count == 1 else many % count
+
+
 def _failed_note(failed, lost):
     if lost:
-        return ("The other device stopped sending, so %d file(s) didn't arrive. Send "
-                "again and bring over the rest." % failed)
-    return "%d file(s) could not be restored." % failed
+        return ("The other device stopped sending, so %s. Send again and bring over "
+                "the rest." % _counted(failed, "1 file didn't arrive",
+                                       "%d files didn't arrive"))
+    return _counted(failed, "1 file could not be restored.",
+                    "%d files could not be restored.")
 
 
 def restore(path, progress=None, keep=True, merge=False, parts=None, games=None):
@@ -1785,8 +1793,8 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
         # the same system, but in another file stays as this machine's copy:
         # bringing the other over made the game twice, in Steam and on disk.
         already = _already_here(bundle, manifest) if merge else set()
+        owned = _games_in(bundle, library_before, _old_home(manifest, bundle))
         if already:
-            owned = _games_in(bundle, library_before, _old_home(manifest, bundle))
             going = {name for key in already for name in owned.get(key, [])}
             allowed = {name for name in allowed if name not in going}
             dropped = set(dropped) | already
@@ -1802,6 +1810,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
         said = [0.0]
         _cancel.clear()
         counts = {"written": 0, "failed": 0, "same": 0, "kept_files": 0}
+        same = set()
 
         def put(placed, keep_here=False):
             for info, target in placed:
@@ -1811,6 +1820,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                 # game you have would otherwise be sent again in full.
                 if _same_file(info, target) or have.get(info.filename) == info.file_size:
                     counts["same"] += 1
+                    same.add(info.filename)
                     done[0] += info.file_size
                     continue
                 # Added to this machine, its own copy of a game file or
@@ -1924,23 +1934,43 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                                    "so they were left off: %%s.") % len(absent))
                      % ", ".join(absent))
     if nowhere:
-        notes.append(hardware.say("%d file(s) had no place on this Deck, so they were left out.")
-                     % len(nowhere))
+        notes.append(hardware.say(_counted(
+            len(nowhere), "1 file had no place on this Deck, so it was left out.",
+            "%d files had no place on this Deck, so they were left out.")))
+    # A game whose every file was here already, as it is: nothing came for
+    # it, and without a word the transfer read as having skipped it.
+    unchanged = []
+    for key, members in owned.items():
+        coming = [name for name in members if name in allowed]
+        if coming and all(name in same for name in coming):
+            unchanged.append((library_before.get(key) or {}).get("title") or "Game")
+    if unchanged:
+        unchanged.sort()
+        notes.append(hardware.say(
+            "%s was already on this Deck, so it wasn't copied again." % unchanged[0]
+            if len(unchanged) == 1 else
+            "%d games were already on this Deck, so they weren't copied again: %s."
+            % (len(unchanged), ", ".join(unchanged))))
     if already:
         names = sorted((library_before.get(key) or {}).get("title") or "Game"
                        for key in already)
-        notes.append(hardware.say("%d game(s) were already on this Deck in another file, "
-                                  "so this Deck's copy was kept: %s.")
-                     % (len(names), ", ".join(names)))
+        notes.append(hardware.say(
+            "%s was already on this Deck in another file, so this Deck's copy was kept."
+            % names[0] if len(names) == 1 else
+            "%d games were already on this Deck in other files, so this Deck's copies were "
+            "kept: %s." % (len(names), ", ".join(names))))
     if counts.get("kept_files"):
-        notes.append(hardware.say("%d file(s) on this Deck differed from the ones coming, "
-                                  "so this Deck's were kept.") % counts["kept_files"])
+        notes.append(hardware.say(_counted(
+            counts["kept_files"],
+            "1 file on this Deck differed from the one coming, so this Deck's was kept.",
+            "%d files on this Deck differed from the ones coming, so this Deck's were kept.")))
     if counts.get("newer_here"):
-        notes.append(hardware.say("%d save(s) on this Deck were newer, so they were kept.")
-                     % counts["newer_here"])
+        notes.append(hardware.say(_counted(
+            counts["newer_here"], "1 save on this Deck was newer, so it was kept.",
+            "%d saves on this Deck were newer, so they were kept.")))
     if kept:
         notes.append(hardware.say("The saves it replaced are under Restore saves, in This Deck "
-                     "- earlier copies."))
+                     "\u2014 earlier copies."))
     return {"ok": failed == 0, "written": written, "failed": failed,
             "nowhere": len(nowhere), "kept": kept, "missing": absent,
             "emulators": None if used is None else sorted(used),
