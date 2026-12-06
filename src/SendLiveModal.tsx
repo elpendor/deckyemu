@@ -38,6 +38,7 @@ export function SendLiveModal({ closeModal }: { closeModal?: () => void }) {
   const [address, setAddress] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState<LiveSendStatus>({ running: false });
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     const letSleep = keepAwake();
@@ -59,11 +60,14 @@ export function SendLiveModal({ closeModal }: { closeModal?: () => void }) {
     const timer = window.setInterval(() => {
       liveSendStatus()
         .then((now) => {
-          if (!stopped) setStatus(now);
+          if (stopped) return;
+          setStatus(now);
+          setUnread(0);
         })
-        .catch((statusError) =>
-          logError("could not read the sending status", statusError),
-        );
+        .catch((statusError) => {
+          logError("could not read the sending status", statusError);
+          if (!stopped) setUnread((count) => count + 1);
+        });
     }, 1000);
     return () => {
       stopped = true;
@@ -77,7 +81,9 @@ export function SendLiveModal({ closeModal }: { closeModal?: () => void }) {
 
   const sent = status.sent ?? 0;
   let state: string;
-  if (status.finished) state = `Done. ${status.peer} has everything it picked.`;
+  // A few seconds of no answer: what was shown may no longer be so.
+  if (unread >= 3) state = "Can't tell how sending is going. Keep this open.";
+  else if (status.finished) state = `Done. ${status.peer} has everything it picked.`;
   else if (status.locked)
     state = "Too many wrong codes. Close this and send again.";
   else if (status.peer && sent > 0)

@@ -183,7 +183,7 @@ export function RestoreEverythingModal({
   transfer = false,
 }: {
   closeModal?: () => void;
-  /** Get from another Deck or PC: the same restore, read live off the other
+  /** Receive from another Deck or PC: the same restore, read live off the other
    *  device, with no backup to pick and worded as the move it is. */
   transfer?: boolean;
 }) {
@@ -395,7 +395,7 @@ export function RestoreEverythingModal({
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
       <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "8px" }}>
-        {transfer ? "Get from another Deck or PC" : "Restore an archive"}
+        {transfer ? "Receive from another Deck or PC" : "Restore an archive"}
       </div>
 
       {drives !== null && !running && !transfer && (

@@ -30,7 +30,7 @@ const PARTS: { id: string; label: string; note?: string }[] = [
   { id: "emulators", label: "Emulators", note: "Reinstalled if left out" },
   { id: "firmware", label: "BIOS and firmware" },
   { id: "settings", label: "Settings and games" },
-  { id: "signins", label: "Cloud sign-ins", note: "Login tokens, keep the archive safe" },
+  { id: "signins", label: "Cloud sign-ins", note: "Sign-in tokens. Keep the archive private" },
 ];
 
 /**

@@ -479,7 +479,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
           // Named, because the file going is a thing that happened to something
           // of theirs. Silence reads as "where did my backup go".
           if (result.removed) parts.push(`the backup was removed from this ${device()}`);
-          if (result.kept) parts.push(`what was replaced is under ${thisDeck()} - earlier copies`);
+          if (result.kept) parts.push(`what was replaced is under ${thisDeck()} — earlier copies`);
           toaster.toast({ title: "Saves restored", body: parts.join(", ") + "." });
           closeModal?.();
         })
@@ -509,7 +509,7 @@ export function RestoreSavesModal({ closeModal }: Props) {
             : `${overwritten === 1 ? "1 save file" : `${overwritten} save files`} on this ${device()} will be overwritten. ` +
               (chosen?.kind === "cloud"
                 ? "Keeping a copy first puts them in your storage under earlier copies"
-                : `Keeping a copy first puts them under ${thisDeck()} - earlier copies`) +
+                : `Keeping a copy first puts them under ${thisDeck()} — earlier copies`) +
               ", where you can get them back. Replacing without one cannot be undone."
         }
         {...(overwritten > 0

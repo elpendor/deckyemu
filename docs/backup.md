@@ -16,7 +16,7 @@ needs room for one.
    (or **Send to another Deck or PC** under **Live transfer** on the Library
    tab). It shows a six-digit code. Keep that dialog open.
 2. On the device you're moving to, press **Receive** under **Add a game**
-   (or **Get from another Deck or PC** on the Library tab). The other
+   (or **Receive from another Deck or PC** on the Library tab). The other
    device shows up in the list after a few seconds. Pick it and type the
    code.
 3. Choose what to bring over, as for [a restore](#restoring): parts, and

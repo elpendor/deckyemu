@@ -35,6 +35,7 @@ import { ownedCollectionMatcher } from "./collectionMatch";
 import { callWithRetry } from "./timeout";
 import { logError } from "./logError";
 import { openModal } from "./modalStack";
+import { plural } from "./plural";
 import { ScrollList, ScrollRow } from "./ScrollList";
 
 interface Props {
@@ -318,8 +319,8 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
       key: "broken",
       title: "Games that can no longer launch",
       detail:
-        `${broken.length} game(s) have lost their ROM or their launcher script. If another ` +
-        `Deck or PC has them, Get from another Deck or PC brings their files back instead. ` +
+        `${plural(broken.length, "game")} ${broken.length === 1 ? "has" : "have"} lost their ROM or their launcher script. If another ` +
+        `Deck or PC has them, Receive from another Deck or PC brings their files back instead. ` +
         `Removing takes the Steam shortcut and the record; the ROM, if it is still there, stays.`,
       items: broken.map(
         (entry) => `${entry.title || entry.app_id} — ${entry.reasons.join(" and ")}`,
@@ -412,8 +413,8 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
       key: "moved-games",
       title: "Games pointed at another device",
       detail:
-        `${moved.length} game(s) came from another Deck or PC and still carry the Steam id ` +
-        `they had there, so editing them or their artwork from here misses this ${device()}'s ` +
+        `${plural(moved.length, "game")} came from another Deck or PC and still ` +
+        `${moved.length === 1 ? "carries" : "carry"} the Steam id they had there, so editing them or their artwork from here misses this ${device()}'s ` +
         `shortcut. Fixing points each record at the shortcut it has here. Nothing is removed.`,
       items: moved.map((item) => item.title || item.launcher),
       action: `Fix ${moved.length}`,
@@ -423,7 +424,7 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
           const result = await fullRestoreRekey(Number(item.entry_id), item.app_id);
           if (result.ok) fixed += 1;
         }
-        return `${fixed} of ${moved.length} game(s) now point at this ${device()}'s shortcut.`;
+        return `${fixed} of ${plural(moved.length, "game")} now ${fixed === 1 ? "points" : "point"} at this ${device()}'s shortcut.`;
       },
     });
   }
@@ -619,7 +620,7 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
         `${gone.map((entry) => `${entry.tag} (${entry.appIds.length})`).join(", ")} — ` +
         `games whose shortcut is gone from every device but are still listed in ` +
         `these collections. A collection left with no games is deleted.`,
-      items: gone.map((entry) => `${entry.appIds.length} removed game(s) in ${entry.tag}`),
+      items: gone.map((entry) => `${plural(entry.appIds.length, "removed game")} in ${entry.tag}`),
       action: `Take ${count} out`,
       run: async () => {
         const { pruned, deleted } = await pruneStaleCollections(gone);

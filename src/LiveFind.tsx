@@ -38,7 +38,12 @@ export function LiveFind({
         .then((result) => {
           if (!stopped) setDevices(result.devices);
         })
-        .catch((error) => logError("could not look for devices", error))
+        .catch((error) => {
+          logError("could not look for devices", error);
+          // Said as nothing found, with the address to type, rather than
+          // "Looking" for good.
+          if (!stopped) setDevices((now) => now ?? []);
+        })
         .finally(() => {
           if (!stopped) timer = window.setTimeout(look, 3000);
         });
@@ -66,7 +71,7 @@ export function LiveFind({
   if (devices === null) {
     return (
       <>
-        <div style={NOTE}>Looking on this network…</div>
+        <div style={NOTE}>Looking on this network...</div>
         {typed}
       </>
     );
@@ -75,8 +80,8 @@ export function LiveFind({
     return (
       <>
         <div style={NOTE}>
-          Nothing found yet. On the other Deck or PC, press Send to another Deck
-          or PC in DeckyEmu's Library tab. Both need to be on the same network.
+          Nothing found yet. On the other Deck or PC, press Send under Add a
+          game in DeckyEmu. Both need to be on the same network.
         </div>
         {typed}
       </>
@@ -186,7 +191,7 @@ function LiveCodeModal({
         style={{ display: "flex", gap: "8px", marginTop: "12px" }}
       >
         <DialogButtonPrimary disabled={busy} onClick={connect}>
-          {busy ? "Connecting…" : "Connect"}
+          {busy ? "Connecting..." : "Connect"}
         </DialogButtonPrimary>
         <DialogButton onClick={() => closeModal?.()}>Cancel</DialogButton>
       </Focusable>

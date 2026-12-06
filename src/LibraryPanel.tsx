@@ -625,7 +625,7 @@ export function LibraryPanel({ onRefresh }: Props) {
             onClick={() => openModal(<RestoreEverythingModal transfer />)}
             description="Pick what to bring from another Deck or PC on your network."
           >
-            Get from another Deck or PC
+            Receive from another Deck or PC
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
