@@ -1471,6 +1471,24 @@ def _keep_emulators(target, used, before):
         jsonstore.write_json(target, kept, private=True)
 
 
+def _keep_setup_state(target, used, before):
+    """Put back this machine's record of the settings it wrote into its
+    emulators, with the other machine's only for the `used` ones this one has
+    no record of. The other's records are of its own config files: here they
+    marked every emulator out of date, and each was set up again."""
+    here = before if isinstance(before, dict) else {}
+    try:
+        with open(target, encoding="utf-8") as handle:
+            there = json.load(handle)
+    except (OSError, ValueError):
+        there = {}
+    merged = dict(here)
+    if isinstance(there, dict):
+        merged.update({key: value for key, value in there.items()
+                       if key in used and key not in here})
+    jsonstore.write_json(target, merged, sort_keys=True)
+
+
 def _library_of(bundle):
     try:
         library = json.loads(bundle.read("settings/library.json"))
@@ -1850,6 +1868,9 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
             emulators_file = os.path.join(appenv.SETTINGS_DIR, "emulators.json")
             if used is not None and any(target == emulators_file for _, target in placed):
                 _keep_emulators(emulators_file, used, before.get(emulators_file))
+            setup_file = os.path.join(appenv.SETTINGS_DIR, "emulator_setup.json")
+            if used is not None and any(target == setup_file for _, target in placed):
+                _keep_setup_state(setup_file, used, before.get(setup_file))
             settings_file = os.path.join(appenv.SETTINGS_DIR, "settings.json")
             if any(target == settings_file for _, target in placed):
                 _keep_machine_keys(before.get(settings_file), settings_file)
@@ -1937,10 +1958,11 @@ def emulator_present(entry):
     return bool(emu_install.installed_appimage(entry["id"]))
 
 
-def still_to_do(only=None):
-    """What a restore leaves: emulators to reinstall, and whether RetroArch is
-    needed. Read from the restored settings. `only` limits the emulators to
-    those ids: the ones a restore of some games brought."""
+def still_to_do(only=None, games=None):
+    """What a restore leaves: emulators to reinstall, whether RetroArch is
+    needed, and the games to add back to Steam. Read from the restored
+    settings. After a restore of some `games`, only those, and `only` the
+    emulators they start in."""
     import emulator_catalog
     import emulators
     import ra_detect
@@ -1960,7 +1982,8 @@ def still_to_do(only=None):
                    for entry in library.values() if entry.get("core_id"))
     return {"emulators": missing,
             "retroarch": libretro and not ra_detect.detect(),
-            "games": sorted(int(key) for key in library if str(key).isdigit()),
+            "games": sorted(int(key) for key in library if str(key).isdigit()
+                            and (games is None or str(key) in {str(g) for g in games})),
             "firmware": firmware_to_install(library)}
 
 

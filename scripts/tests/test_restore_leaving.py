@@ -185,6 +185,7 @@ try:
     _here()
     _, done = restore(True, ["201"])
     check("nor is it installed for that game", (done[2] or {}).get("emulators"), [])
+    check("and only that game is added back to Steam", (done[2] or {}).get("games"), [201])
 finally:
     emulators_module.list_emulators, fullbackup.emulator_present = _real[0], _real[1]
     plugin._set_up_emulator = _real[2]

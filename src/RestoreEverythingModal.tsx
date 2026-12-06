@@ -147,7 +147,10 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
     await rebuildLaunchers();
   });
 
-  const lost = games.filter((game) => !shortcutExists(game.app_id));
+  // Only the games restored: one already here and missing from Steam is not
+  // this restore's to add, and counted in, it made "1/4" of two games picked.
+  const restored = new Set(todo.games);
+  const lost = games.filter((game) => restored.has(game.app_id) && !shortcutExists(game.app_id));
   for (const [index, game] of lost.entries()) {
     await attempt(`Adding games to Steam ${index + 1}/${lost.length}`, async () => {
       const { appId } = await createOrReuseShortcut({

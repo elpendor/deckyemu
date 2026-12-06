@@ -424,6 +424,9 @@ try:
     _emu_list = os.path.join(appenv.SETTINGS_DIR, "emulators.json")
     _emu_before = open(_emu_list).read() if os.path.exists(_emu_list) else None
     _drop(_emu_list, json.dumps([{"id": "mine"}]))
+    _setup_state = os.path.join(appenv.SETTINGS_DIR, "emulator_setup.json")
+    _setup_before = open(_setup_state).read() if os.path.exists(_setup_state) else None
+    _drop(_setup_state, json.dumps({"mine": {"v": "here"}, "dolphin": {"v": "here"}}))
     _with_emus = os.path.join(TMP, "with-emulators.zip")
     with zipfile.ZipFile(_with_emus, "w") as _bundle:
         _bundle.writestr(fullbackup.MANIFEST, json.dumps(
@@ -435,6 +438,8 @@ try:
                            "rom_path": "/home/deck/deckyemu/roms/psvita/V.vpk"}}))
         _bundle.writestr("settings/emulators.json", json.dumps(
             [{"id": "vita3k"}, {"id": "shipwright"}]))
+        _bundle.writestr("settings/emulator_setup.json", json.dumps(
+            {"dolphin": {"v": "there"}, "vita3k": {"v": "there"}}))
         _bundle.writestr("roms/genesis/G.md", "g")
         _bundle.writestr("roms/psvita/V.vpk", "v")
         _bundle.writestr("emulators/vita3k/Vita3K.AppImage", "app")
@@ -448,9 +453,14 @@ try:
     _only = fullbackup.restore(_with_emus, merge=True, games=["3300000001"])
     check("a RetroArch game alone brings no emulator, and keeps this list",
           (_only["emulators"], _emus()), ([], (["mine"], [])))
+    check("this machine's record of its emulators' settings stays",
+          json.load(open(_setup_state)), {"mine": {"v": "here"}, "dolphin": {"v": "here"}})
     fullbackup.restore(_with_emus, merge=True, games=["3300000002"])
     check("a Vita game brings Vita3K and nothing else",
           _emus(), (["mine", "vita3k"], ["vita3k"]))
+    check("and the record for Vita3K alone",
+          json.load(open(_setup_state)), {"mine": {"v": "here"}, "dolphin": {"v": "here"},
+                                          "vita3k": {"v": "there"}})
     check("every game brings every emulator",
           fullbackup.restore(_with_emus, merge=True)["emulators"], None)
     check("all of the list then", _emus()[0], ["mine", "shipwright", "vita3k"])
@@ -460,6 +470,10 @@ try:
         os.remove(_emu_list)
     else:
         _drop(_emu_list, _emu_before)
+    if _setup_before is None:
+        os.remove(_setup_state)
+    else:
+        _drop(_setup_state, _setup_before)
     _drop(_library_path, _library_kept)
 
     _clear()

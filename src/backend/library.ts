@@ -925,7 +925,10 @@ export const cancelFullBackup = callable<[], { ok: boolean }>("cancel_full_backu
 export interface RestoreTodo {
   emulators: { id: string; name: string }[];
   retroarch: boolean;
-  /** Every restored game's app id; the panel checks which Steam is missing. */
+  /**
+   * The restored games' app ids, only the picked ones after a restore of
+   * some; the panel adds back those Steam is missing.
+   */
   games: number[];
   /**
    * Games this machine had that the restore no longer lists. Their launchers

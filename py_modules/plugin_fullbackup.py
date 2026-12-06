@@ -194,7 +194,7 @@ class FullBackup(plugin_base.PluginContext):
                 await self._run(os.remove, path)
             if live:
                 await self._run(livetransfer.finished, path)
-            todo = dict(await self._run(fullbackup.still_to_do, only), leaving=left)
+            todo = dict(await self._run(fullbackup.still_to_do, only, games), leaving=left)
             await appenv.emit("full_restore_done", bool(result.get("ok")),
                               result.get("error") or "", todo)
 
