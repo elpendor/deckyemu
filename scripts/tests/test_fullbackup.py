@@ -461,9 +461,10 @@ try:
     fullbackup.restore(_with_emus, merge=True, games=["3300000002"])
     check("a Vita game brings Vita3K and nothing else",
           _emus(), (["mine", "vita3k"], ["vita3k"]))
-    check("and the record for Vita3K alone",
-          json.load(open(_setup_state)), {"mine": {"v": "here"}, "dolphin": {"v": "here"},
-                                          "vita3k": {"v": "there"}})
+    # The other machine's record is of its own config, which never comes:
+    # Vita3K is set up here as a fresh install would be.
+    check("and no record of Vita3K's settings comes with it",
+          json.load(open(_setup_state)), {"mine": {"v": "here"}, "dolphin": {"v": "here"}})
     check("every game brings every emulator",
           fullbackup.restore(_with_emus, merge=True)["emulators"], None)
     check("all of the list then", _emus()[0], ["mine", "shipwright", "vita3k"])

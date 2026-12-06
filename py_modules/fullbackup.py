@@ -988,14 +988,17 @@ _USER_FOLDERS = ("roms", "games", "patches", "updates-dlc", "firmware", "emulato
 ART_DIR = os.path.join(appenv.DATA_DIR, "restored-art")
 
 
-def _destinations(bundle, saves, keep_machine=False, allowed=None, external=None):
+def _destinations(bundle, saves, allowed=None, external=None):
     """([(member, local path)], [members with no place here]).
 
     Everything but saves, or only saves: those are placed once the restored
     settings have brought back the emulators they belong to. With
-    `keep_machine` (a merge), a file `saves_machine` names that this machine
-    already has is left as it is: it is this machine's screen or pad. With
-    `allowed`, only those members (`_selection`).
+    A file `saves_machine` names is never placed: it is the screen, pad or
+    renderer of the machine that made the backup. It stays in the archive, and
+    this machine keeps its own, or has the emulator write one. A Deck's
+    Dolphin pads placed on a PC bound a pad that was not there, and two Decks,
+    or the same one before a reset, differ in screen, dock and controller too.
+    With `allowed`, only those members (`_selection`).
     """
     landing = {}
     under: dict = {}
@@ -1044,8 +1047,7 @@ def _destinations(bundle, saves, keep_machine=False, allowed=None, external=None
                 source, root = hit
                 one = savedata.file_root(root, source) or under[(emulator, segment)] == [segment]
                 target = savedata._safe_member(os.path.dirname(root) if one else root, inside)
-                if (keep_machine and target and os.path.exists(target)
-                        and savedata.kept_here(source, inside)):
+                if savedata.kept_here(source, inside):
                     continue
         if target:
             placed.append((info, target))
@@ -1471,22 +1473,13 @@ def _keep_emulators(target, used, before):
         jsonstore.write_json(target, kept, private=True)
 
 
-def _keep_setup_state(target, used, before):
+def _keep_setup_state(target, before):
     """Put back this machine's record of the settings it wrote into its
-    emulators, with the other machine's only for the `used` ones this one has
-    no record of. The other's records are of its own config files: here they
+    emulators. The backup's is a record of the config files on the machine
+    that made it, which a restore never places (`_destinations`): here it
     marked every emulator out of date, and each was set up again."""
     here = before if isinstance(before, dict) else {}
-    try:
-        with open(target, encoding="utf-8") as handle:
-            there = json.load(handle)
-    except (OSError, ValueError):
-        there = {}
-    merged = dict(here)
-    if isinstance(there, dict):
-        merged.update({key: value for key, value in there.items()
-                       if key in used and key not in here})
-    jsonstore.write_json(target, merged, sort_keys=True)
+    jsonstore.write_json(target, here, sort_keys=True)
 
 
 def _library_of(bundle):
@@ -1879,8 +1872,8 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
             if used is not None and any(target == emulators_file for _, target in placed):
                 _keep_emulators(emulators_file, used, before.get(emulators_file))
             setup_file = os.path.join(appenv.SETTINGS_DIR, "emulator_setup.json")
-            if used is not None and any(target == setup_file for _, target in placed):
-                _keep_setup_state(setup_file, used, before.get(setup_file))
+            if any(target == setup_file for _, target in placed):
+                _keep_setup_state(setup_file, before.get(setup_file))
             settings_file = os.path.join(appenv.SETTINGS_DIR, "settings.json")
             if any(target == settings_file for _, target in placed):
                 _keep_machine_keys(before.get(settings_file), settings_file)
@@ -1888,12 +1881,7 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                 import emulator_catalog
 
                 emulator_catalog.reload_imported()
-            # Some games received onto this machine add to it, as a merge does:
-            # a Deck's pad and screen files replaced a desktop's, and Dolphin
-            # there bound the Deck's pad.
-            placed, more = _destinations(bundle, saves=True,
-                                         keep_machine=merge or games is not None,
-                                         allowed=allowed)
+            placed, more = _destinations(bundle, saves=True, allowed=allowed)
             nowhere += more
             # Added to what is here, a save here that is newer than the one
             # coming stays: played on since, it is the one somebody wants.

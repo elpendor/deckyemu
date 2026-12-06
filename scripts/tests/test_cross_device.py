@@ -100,22 +100,27 @@ check("and a definition with a path in it is refused",
           dict(emulator_catalog.find("dolphin"), saves_machine=["config/Dolphin.ini"]))),
       True)
 
-section("a restore that merges keeps this machine's own")
+section("a restore never places another machine's own files")
 bundle_path = os.path.join(home, "from-deck.zip")
 with zipfile.ZipFile(bundle_path, "w") as bundle:
     bundle.writestr(fullbackup.MANIFEST, json.dumps({"format": fullbackup.FORMAT}))
     bundle.writestr("saves/dolphin/dolphin/config/dolphin-emu/Dolphin.ini", "the Deck's 1280x800")
     bundle.writestr("saves/dolphin/dolphin/data/GC/MemoryCardA.raw", "the Deck's card")
-fullbackup.restore(bundle_path, keep=False, merge=True)
-check("merging: the save comes, this PC's screen settings stay",
-      (open(save).read(), open(config).read()), ("the Deck's card", "this PC's screen"))
-drop(config, "this PC's screen")
-fullbackup.restore(bundle_path, keep=False, games=[])
-check("receiving some games keeps this PC's screen settings too",
-      open(config).read(), "this PC's screen")
+# A Deck's Dolphin pads placed on a PC bound a pad that was not there. Two
+# Decks, or one before a reset, differ in screen, dock and controller too.
+for _how, _kwargs in (("merging", {"merge": True}), ("replacing", {"merge": False}),
+                      ("receiving some games", {"games": []})):
+    drop(config, "this PC's screen")
+    drop(save, "card")
+    fullbackup.restore(bundle_path, keep=False, **_kwargs)
+    check("%s: this PC's screen settings stay" % _how,
+          open(config).read(), "this PC's screen")
+    if _how != "receiving some games":
+        check("%s: and the save comes" % _how, open(save).read(), "the Deck's card")
+os.remove(config)
 fullbackup.restore(bundle_path, keep=False, merge=False)
-check("replacing makes it match the backup, settings and all",
-      open(config).read(), "the Deck's 1280x800")
+check("one this machine lacks is not placed either: the emulator writes its own",
+      os.path.exists(config), False)
 
 section("after a restore, saves the storage already has are not waiting")
 drop(save, "card")

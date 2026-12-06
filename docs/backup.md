@@ -144,6 +144,14 @@ settings. On, this machine ends up with only what you pick: its other games
 are removed from Steam with their files, as removing a game does, and it
 takes the archive's settings. Their saves stay.
 
+Either way, an emulator's own settings for the machine it ran on stay where
+they are: its controller bindings, screen and graphics settings. The archive
+holds them, but no restore puts them in place, even onto the same Deck after
+a reset, because two machines of the same kind still differ in screen, dock
+and controller. Each emulator keeps this machine's settings, or gets DeckyEmu's
+recommended ones as a fresh install would. Settings you tuned by hand have to
+be set again.
+
 **Keep a copy of saves it replaces** also starts on. It puts each save the
 restore overwrites under *This Deck — earlier copies* in **Restore saves**,
 so a newer save isn't lost to an older archive.
