@@ -5169,7 +5169,7 @@ check(
 os.rmdir(browsed)
 # The literal names stay: they are the layouts the removed guessing looked for,
 # so they are what proves it is no longer looking.
-for layout in (("Emulation", "roms"), ("retrodeck", "roms"), ("roms",)):
+for layout in (("Emulation", "roms"), ("otherlauncher", "roms"), ("roms",)):
     os.makedirs(os.path.join(fake_home, *layout), exist_ok=True)
 check(
     "and when one of those layouts exists -- still not guessing at them",

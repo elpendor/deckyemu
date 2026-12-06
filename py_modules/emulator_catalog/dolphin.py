@@ -197,7 +197,7 @@ _DOLPHIN_SETUP = {
             # this plugin turns off by default for the same reason.
             #
             # `[Interface] OnScreenDisplayMessages` confirmed twice: the string
-            # is in the installed binary, and RetroDECK's own Deck-tested
+            # is in the installed binary, and a Deck-tested
             # Dolphin.ini carries it in that section beside ShowActiveTitle and
             # UsePanicHandlers. True is Dolphin's default, so anything else in
             # there was chosen by somebody and is left alone.

@@ -608,8 +608,9 @@ def _link_or_copy(source, target):
     emulator is a flatpak that sees its own data folder and not the others', so
     a symlink from DuckStation's folder into RetroArch's points at a path the
     sandbox cannot open -- unless something granted it the whole home, which
-    EmuDeck does, so it would work on exactly the Decks it was tested on. A hard
-    link is a second name for the same bytes, readable wherever the name is.
+    some setup tools do, so it would work on exactly the Decks it was tested on.
+    A hard link is a second name for the same bytes, readable wherever the name
+    is.
 
     It costs no space and needs no reconciling, and removing one name leaves the
     other working. The copy is for a destination on another filesystem, where a

@@ -10,7 +10,7 @@ core: every core reads the same folder, so `gb_bios.bin` is one file however
 many cores want it.
 
 **Which rows are shown is decided by the library, and optional files are
-folded away.** Measured on a Deck with EmuDeck's 94 cores: they declare 269
+folded away.** Measured on a Deck with a setup tool's 94 cores: they declare 269
 files, and the six cores its games ran on still declared 27 -- every one
 optional, from a Game Genie ROM to eight arcade BIOS sets for one core. As rows,
 that was 27 amber triangles saying something was missing when nothing was. So a
@@ -170,7 +170,7 @@ def visible(entry_, report, used):
     Returns `(rows, optional)`, where `optional` lists the files a core in use
     could read and nobody has supplied, each as `{name, label, cores}` so the
     panel can say what each one is for. A core nothing in the library runs on
-    contributes neither: on a Deck set up by EmuDeck the system folder holds
+    contributes neither: on a Deck set up by such a tool the system folder holds
     files for dozens of those.
     """
     by_name = {spec["name"]: spec for spec in (entry_ or {}).get("firmware") or ()}

@@ -6,7 +6,7 @@
 A libretro core says what it reads: `firmware0_path = "scph5501.bin"`, relative
 to RetroArch's system folder, with `firmware0_opt` saying whether it boots
 without it. So the rows need no table, and the only rules here are where the
-system folder really is (EmuDeck moves it), which name the file lands as (the
+system folder really is (setup tools move it), which name the file lands as (the
 core opens exactly one), and which rows are worth showing on a Deck with a
 hundred cores installed.
 
@@ -71,8 +71,9 @@ try:
     check("a nonsense count is none rather than an error",
           ra_cores._firmware({"firmware_count": "many"}), [])
 
-    # Where the files go. EmuDeck points system_directory at ~/Emulation/bios,
-    # and a BIOS put in the default folder there is never read.
+    # Where the files go. A setup tool points system_directory at
+    # ~/Emulation/bios, and a BIOS put in the default folder there is never
+    # read.
     _config = os.path.join(_home, ".var", "app", "org.libretro.RetroArch", "config", "retroarch")
     _write(os.path.join(_config, "retroarch.cfg"), 'system_directory = "default"\n')
     check("an unset system folder is <config>/system",
@@ -101,7 +102,8 @@ try:
           _rows["dummy_bios.bin"]["optional"], False)
     check("and the note says what it is and who needs it",
           _rows["dummy_bios.bin"]["note"], "Dummy BIOS. Needed by Dummy, Twin.")
-    check("into the system folder EmuDeck chose", _rows["dummy_bios.bin"]["dest"],
+    check("into the system folder a setup tool chose",
+          _rows["dummy_bios.bin"]["dest"],
           "Emulation/bios")
     check("keeping the subfolder the core reads from", _rows["dc/boot.bin"]["dest"],
           "Emulation/bios/dc")
@@ -129,7 +131,7 @@ try:
     check("a file sent in other capitals is recognised", _row["waiting"], ["DUMMY_BIOS.BIN"])
 
     # Which rows show: a library using the core, or a file just sent. Installed
-    # alone is not enough -- EmuDeck's folder holds dozens nobody uses.
+    # alone is not enough -- a setup tool's folder holds dozens nobody uses.
     _library = {
         "1": {"core_id": "twin"},
         "2": {"core_id": "emu:duckstation"},

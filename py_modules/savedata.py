@@ -9,11 +9,11 @@ plugin exists to avoid.
 
 **Where saves live is read, never assumed.** RetroArch is why. Its own config on
 the development Deck points `savefile_directory` at
-`~/Emulation/saves/retroarch/saves`, EmuDeck's location -- while the flatpak's
-own `config/retroarch/saves` still sits there holding 436KB of older files. A
-backup that assumed the default would have copied the stale directory, reported
-success, and carried none of the live saves. So RetroArch is asked (`ra_detect`)
-and every other emulator declares its own paths in the catalog.
+`~/Emulation/saves/retroarch/saves`, a setup tool's location -- while the
+flatpak's own `config/retroarch/saves` still sits there holding 436KB of older
+files. A backup that assumed the default would have copied the stale directory,
+reported success, and carried none of the live saves. So RetroArch is asked
+(`ra_detect`) and every other emulator declares its own paths in the catalog.
 
 **An emulator that installs games into itself has to declare `saves`; one that
 only reads ROMs off the disk does not.** RPCS3, Vita3K, Ryujinx and the rest keep

@@ -3,23 +3,23 @@
 
     python scripts/tests/test_menu_combo_collision.py
 
-This plugin's default menu shortcut is Start+Select. EmuDeck's RetroArch config
-binds the same press to quitting, twice over: as
+This plugin's default menu shortcut is Start+Select. A setup tool's RetroArch
+config binds the same press to quitting, twice over: as
 `input_quit_gamepad_combo = "4"`, and again as the hotkey pair
 `input_enable_hotkey_btn = "4"` (Select) with `input_exit_emulator_btn = "6"`
 (Start). Both installed, pressing the shortcut opens the menu *and* quits --
 RetroArch unloads the core and the game disappears.
 
 Found on a device, and the timestamps are the whole story: the config from
-before EmuDeck ran was 661 bytes with no combo lines at all and the shortcut
-worked; the one EmuDeck wrote is 111KB and carries all three bindings. The core
+before the tool ran was 661 bytes with no combo lines at all and the shortcut
+worked; the one the tool wrote is 111KB and carries all three bindings. The core
 installed in the same run, Beetle bsnes, aborts inside `retro_deinit`, so the
 quit arrived as a crash rather than as a clean exit -- which is why it read as
 the game being broken rather than as a hotkey doing its job.
 
-The fix is confined to the per-launch override. What EmuDeck set still holds for
-anything launched outside this plugin, which is the rule the whole override file
-follows.
+The fix is confined to the per-launch override. What the tool set still holds
+for anything launched outside this plugin, which is the rule the whole override
+file follows.
 """
 
 import io
@@ -54,15 +54,15 @@ def _override(config_dir, menu_combo="start_select"):
         return handle.read()
 
 
-section("EmuDeck's layout, which is the case this exists for")
+section("a setup tool's layout, which is the case this exists for")
 
-_emudeck = _config(
+_tooled = _config(
     input_quit_gamepad_combo="4",
     input_enable_hotkey_btn="4",
     input_exit_emulator_btn="6",
     input_menu_toggle_gamepad_combo="2",
 )
-_text = _override(_emudeck)
+_text = _override(_tooled)
 
 check("the menu shortcut is still set", 'input_menu_toggle_gamepad_combo = "4"' in _text, True)
 # Both spellings of the same press, or the one left standing still quits.
@@ -113,13 +113,14 @@ check("a quit combo on other buttons is left alone",
 
 # The same the other way round: our shortcut somewhere harmless.
 check("and a menu shortcut on other buttons checks nothing",
-      "input_quit_gamepad_combo" in _override(_emudeck, menu_combo="l3_r3"), False)
+      "input_quit_gamepad_combo" in _override(_tooled, menu_combo="l3_r3"),
+      False)
 
 # Off means no shortcut, so there is nothing to collide with and nothing to
 # take away from the user.
 check("with the shortcut off, the user's bindings stand",
-      ("input_quit_gamepad_combo" in _override(_emudeck, menu_combo="off"),
-       "input_exit_emulator_btn" in _override(_emudeck, menu_combo="off")),
+      ("input_quit_gamepad_combo" in _override(_tooled, menu_combo="off"),
+       "input_exit_emulator_btn" in _override(_tooled, menu_combo="off")),
       (False, False))
 
 

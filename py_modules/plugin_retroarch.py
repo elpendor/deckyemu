@@ -16,9 +16,9 @@ watching, refusing an uninstall the plugin cannot perform, and re-detecting
 afterwards so the rest of the object is not describing the state from before.
 
 **A system-wide flatpak cannot be removed without root**, which the plugin has
-not got. EmuDeck installs one that way, so this is an ordinary case rather than
-an edge one, and `can_uninstall_retroarch` exists so the interface can say why
-the button is not there instead of offering a dead one.
+not got. Setup tools install one that way, so this is an ordinary case rather
+than an edge one, and `can_uninstall_retroarch` exists so the interface can say
+why the button is not there instead of offering a dead one.
 
 Mixed into `Plugin` rather than called by it, like the others: the service exposes the
 methods it finds on the plugin object, so the names have to stay there while the
@@ -117,7 +117,8 @@ class RetroArchInstall(plugin_base.PluginContext):
                 "kind": kind,
                 "scope": scope,
                 "reason": (
-                    "This flatpak was installed system-wide, most likely by EmuDeck or Discover. "
+                    "This flatpak was installed system-wide, most likely by Discover or "
+                    "another installer. "
                     "Removing it needs root, which the plugin cannot supply. Uninstall it from "
                     "Discover in desktop mode."
                 ),

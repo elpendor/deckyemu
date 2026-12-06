@@ -137,8 +137,8 @@ class DevReset(plugin_base.PluginContext):
         if scope == "system":
             return {
                 "ok": False,
-                "error": "RetroArch was installed system-wide, most likely by EmuDeck. "
-                "Removing it needs root, which the plugin cannot supply.",
+                "error": "RetroArch was installed system-wide, most likely by another "
+                "installer. Removing it needs root, which the plugin cannot supply.",
             }
 
         # Only if it is there. A reset should be runnable twice, and the second

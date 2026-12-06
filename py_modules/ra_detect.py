@@ -129,10 +129,11 @@ def save_dirs(config_dir):
     """Where this RetroArch writes saves and states, as {label: absolute path}.
 
     **Read out of `retroarch.cfg`, never assumed from the config directory.** On
-    the development Deck those keys point at `~/Emulation/saves/retroarch`, which
-    EmuDeck set, while `<config>/saves` still holds an older set of files. Both
-    exist; only one of them is where the next save lands. Anything that assumed
-    the default would have backed up the wrong directory and said it had worked.
+    the development Deck those keys point at `~/Emulation/saves/retroarch`,
+    which a setup tool set, while `<config>/saves` still holds an older set of
+    files. Both exist; only one of them is where the next save lands. Anything
+    that assumed the default would have backed up the wrong directory and said
+    it had worked.
 
     Falls back to RetroArch's own defaults where a key is unset, which is what a
     RetroArch nobody has reconfigured actually uses.
@@ -150,7 +151,7 @@ def system_dir(config_dir):
     """The folder this RetroArch's cores read BIOS files from.
 
     `system_directory` in `retroarch.cfg`, like `save_dirs` and for the same
-    reason: EmuDeck points it at `~/Emulation/bios`, and a file put in the
+    reason: a setup tool points it at `~/Emulation/bios`, and a file put in the
     default folder there is never read. RetroArch writes "default" for a key
     nobody set, which means `<config>/system`.
     """

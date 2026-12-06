@@ -45,9 +45,9 @@ OVERRIDE_CONFIG = os.path.join(appenv.DATA_DIR, "retroarch-overrides.cfg")
 # RetroArch's own folder had its profile all along (Dec 2026). A Deck with a
 # second pad plugged in is the same case.
 #
-# The `udev` folder is right for a Deck, and must not be "fixed" there by
-# naming a joypad driver. RetroArch looks in `<dir>/<driver>`, so with `sdl2`
-# (EmuDeck's choice) it finds nothing here, which is fine: SDL recognises the
+# The `udev` folder is right for a Deck, and must not be "fixed" there by naming
+# a joypad driver. RetroArch looks in `<dir>/<driver>`, so with `sdl2` (a setup
+# tool's choice) it finds nothing here, which is fine: SDL recognises the
 # virtual pad and needs no profile. Forcing udev would make every controller
 # depend on this file. A desktop does name `sdl2`, for another reason: see
 # `_DESKTOP_JOYPAD_DRIVER`.
@@ -290,8 +290,8 @@ MENU_COMBOS = {
 }
 
 
-#: RetroArch's button numbers for Select and Start, from which EmuDeck builds
-#: its exit hotkey.
+#: RetroArch's button numbers for Select and Start, from which a setup tool's
+#: config builds its exit hotkey.
 _SELECT_BTN = "4"
 _START_BTN = "6"
 
@@ -309,10 +309,10 @@ _COMBO_BUTTONS = {
 def _quit_bindings_that_collide(config_dir, combo):
     """Settings that neutralise a quit binding sharing buttons with `combo`.
 
-    EmuDeck binds Start+Select to quit, both as a combo and as a hotkey pair,
-    which is our default menu shortcut: opening the menu would quit the game.
-    Only in the per-launch override, so EmuDeck's binding still holds outside
-    this plugin. Returns [] when nothing collides, the usual case.
+    A setup tool's config binds Start+Select to quit, both as a combo and as a
+    hotkey pair, which is our default menu shortcut: opening the menu would quit
+    the game. Only in the per-launch override, so that binding still holds
+    outside this plugin. Returns [] when nothing collides, the usual case.
     """
     wanted = _COMBO_BUTTONS.get(combo)
     if not wanted or not config_dir:

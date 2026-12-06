@@ -12,7 +12,8 @@ So a requirement with nothing sent and nothing in place looks at what the other
 emulators hold, and installing puts the same file in place as a hard link. Not a
 symlink: each emulator is a flatpak that cannot see another one's folder, so a
 symlink between them only resolves where something granted the whole home --
-which EmuDeck does, so it would pass on exactly the Decks it was tried on.
+which some setup tools do, so it would pass on exactly the Decks it was tried
+on.
 
 The entries here are made up, and so is every byte of every file.
 """

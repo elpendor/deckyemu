@@ -1544,8 +1544,9 @@ class Emulators(plugin_base.PluginContext):
             if scope == "system":
                 return {
                     "ok": False,
-                    "error": "%s was installed system-wide, most likely by EmuDeck or "
-                    "Discover. Removing it needs root, which the plugin cannot supply."
+                    "error": "%s was installed system-wide, most likely by Discover or "
+                    "another installer. Removing it needs root, which the plugin "
+                    "cannot supply."
                     % entry["name"],
                 }
 

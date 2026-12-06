@@ -218,7 +218,7 @@ _ini = next(
 
 # The section is the part worth pinning: a key under the wrong heading is not an
 # error, it is silently ignored, and the setting stays on. Confirmed twice --
-# the string is in the installed binary, and RetroDECK's own Deck-tested
+# the string is in the installed binary, and a Deck-tested
 # Dolphin.ini carries it under [Interface].
 check("Dolphin's on-screen messages are turned off",
       _ini.get("Interface", {}).get("OnScreenDisplayMessages", {}).get("value"), "False")

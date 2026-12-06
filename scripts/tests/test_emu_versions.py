@@ -368,7 +368,7 @@ check("the notes are the list of versions", _error, "")
 check("newest first, as the dialog renders them",
       [build["tag"] for build in _builds], ["1.221", "1.22", "1.21"])
 # The convention is the publisher's, undocumented, and relied on by the AUR and
-# EmuDeck as well: the version with its dots removed.
+# other installers as well: the version with its dots removed.
 check("a version becomes an address by losing its dots",
       _builds[1]["url"].rsplit("/", 1)[-1], "FeedEmu_Linux64_v122.tar.gz")
 # **Guessed addresses have to be confirmed.** A build taken down must not be

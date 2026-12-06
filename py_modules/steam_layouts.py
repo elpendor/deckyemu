@@ -25,7 +25,7 @@ import sysenv
 
 #: Where Steam keeps the layouts its picker offers, and where a derived one has
 #: to sit to be selectable. Third-party tools put templates here too -- the
-#: RetroDECK entries in that directory are the same idea.
+#: other projects' entries in that directory are the same idea.
 TEMPLATES = os.path.join(sysenv.steam_dir(), "controller_base", "templates")
 
 #: The one stock Deck template that binds gyro at all, which is what makes it

@@ -24,8 +24,8 @@
  * This is not something the plugin can avoid by naming games differently: clean
  * canonical titles are the point of the name cleanup, and a title that matches
  * the retail release is the *good* outcome everywhere else -- boxart, the
- * release-era check, the collection label. What the plugin can do is what
- * EmuDeck and RetroDECK already do for their own shortcuts, which is why the
+ * release-era check, the collection label. What the plugin can do is what other
+ * emulation setup tools already do for their own shortcuts, which is why the
  * user's `configset_controller_neptune.vdf` is full of their templates: state a
  * layout explicitly instead of leaving Steam to guess. An explicit selection is
  * written under the name key and wins from then on.

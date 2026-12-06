@@ -29,8 +29,8 @@
 import emu_config
 
 # **Its settings live in `~/.bigpemu_userdata`, not beside the binary.** Read
-# off a Deck after a real run, and worth writing down because every other
-# source says otherwise: the ReadMe gives the Windows path, and EmuDeck's page
+# off a Deck after a real run, and worth writing down because every other source
+# says otherwise: the ReadMe gives the Windows path, and one setup tool's page
 # describes a `UserData` folder next to the build, which is their own symlink
 # rather than where this program looks. The EEPROM saves land there too, in
 # `game<hash>_eeprom.bigpeep`.
@@ -86,11 +86,11 @@ ENTRY = {
         "unpack": True,
         "extract": r"^bigpemu$",
         # **Where its past builds are listed, and how to address one.** The
-        # release notes inside the build name every version back to 1.00 --
-        # the author's own list, already on disk, growing with each release --
-        # and an old build's address is the version with its dots removed. The
-        # AUR's PKGBUILD and EmuDeck rely on that spelling too. Guessing it is
-        # only safe because the notes say which versions exist: invented from
+        # release notes inside the build name every version back to 1.00 -- the
+        # author's own list, already on disk, growing with each release -- and
+        # an old build's address is the version with its dots removed. The AUR's
+        # PKGBUILD and other installers rely on that spelling too. Guessing it
+        # is only safe because the notes say which versions exist: invented from
         # the pattern alone it produces 1.20, which was never released.
         "notes": "ReadMe.txt",
         "build_name": "https://www.richwhitehouse.com/jaguar/builds"

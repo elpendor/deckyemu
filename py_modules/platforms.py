@@ -305,8 +305,8 @@ def disc_system(rom_path):
 # loads the core, fails on the disc and quits, which reads as "the game will
 # not launch".
 #
-# Two naming conventions, because both are on the device: the one ES-DE and
-# EmuDeck lay down (`psx`, `gc`, `megacd`), and this plugin's own
+# Two naming conventions, because both are on the device: the one ES-DE and the
+# setup tools around it lay down (`psx`, `gc`, `megacd`), and this plugin's own
 # `folder_name()` (`ps1`, `gamecube`, `sega-cd`). A test keeps the second half
 # honest rather than an import -- every database named here must round-trip
 # through folder_name() back to a key in this table.

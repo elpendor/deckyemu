@@ -287,8 +287,9 @@ else:
 section("RetroArch is asked where its saves are, never assumed")
 
 # The measurement this exists for: on the development Deck RetroArch's own
-# config points at EmuDeck's directory while `<config>/saves` still holds an
-# older set of files. Both exist; only one of them is where the next save lands.
+# config points at a setup tool's directory while `<config>/saves` still holds
+# an older set of files. Both exist; only one of them is where the next save
+# lands.
 _config_dir = os.path.join(_home, ".var", "app", "org.libretro.RetroArch",
                            "config", "retroarch")
 os.makedirs(_config_dir, exist_ok=True)
