@@ -56,6 +56,12 @@ It plays Jaguar CD games too. A Jaguar CD arrives as a `.cue` with `.bin`
 tracks, the same as a PlayStation or Mega-CD disc, so DeckyEmu reads the disc's
 boot track to tell them apart, even inside a zip, and suggests BigPEmu.
 
+BigPEmu ties each Jaguar port to one controller. If port one is tied to a pad
+games can't see (one BigPEmu met before Steam Input was on, say), DeckyEmu
+clears the controller bindings so BigPEmu binds Steam's pad to port one again
+at the next start. Keyboard bindings, and a port one already on Steam's pad,
+are left as they are.
+
 Its author publishes no flatpak and uses no release page, so DeckyEmu reads
 the same update feed BigPEmu's own **Check for Updates** reads, and downloads
 the build that feed names.

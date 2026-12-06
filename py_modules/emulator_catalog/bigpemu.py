@@ -26,6 +26,9 @@
 # A pkgforge AppImage of this exists and is not used: it is a repack rather
 # than the publisher, and its build script deletes the ReadMe that BigPEmu's
 # own licence requires be distributed with it.
+import json
+import os
+
 import emu_config
 
 # **Its settings live in `~/.bigpemu_userdata`, not beside the binary.** Read
@@ -44,10 +47,68 @@ _BIGPEMU_CONFIG = ".bigpemu_userdata/BigPEmuConfig.bigpcfg"
 # `DisplayMode` is an index into the three modes its own string table lists, in
 # this order: Borderless Window, Window, Fullscreen. A fresh run on a Deck
 # writes 0; 2 was read off that ordering and then confirmed on screen.
+# Steam's virtual pad as SDL names it: vendor 28de and product 11ff, at their
+# places in the GUID. The two bytes before them are a checksum of the pad's
+# name, which differs between machines, so only these are compared.
+def _is_steam_pad(guid):
+    guid = (guid or "").lower()
+    return guid[8:12] == "de28" and guid[16:20] == "ff11"
+
+
+def _pad_triggers(device):
+    return [trigger for binding in device.get("Bindings") or []
+            for trigger in binding.get("Triggers") or [] if not trigger.get("B_KB")]
+
+
+def steam_pad_on_port_one(path):
+    """Bind Jaguar port one to Steam's pad again when it went to another one.
+
+    BigPEmu binds a port to one device by its id. Auto-assign only binds a pad
+    it has not seen, to the first free port -- so a machine whose BigPEmu once
+    met the physical pad (an 8BitDo, before Steam Input was on for every game)
+    kept port one on that pad, and gave Steam's pad port two. Steam hides the
+    physical pad from games, so nothing reached port one and Pitfall did
+    nothing at all. Removing only the old pad left port one empty and Steam's
+    pad on two: auto-assign does not move a pad it has already placed.
+
+    So when port one has no Steam pad, every pad binding goes -- the keyboard's
+    stay -- and auto-assign binds the pads again in order at the next start.
+    A port one already on Steam's pad is left exactly as it is, custom
+    bindings and all.
+    """
+    if not os.path.isfile(path):
+        return False
+    with open(path, "r", encoding="utf-8") as handle:
+        text = handle.read()
+    if not text.strip():
+        return False
+    data = json.loads(text)
+    inputs = (data.get("BigPEmuConfig") or {}).get("Input") or {}
+    devices = [value for key, value in inputs.items()
+               if key.startswith("Device") and isinstance(value, dict)]
+    port_one = inputs.get("Device0")
+    if not isinstance(port_one, dict):
+        return False
+    if any(_is_steam_pad(trigger.get("B_DevID")) for trigger in _pad_triggers(port_one)):
+        return False
+    if not any(_pad_triggers(device) for device in devices):
+        return False
+    for device in devices:
+        for binding in device.get("Bindings") or []:
+            binding["Triggers"] = [trigger for trigger in binding.get("Triggers") or []
+                                   if trigger.get("B_KB")]
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(data, indent=2))
+    return True
+
+
+emu_config.register_repair(_BIGPEMU_CONFIG, steam_pad_on_port_one)
+
 _BIGPEMU_SETUP = {
     "format": emu_config.JSON_KEYS,
     "label": "fullscreen and the controller",
-    "version": 1,
+    # 2: Steam's pad back on port one, for a BigPEmu that bound another pad.
+    "version": 2,
     # Dotted, not nested: `json-keys` addresses a nested key as "a.b.c" and
     # refuses a dict, because a section handed over as if it were a value is
     # silently skipped and then recorded as applied -- which is how shadPS4's

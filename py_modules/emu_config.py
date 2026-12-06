@@ -1157,6 +1157,17 @@ def game_config_values(entry, rom_path):
     )
 
 
+# Repairs a setup cannot say as keys, by the config file they act on: the
+# emulator's own module registers one, and it runs after the keys are written,
+# on the same sweeps. It returns whether it changed the file.
+_REPAIRS: dict = {}
+
+
+def register_repair(relative, repair):
+    """Run `repair(path)` whenever the setup holding `relative` is applied."""
+    _REPAIRS[relative] = repair
+
+
 def apply_setup(entry):
     """Apply a catalog entry's recommended settings. Returns a result dict.
 
@@ -1205,6 +1216,13 @@ def apply_setup(entry):
             return {"ok": False, "error": error}
         applied.extend(prefix + name for name in part_applied)
         skipped.extend(prefix + name for name in part_skipped)
+        repair = _REPAIRS.get(relative)
+        if repair is not None:
+            try:
+                if repair(path):
+                    applied.append(prefix + "repaired")
+            except (OSError, ValueError) as repair_error:
+                appenv.logger.warning("Could not repair %s: %s", path, repair_error)
         written.update({prefix + name: value for name, value in part_written.items()})
 
     # Recorded even when nothing was written: every key having been left as the
