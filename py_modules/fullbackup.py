@@ -1888,7 +1888,11 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                 import emulator_catalog
 
                 emulator_catalog.reload_imported()
-            placed, more = _destinations(bundle, saves=True, keep_machine=merge,
+            # Some games received onto this machine add to it, as a merge does:
+            # a Deck's pad and screen files replaced a desktop's, and Dolphin
+            # there bound the Deck's pad.
+            placed, more = _destinations(bundle, saves=True,
+                                         keep_machine=merge or games is not None,
                                          allowed=allowed)
             nowhere += more
             # Added to what is here, a save here that is newer than the one

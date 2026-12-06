@@ -109,6 +109,10 @@ with zipfile.ZipFile(bundle_path, "w") as bundle:
 fullbackup.restore(bundle_path, keep=False, merge=True)
 check("merging: the save comes, this PC's screen settings stay",
       (open(save).read(), open(config).read()), ("the Deck's card", "this PC's screen"))
+drop(config, "this PC's screen")
+fullbackup.restore(bundle_path, keep=False, games=[])
+check("receiving some games keeps this PC's screen settings too",
+      open(config).read(), "this PC's screen")
 fullbackup.restore(bundle_path, keep=False, merge=False)
 check("replacing makes it match the backup, settings and all",
       open(config).read(), "the Deck's 1280x800")
