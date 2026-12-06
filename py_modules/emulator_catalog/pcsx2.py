@@ -1,7 +1,10 @@
 import emu_config
 
 _PCSX2_PAD = {
-    emu_config.ANCHOR: {"key": "Up", "defaults": ("Keyboard/Up",)},
+    # `Keyboard/UpArrow` is the same default under the name DuckStation
+    # v0.1-12640 writes: with only `Keyboard/Up` listed, its fresh pad read as
+    # one the user had bound, and Ape Escape had no controller.
+    emu_config.ANCHOR: {"key": "Up", "defaults": ("Keyboard/Up", "Keyboard/UpArrow")},
     "Type": "DualShock2",
     "Deadzone": "0.000000",
     "AxisScale": "1.330000",
@@ -44,7 +47,8 @@ _PCSX2_SETUP = {
     #   2  the setup wizard answered, and PCSX2's keyboard defaults recognised
     #      as replaceable after its first run overwrote the pad
     #   3  the pause menu on Select+Start, so a disc can be changed
-    "version": 3,
+    #   4  a pad whose default reads `Keyboard/UpArrow` is rebound too
+    "version": 4,
     "files": {
         ".var/app/net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini": {
             # PCSX2 runs a setup wizard until this says otherwise, and a wizard

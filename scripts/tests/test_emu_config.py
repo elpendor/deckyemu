@@ -328,6 +328,21 @@ try:
     check("and stops checking GitHub for updates",
           "CheckAtStartup = false" in _duck_text, True)
 
+    # A newer DuckStation names the same key `Keyboard/UpArrow`; read as the
+    # user's own, it left Ape Escape with a keyboard-only pad.
+    with io.open(_duck_ini, "w", encoding="utf-8", newline="\n") as _handle:
+        _handle.write("[Pad1]\nType = AnalogController\nUp = Keyboard/UpArrow\n"
+                      "Cross = Keyboard/K\n")
+    _state = emu_config._read_state()
+    _state.pop("duckstation", None)
+    emu_config._write_state(_state)
+    emu_config.apply_setup(emu_catalog.find("duckstation"))
+    with io.open(_duck_ini, encoding="utf-8") as _handle:
+        _duck_text = _handle.read()
+    check("a pad that names its default UpArrow is rebound too",
+          ("Cross = SDL-0/A" in _duck_text, "Up = SDL-0/DPadUp" in _duck_text),
+          (True, True))
+
     # PPSSPP's ini carries a UTF-8 BOM. Read as plain utf-8 the mark stays glued
     # to the first line, `[General]` matches no section, and a second `[General]`
     # is appended -- a whole section silently duplicated.

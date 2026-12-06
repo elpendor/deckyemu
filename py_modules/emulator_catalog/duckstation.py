@@ -11,7 +11,10 @@ _DUCKSTATION_CONFIG = ".var/app/org.duckstation.DuckStation/config/duckstation"
 # true -- so analog mode is already on and a binding that might fire by accident
 # could only turn it off mid-game.
 _DUCKSTATION_PAD = {
-    emu_config.ANCHOR: {"key": "Up", "defaults": ("Keyboard/Up",)},
+    # `Keyboard/UpArrow` is the same default under the name DuckStation
+    # v0.1-12640 writes: with only `Keyboard/Up` listed, its fresh pad read as
+    # one the user had bound, and Ape Escape had no controller.
+    emu_config.ANCHOR: {"key": "Up", "defaults": ("Keyboard/Up", "Keyboard/UpArrow")},
     "Type": "AnalogController",
     "Up": "SDL-0/DPadUp",
     "Right": "SDL-0/DPadRight",
@@ -47,7 +50,8 @@ _DUCKSTATION_SETUP = {
     #   1  Pad1 bound to the Deck, the setup wizard answered
     #   2  the update check switched off
     #   3  the pause menu on Select+Start, and automatic disc changing
-    "version": 3,
+    #   4  a pad whose default reads `Keyboard/UpArrow` is rebound too
+    "version": 4,
     "files": {
         "%s/settings.ini" % _DUCKSTATION_CONFIG: {
             # DuckStation checks GitHub for a release on every start and puts the
