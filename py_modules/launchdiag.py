@@ -142,7 +142,7 @@ def diagnose(app_id, launcher, sys_root="/sys"):
     if ended is None:
         return {"ended": False}
     status, seconds = ended
-    quit = launch_gate.take_quit(app_id)
+    quit = launch_gate.take_quit(app_id, seconds)
     text = launchers.read_launch_log(launcher, limit=SEARCHED) if launcher else ""
     verdict = judge(status, seconds, text, quit, sys_root)
     if verdict is None:

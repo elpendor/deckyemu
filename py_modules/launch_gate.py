@@ -216,15 +216,22 @@ def mark_quit(app_id):
         pass
 
 
-def take_quit(app_id):
-    """Whether the player asked this game to quit, recently. Consumed."""
+def take_quit(app_id, ran=None):
+    """Whether the player asked this game to quit, recently. Consumed.
+
+    `ran` is how many seconds the run that just ended lasted: a quit asked
+    before it started was for an earlier run, which Steam killed before it
+    could leave a note, and must not hide this one's failure.
+    """
     path = _gate_file("quit", app_id)
     try:
-        fresh = (time.time() - os.stat(path).st_mtime) <= ENDED_SECONDS
+        age = time.time() - os.stat(path).st_mtime
         os.remove(path)
     except OSError:
         return False
-    return fresh
+    if ran is not None and age > ran + 2:
+        return False
+    return age <= ENDED_SECONDS
 
 
 def take_ended(app_id):

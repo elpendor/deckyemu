@@ -138,6 +138,14 @@ launch_gate.mark_quit(APP)
 check("a quit the player asked for is not a failure, and the note is used up",
       (launchdiag.diagnose(APP, launcher, sys_nv)["failed"], launch_gate.take_quit(APP)),
       (False, False))
+# Exit game on an earlier run that Steam then killed leaves its quit behind,
+# with no note; a crash on the next run must still be one.
+launch_gate.mark_quit(APP)
+_earlier = time.time() - 60
+os.utime(os.path.join(launch_gate.LAUNCH_GATE_DIR, "quit-%d" % APP), (_earlier, _earlier))
+_write(os.path.join(launch_gate.LAUNCH_GATE_DIR, "ended-%d" % APP), "139 2")
+check("a quit left from an earlier run does not hide this one's failure",
+      launchdiag.diagnose(APP, launcher, sys_nv)["failed"], True)
 
 section("flatpak's copy of the driver")
 check("the system's version", gldriver.version(sys_nv), "620.73.04")
