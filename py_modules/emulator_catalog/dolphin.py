@@ -24,6 +24,9 @@ _DOLPHIN_DEFAULT_DEVICES = (
     "",
     "XInput2/0/Virtual core pointer",
     "DInput/0/Keyboard Mouse",
+    # Steam's pad by the name it has on the other kind of machine, which only
+    # this plugin writes: a config received from a Deck on a desktop.
+    "SDL/0/%s" % emu_config.OTHER_STEAM_PAD_TOKEN,
 )
 
 _DOLPHIN_PAD = {
@@ -173,7 +176,9 @@ _DOLPHIN_SETUP = {
     #   5  two-disc games change disc by themselves
     #   6  the pads bound on a desktop by the name SDL gives Steam's pad there
     #   7  that name is the gamepad's, not the joystick's
-    "version": 7,
+    #   8  a pad bound by the other machine's name is replaced, so a config
+    #      received from a Deck binds this desktop's pad
+    "version": 8,
     "files": {
         # `False` is Dolphin's own default, so it is stated as replaceable.
         # Anything else there was chosen by somebody and is left alone.

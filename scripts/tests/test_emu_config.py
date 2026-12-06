@@ -1083,6 +1083,26 @@ try:
         check("on %s the pad is %s" % (_where, _name), emu_config._expand(_pad), _name)
         check("and Steam's controller info is %s" % ("kept" if _deck else "cleared"),
               emulators.resolved_env({"id": "dolphin"}).get("SteamVirtualGamepadInfo"), _env)
+
+    # Received from a Deck, a desktop's Dolphin kept "Steam Deck Controller"
+    # as somebody's choice and bound nothing. The other machine's name is ours.
+    _home = os.path.join(TMP, "dolphin-received")
+    _cfg = os.path.join(_home, emu_catalog.dolphin._DOLPHIN_CONFIG)
+    os.makedirs(_cfg, exist_ok=True)
+    for _deck, _from, _to in ((False, "Steam Deck Controller", "Steam Virtual Gamepad"),
+                              (True, "Steam Virtual Gamepad", "Steam Deck Controller")):
+        hardware.detect = lambda _deck=_deck: {"deck": _deck}
+        _ini = os.path.join(_cfg, "WiimoteNew.ini")
+        with io.open(_ini, "w", encoding="utf-8") as _handle:
+            _handle.write("[Wiimote1]\nDevice = SDL/0/%s\nButtons/A = `Button S`\n" % _from)
+        _applied, _skipped, _written, _err = emu_config._apply_plain_ini(
+            _ini, emu_config._expand(_dolphin["setup"]["files"][
+                "%s/WiimoteNew.ini" % emu_catalog.dolphin._DOLPHIN_CONFIG]))
+        with io.open(_ini, encoding="utf-8") as _handle:
+            _device = [_l for _l in _handle.read().splitlines() if _l.startswith("Device")]
+        check("a %s config's pad is rebound on %s" % (
+            "Deck" if not _deck else "desktop", "a desktop" if not _deck else "a Deck"),
+            _device, ["Device = SDL/0/%s" % _to])
 finally:
     hardware.detect = _real_detect
 

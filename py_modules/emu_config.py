@@ -1016,6 +1016,11 @@ SCREEN_HEIGHT_TOKEN = "{screen_height}"
 STEAM_PAD_TOKEN = "{steam_pad}"
 DECK_PAD_NAME = "Steam Deck Controller"
 DESKTOP_PAD_NAME = "Steam Virtual Gamepad"
+# The same pad's name on the other kind of machine: a config made on a Deck
+# and received on a desktop (or the reverse) names a pad that is not there, and
+# was written by this plugin, not chosen by anyone. Dolphin received from a
+# Deck kept "Steam Deck Controller" as the user's choice and bound nothing.
+OTHER_STEAM_PAD_TOKEN = "{other_steam_pad}"
 
 # Kept in step with the Xenia entry's `saves` by a test, for the reason above.
 _XENIA_CONTENT = os.path.join(".local", "share", "Xenia", "content")
@@ -1070,9 +1075,11 @@ def _expand(value):
             value = value.replace(PS4_GAMES_TOKEN, _ps4_games_dir())
         if XENIA_PROFILE_TOKEN in value:
             value = value.replace(XENIA_PROFILE_TOKEN, _xenia_profile())
-        if STEAM_PAD_TOKEN in value:
-            value = value.replace(STEAM_PAD_TOKEN, DECK_PAD_NAME if hardware.detect()["deck"]
-                                  else DESKTOP_PAD_NAME)
+        if STEAM_PAD_TOKEN in value or OTHER_STEAM_PAD_TOKEN in value:
+            deck = hardware.detect()["deck"]
+            here, there = ((DECK_PAD_NAME, DESKTOP_PAD_NAME) if deck
+                           else (DESKTOP_PAD_NAME, DECK_PAD_NAME))
+            value = value.replace(STEAM_PAD_TOKEN, here).replace(OTHER_STEAM_PAD_TOKEN, there)
         if SCREEN_WIDTH_TOKEN in value or SCREEN_HEIGHT_TOKEN in value:
             width, height = hardware.screen_size(game_mode.chosen_screen())
             value = value.replace(SCREEN_WIDTH_TOKEN, str(width))
