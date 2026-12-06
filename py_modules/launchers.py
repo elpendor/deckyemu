@@ -178,7 +178,8 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #  64  a BIOS or key DeckyEmu installed and that is gone stops the launch and
 #      names it (firmware_check)
 #  65  on a desktop, Dolphin names Steam's pad the same for every controller
-FORMAT_VERSION = 65
+#  66  on a desktop, shadPS4's Vulkan is not pinned to the Deck's AMD driver
+FORMAT_VERSION = 66
 
 
 def _slug(title):

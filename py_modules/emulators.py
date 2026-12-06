@@ -486,6 +486,15 @@ def _desktop_pads(resolved):
         del resolved["LD_PRELOAD"]
     resolved["SteamVirtualGamepadInfo"] = ""
 
+    # Not a pad, but the same kind of Deck-only line: shadPS4's Vulkan pinned
+    # to the Deck's AMD driver left an NVIDIA desktop with no GPU at all.
+    from emulator_catalog import shadps4
+
+    for name, value in shadps4.DECK_VULKAN_ENV.items():
+        if resolved.get(name) == value:
+            del resolved[name]
+            resolved.update(shadps4.DESKTOP_VULKAN_ENV)
+
 
 def resolved_env(emulator):
     """An emulator's `env` with `{plugin}` expanded, dropping what is not there.

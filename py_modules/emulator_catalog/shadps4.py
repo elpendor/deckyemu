@@ -48,6 +48,17 @@ _SHADPS4_SETUP = {
 # which is at ~/.local/share/Vita3K/Vita3K. Both read off a Deck after letting
 # the AppImage write its own defaults.
 
+#: The Deck's AMD Vulkan driver, and nothing else. See `ENTRY["env"]`.
+DECK_VULKAN_ENV = {
+    "VK_DRIVER_FILES": ":".join((
+        "/usr/share/vulkan/icd.d/radeon_icd.x86_64.json",
+        "/usr/lib/x86_64-linux-gnu/GL/vulkan/icd.d/radeon_icd.x86_64.json",
+    )),
+}
+#: A desktop's: every driver but llvmpipe, the CPU renderer shadPS4 picked on
+#: the Deck, so whichever GPU the machine has is the one it finds.
+DESKTOP_VULKAN_ENV = {"VK_LOADER_DRIVERS_DISABLE": "*lvp*"}
+
 ENTRY = {
     "id": "shadps4",
     "name": "shadPS4",
@@ -85,12 +96,12 @@ ENTRY = {
     # the loader skips entries it cannot read: naming one file would turn a
     # runtime that moved it into an emulator that will not start at all,
     # which is worse than the bug being fixed.
-    "env": {
-        "VK_DRIVER_FILES": ":".join((
-            "/usr/share/vulkan/icd.d/radeon_icd.x86_64.json",
-            "/usr/lib/x86_64-linux-gnu/GL/vulkan/icd.d/radeon_icd.x86_64.json",
-        )),
-    },
+    #
+    # A Deck's GPU only: on a desktop it is any vendor's, and an NVIDIA PC with
+    # the AMD driver pinned had no device at all ("Failed to enumerate physical
+    # devices"). There `emulators._desktop_pads` swaps it for
+    # `DESKTOP_VULKAN_ENV`.
+    "env": dict(DECK_VULKAN_ENV),
     # Motion, and the only part of this entry a user can switch off.
     #
     # shadPS4 copies SDL's gamepad sensor axes into the emulated DualShock

@@ -91,6 +91,21 @@ try:
     check("and the same for an emulator with nothing of its own",
           emulators.resolved_env({"id": "pcsx2"}), {"SteamVirtualGamepadInfo": ""})
 
+    section("shadPS4's Vulkan driver")
+    from emulator_catalog import shadps4  # noqa: E402
+
+    _ps4 = {"id": "shadps4", "env": dict(shadps4.ENTRY["env"])}
+    _on(True)
+    check("on a Deck, pinned to the Deck's AMD driver, so it never picks the CPU",
+          emulators.resolved_env(_ps4)["VK_DRIVER_FILES"],
+          shadps4.DECK_VULKAN_ENV["VK_DRIVER_FILES"])
+    _on(False)
+    # An NVIDIA PC with the AMD driver pinned had no GPU at all.
+    _desk = emulators.resolved_env(_ps4)
+    check("on a desktop, not pinned to any vendor, and the CPU renderer is off",
+          ("VK_DRIVER_FILES" in _desk, _desk.get("VK_LOADER_DRIVERS_DISABLE")),
+          (False, "*lvp*"))
+
     section("a launch with no virtual pad stops on a desktop")
     _emulator = {"id": "dolphin", "kind": "flatpak", "target": "org.DolphinEmu.dolphin-emu"}
     _on(True)
