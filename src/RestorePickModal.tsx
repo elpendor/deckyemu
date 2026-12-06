@@ -30,6 +30,12 @@ const LABELS: Record<string, { label: string; note?: string }> = {
   signins: { label: "Cloud sign-ins" },
 };
 
+/** "A, B, C and 4 more": a list kept to a line or two. */
+function named(titles: string[]): string {
+  if (titles.length <= 3) return titles.join(", ");
+  return `${titles.slice(0, 3).join(", ")} and ${titles.length - 3} more`;
+}
+
 const TITLE = { fontSize: "20px", fontWeight: 600 } as const;
 const SUBTITLE = {
   fontSize: "13px",
@@ -77,6 +83,10 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
   const [parts, setParts] = useState<string[]>([]);
   const [games, setGames] = useState<string[]>([]);
   const [onlyHere, setOnlyHere] = useState(0);
+  // Whether `onlyHere` is for the current pick. Continue waits for it: a
+  // restore without merge deletes the games only here.
+  const [checked, setChecked] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [merge, setMerge] = useState(true);
   const [keep, setKeep] = useState(true);
 
@@ -101,15 +111,20 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
   useEffect(() => {
     if (!contents) return;
     let current = true;
+    setChecked(false);
+    setCheckFailed(false);
     const [pickedParts, pickedGames] = pickedOrAll(contents, parts, games);
     const timer = window.setTimeout(() => {
       fullRestoreCheck(path, pickedParts, pickedGames)
         .then((result) => {
-          if (current) setOnlyHere(result.only_here);
+          if (!current) return;
+          setOnlyHere(result.only_here);
+          setChecked(true);
         })
-        .catch((checkError) =>
-          logError("could not compare the games", checkError),
-        );
+        .catch((checkError) => {
+          logError("could not compare the games", checkError);
+          if (current) setCheckFailed(true);
+        });
     }, 300);
     return () => {
       current = false;
@@ -123,7 +138,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
     return (
       <ModalRoot closeModal={closeModal}>
         <div style={TITLE}>{from ? "What to bring over" : "What to restore"}</div>
-        <div style={NOTE}>{error || "Reading the archive…"}</div>
+        <div style={NOTE}>{error || "Reading the archive..."}</div>
         <Focusable style={FOOTER}>
           <DialogButton autoFocus onClick={() => closeModal?.()}>
             Close
@@ -223,7 +238,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
         if (lost.length === 0) return null;
         return (
           <div style={NOTE}>
-            {`${lost.map((game) => game.title).join(", ")} ${lost.length === 1 ? "is" : "are"} ` +
+            {`${named(lost.map((game) => game.title))} ${lost.length === 1 ? "is" : "are"} ` +
               `missing on this ${device()} and won't start. Pick ${lost.length === 1 ? "it" : "them"} ` +
               "under Games to bring the files over."}
           </div>
@@ -252,7 +267,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
         label="Keep a copy of saves it replaces"
         description={
           keep
-            ? `Under Restore saves, in This ${device()} - earlier copies.`
+            ? `Under Restore saves, in This ${device()} — earlier copies.`
             : "Saves it replaces can't be got back."
         }
         checked={keep}
@@ -262,14 +277,19 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
       <div style={{ ...NOTE, opacity: 0.7 }}>
         {nothing
           ? "Nothing picked."
+          : checkFailed
+          ? `Couldn't compare with the games on this ${device()}. Change the pick or close and try again.`
+          : !checked
+          ? `Checking the games on this ${device()}...`
           : `${from ? "Brings over" : "Restores"} ${humanSize(total)} · ` +
             `${humanSize(contents.free)} free`}
       </div>
 
       <Focusable flow-children="row" style={FOOTER}>
         <DialogButtonPrimary
-          disabled={nothing}
+          disabled={nothing || !checked}
           onClick={() => {
+            if (!checked) return;
             closeModal?.();
             const [pickedParts, pickedGames] = pickedOrAll(
               contents,
