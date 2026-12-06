@@ -19,13 +19,37 @@ run on its own -- see scripts/tests/.
 import logging
 import atexit
 import io
+import ipaddress
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import types
 
 OFFLINE = "--offline" in sys.argv
+
+# --- no test reaches the internet ---------------------------------------------
+# test_startup ran the real update check, so every full run spent a request of
+# GitHub's 60-an-hour budget, which the whole network shares: enough runs and
+# adding a game that installs an emulator failed on "rate limited". A host name
+# other than localhost is refused; an address is let through, since a test's own
+# server may listen on this machine's LAN address.
+_real_getaddrinfo = socket.getaddrinfo
+
+
+def _local_only(host, *args, **kwargs):
+    name = host.decode() if isinstance(host, bytes) else host
+    if name and name != "localhost":
+        try:
+            ipaddress.ip_address(name)
+        except ValueError:
+            raise socket.gaierror(
+                socket.EAI_NONAME, "tests do not reach %s" % name) from None
+    return _real_getaddrinfo(host, *args, **kwargs)
+
+
+socket.getaddrinfo = _local_only
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="retroarch-to-steam-test-")
