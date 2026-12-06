@@ -1163,7 +1163,16 @@ def apply_setup(entry):
     skipped = []
     written = {}
     # Noted before anything is written, because writing is what makes it false.
-    authored = missing_files(setup)
+    # A file authored earlier stays authored while it is still exactly as this
+    # plugin left it: the emulator has not run since. Without this the next
+    # sweep forgot it, `needs_priming` said no, and Azahar received from a Deck
+    # threw the bindings away on its first start.
+    stamps_now = _stamps(setup)
+    recorded = stored.get(STAMP_KEY, {})
+    authored = sorted(set(missing_files(setup)) | {
+        relative for relative in stored.get(AUTHORED_KEY) or []
+        if relative in stamps_now and stamps_now[relative] == recorded.get(relative)
+    })
     for relative, sections, prefix, fmt in _files_of(setup):
         handler = _HANDLERS.get(fmt)
         if handler is None:

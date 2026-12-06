@@ -180,6 +180,12 @@ try:
           (_prime(_authored_never), len(_authored_never.attempts)), (False, 2))
     os.remove(_path)
     emu_config.apply_setup(ENTRY)
+    # A later sweep finds the file there, but it is still only ours: Azahar,
+    # swept five times on a PC before it ever ran, was not primed when games
+    # arrived and dropped its bindings on the first start.
+    emu_config.apply_setup(ENTRY)
+    check("a second sweep still knows the file is only ours",
+          emu_config.needs_priming(ENTRY), True)
     _stuck_again = _Fake(writes_on=1)
     _prime(_stuck_again)
 
