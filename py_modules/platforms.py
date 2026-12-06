@@ -9,8 +9,10 @@ plugin already stores per game, so existing entries benefit without re-adding
 anything.
 """
 
+import os
 import posixpath
 import re
+import zipfile
 
 #: What a game filed by what runs it rather than by its system is called.
 #:
@@ -285,6 +287,84 @@ def disc_system(rom_path):
     for offset, magic, system in _DISC_MAGIC:
         if head[offset:offset + 4] == magic:
             return system
+    return ""
+
+
+# A Jaguar CD's boot track opens with "ATRI" over and over, ahead of "ATARI
+# APPROVED DATA HEADER ATRI". Redump stores the tracks as the drive reads them,
+# which for the Jaguar's data is byte-swapped -- so Primal Rage's track 30
+# opens "TAIRTAIRTAIR". Either order counts.
+_JAGUAR_MARKS = (b"ATRI" * 8, b"TAIR" * 8)
+# How far into a track to look. Primal Rage's mark is two bytes into track 30
+# and 350 KB into track 31; the first track that has it is the one that counts.
+_JAGUAR_READ = 0x10000
+# A disc has at most a few tracks before the data: no more are opened.
+_JAGUAR_TRACKS = 4
+
+_CUE_FILE_RE = re.compile(r'^\s*FILE\s+"?(.+?)"?\s+\w+\s*$', re.IGNORECASE)
+
+
+def _cue_tracks(sheet):
+    """The track files a cue names, the later session's first.
+
+    A Jaguar CD is two sessions, the first all music and the game in the
+    second, so the second is where the mark is. A sheet with no sessions is
+    read from the top.
+    """
+    files, later = [], []
+    in_later = False
+    for line in sheet.splitlines():
+        if line.strip().upper().startswith("REM SESSION") and not line.strip().endswith("01"):
+            in_later = True
+        found = _CUE_FILE_RE.match(line)
+        if found:
+            (later if in_later else files).append(found.group(1))
+    return later + files
+
+
+def _marked(head):
+    return any(mark in head for mark in _JAGUAR_MARKS)
+
+
+def jaguar_cd(rom_path):
+    """"Atari - Jaguar" for a Jaguar CD's cue sheet, loose or zipped, else "".
+
+    The extension says nothing -- a `.cue` with `.bin` tracks is how a
+    PlayStation, Saturn, Mega-CD and PC Engine CD disc arrive too -- so
+    Primal Rage was ranked behind Beetle GBA and DuckStation was offered to
+    install for it. The boot track's own mark settles it.
+    """
+    lower = rom_path.lower()
+    try:
+        if lower.endswith(".cue"):
+            with open(rom_path, "r", encoding="utf-8", errors="replace") as handle:
+                tracks = _cue_tracks(handle.read())
+            folder = os.path.dirname(rom_path)
+            for name in tracks[:_JAGUAR_TRACKS]:
+                track = os.path.join(folder, name)
+                if os.path.isfile(track):
+                    with open(track, "rb") as handle:
+                        if _marked(handle.read(_JAGUAR_READ)):
+                            return "Atari - Jaguar"
+            return ""
+        if zipfile.is_zipfile(rom_path):
+            with zipfile.ZipFile(rom_path) as archive:
+                members = {posixpath.basename(info.filename): info.filename
+                           for info in archive.infolist() if not info.is_dir()}
+                sheets = [member for name, member in members.items()
+                          if name.lower().endswith(".cue")]
+                if len(sheets) != 1:
+                    return ""
+                sheet = archive.read(sheets[0]).decode("utf-8", "replace")
+                for name in _cue_tracks(sheet)[:_JAGUAR_TRACKS]:
+                    member = members.get(posixpath.basename(name))
+                    if member:
+                        # Only the head is decompressed, not the whole track.
+                        with archive.open(member) as handle:
+                            if _marked(handle.read(_JAGUAR_READ)):
+                                return "Atari - Jaguar"
+    except (OSError, zipfile.BadZipFile, RuntimeError, ValueError):
+        return ""
     return ""
 
 

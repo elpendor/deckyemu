@@ -253,6 +253,8 @@ class Probe(plugin_base.PluginContext):
         disc = ""
         if match_extension in ("iso", "gcm", "rvz", "wia"):
             disc = await self._run(platforms.disc_system, rom_path)
+        elif match_extension in ("cue", "bin"):
+            disc = await self._run(platforms.jaguar_cd, rom_path)
         # And the disc's own answer where the folder has none: a GameCube ISO
         # in the transfer folder was suggested PCSX2, first among `.iso`.
         folder_system = (hinted or await self._run(platforms.system_for_folder, rom_path)

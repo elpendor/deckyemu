@@ -52,6 +52,10 @@ something goes wrong, and only one has builds you can move between.
 BigPEmu plays the Atari Jaguar. It's the only good option for that system:
 some games don't run at all on RetroArch's Virtual Jaguar core.
 
+It plays Jaguar CD games too. A Jaguar CD arrives as a `.cue` with `.bin`
+tracks, the same as a PlayStation or Mega-CD disc, so DeckyEmu reads the disc's
+boot track to tell them apart, even inside a zip, and suggests BigPEmu.
+
 Its author publishes no flatpak and uses no release page, so DeckyEmu reads
 the same update feed BigPEmu's own **Check for Updates** reads, and downloads
 the build that feed names.
