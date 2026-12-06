@@ -205,6 +205,21 @@ try:
         _bundle.writestr("a.txt", "x")
     check("a zip that is not a backup is refused", fullbackup.restore(_plain)["ok"], False)
 
+    # A file where a folder must go: the one file fails, the restore goes on.
+    _blocked = os.path.join(TMP, "blocked.zip")
+    with zipfile.ZipFile(_blocked, "w") as _bundle:
+        _bundle.writestr(fullbackup.MANIFEST, json.dumps({"format": fullbackup.FORMAT}))
+        _bundle.writestr("roms/nowhere/Blocked.nes", "x")
+        _bundle.writestr("roms/nes/Fine.nes", "x")
+    _drop(os.path.join(_home, "deckyemu", "roms", "nowhere"), "a file, not a folder")
+    _back = fullbackup.restore(_blocked)
+    check("a file that can't be placed is counted, and the rest still come",
+          (_back["failed"],
+           os.path.isfile(os.path.join(_home, "deckyemu", "roms", "nes", "Fine.nes"))),
+          (1, True))
+    os.remove(os.path.join(_home, "deckyemu", "roms", "nowhere"))
+    os.remove(os.path.join(_home, "deckyemu", "roms", "nes", "Fine.nes"))
+
     section("a restore over saves played since")
     _drop(_save, "played since")
     _older = os.path.join(TMP, "older.zip")
@@ -435,7 +450,7 @@ try:
     _ps4 = os.path.join(_home, "deckyemu", "games", "ps4", "CUSA00001")
     _drop(os.path.join(_ps4, "eboot.bin"), "ps4")
     _drop(os.path.join(_ps4, "sce_sys", "param.sfo"), "sfo")
-    _other = os.path.join(_home, "retrodeck", "roms", "wiiu")
+    _other = os.path.join(_home, "otherlauncher", "roms", "wiiu")
     _drop(os.path.join(_other, "Big Game.wua"), "wiiu")
     _kept_library = open(_library_path).read()
     _outside = {
@@ -460,6 +475,15 @@ try:
            ("3200000002", ["home/%s/PCSE00001/eboot.bin" % vita_games.GAMES_DIR]),
            ("3200000003", ["games/ps4/CUSA00001/eboot.bin", "games/ps4/CUSA00001/sce_sys/param.sfo"]),
            ("3200000004", ["external/3200000004/Big Game.wua"])])
+    _folder_game = os.path.join(_home, "deckyemu", "roms", "ps3", "Folder Game.ps3")
+    _drop(os.path.join(_folder_game, "PS3_GAME", "USRDIR", "EBOOT.BIN"), "ps3")
+    _drop(os.path.join(_folder_game, "PS3_DISC.SFB"), "sfb")
+    check("a game whose ROM is a folder under roms/ carries the folder",
+          sorted(name for _, name in fullbackup._one_game(
+              "3200000009", {"rom_path": _folder_game})),
+          ["roms/ps3/Folder Game.ps3/PS3_DISC.SFB",
+           "roms/ps3/Folder Game.ps3/PS3_GAME/USRDIR/EBOOT.BIN"])
+    shutil.rmtree(_folder_game)
     check("the backup's checklist lists them with their sizes",
           [(game["title"], game["bytes"]) for game in fullbackup.local_games()["games"]],
           [("PS3 Game", 3), ("PS4 Game", 3 + 3), ("Vita Game", 4), ("Wii U Game", 4)])

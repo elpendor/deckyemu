@@ -410,6 +410,8 @@ def _one_game(key, entry):
         if parts[0] == "games" and len(parts) >= 3:
             folder = os.path.join(ours, *parts[:3])
             found = _tree(folder, "/".join(parts[:3]))
+        elif os.path.isdir(rom):
+            found = _tree(rom, "/".join(parts))
         else:
             folder = os.path.dirname(rom)
             names = romshelf.companions(rom) or [os.path.basename(rom)]
@@ -1764,9 +1766,9 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
                     counts["kept_files"] += 1
                     done[0] += info.file_size
                     continue
+                partial = target + _PARTIAL
                 try:
                     os.makedirs(os.path.dirname(target), exist_ok=True)
-                    partial = target + _PARTIAL
                     with bundle.open(info) as reading, open(partial, "wb") as writing:
                         while True:
                             block = reading.read(_FLUSH)
