@@ -812,4 +812,62 @@ try:
 finally:
     cloudsave.remotes, store.set_settings = _real_remotes, _real_set
 
+section("a sign-in started on the Deck after another one was")
+
+# Starting a second provider's sign-in kills the first one's rclone. Its wait
+# was still running, and the second sign-in used to get none, so a finished
+# sign-in was never collected.
+import asyncio  # noqa: E402
+import threading  # noqa: E402
+
+import appenv  # noqa: E402
+
+
+def _second_sign_in():
+    released = {"dropbox": threading.Event(), "drive": threading.Event()}
+    waited, said = [], []
+
+    def login_wait(name, kind, existing, known, outcome):
+        waited.append(kind)
+        released[kind].wait(5)
+        return False, "%s ended" % kind
+
+    async def emit(event, *args):
+        said.append((event,) + args)
+
+    class _Plugin(plugin_transfers.Transfers):
+        def _run(self, func, *args, **kwargs):
+            return asyncio.to_thread(func, *args, **kwargs)
+
+    async def scenario():
+        plugin = _Plugin.__new__(_Plugin)
+        plugin.loop = asyncio.get_running_loop()
+        plugin._detach_login("dropbox", "dropbox", False)
+        await asyncio.sleep(0.05)
+        plugin._detach_login("drive", "drive", False)
+        await asyncio.sleep(0.05)
+        released["dropbox"].set()
+        await asyncio.sleep(0.1)
+        released["drive"].set()
+        for _ in range(50):
+            if plugin._login_waiter is None:
+                break
+            await asyncio.sleep(0.02)
+        return plugin._login_waiter
+
+    real = (cloudsave.login_wait, appenv.emit, plugin_transfers._identities)
+    cloudsave.login_wait, appenv.emit = login_wait, emit
+    plugin_transfers._identities = lambda kind: {}
+    try:
+        left = asyncio.run(scenario())
+    finally:
+        cloudsave.login_wait, appenv.emit, plugin_transfers._identities = real
+    return waited, [one for one in said if one[0] == "cloud_login_done"], left
+
+
+_waited, _done, _left = _second_sign_in()
+check("the second one gets a wait of its own", _waited, ["dropbox", "drive"])
+check("and only it reports how it ended", [one[2] for one in _done], ["drive ended"])
+check("and nothing is left waiting", _left, None)
+
 summary()

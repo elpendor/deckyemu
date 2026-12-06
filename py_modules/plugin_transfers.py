@@ -588,16 +588,25 @@ class Transfers(plugin_base.PluginContext):
     #: waits does not start a second wait on the same rclone.
     _login_waiter = None
     _login_kind = ""
+    _login_for = None
 
     def _detach_login(self, name, kind, existing):
-        if self._login_waiter is not None and not self._login_waiter.done():
+        # The same sign-in again keeps its wait. Another one replaced the
+        # rclone the running wait watches, so it gets a wait of its own and
+        # the old one ends without a word.
+        if (self._login_waiter is not None and not self._login_waiter.done()
+                and self._login_for == (name, kind, existing)):
             return
         self._login_kind = kind
+        self._login_for = (name, kind, existing)
+        mine = []
 
         async def wait():
             outcome = {}
             ok, error = await self._run(
                 cloudsave.login_wait, name, kind, existing, _identities(kind), outcome)
+            if self._login_waiter is not mine[0]:
+                return
             label = cloudsave.label_for(kind)
             target, renewed = outcome.get("name", name), bool(outcome.get("renewed"))
             if not ok and error in (cloudsave.NOT_FINISHED, cloudsave.NOT_OPEN):
@@ -623,11 +632,13 @@ class Transfers(plugin_base.PluginContext):
             try:
                 await wait()
             finally:
-                # Done either way, so rows saying a sign-in is open redraw.
-                self._login_waiter = None
-                await appenv.emit("cloud_storage_changed")
+                if self._login_waiter is mine[0]:
+                    # Done either way, so rows saying a sign-in is open redraw.
+                    self._login_waiter = None
+                    await appenv.emit("cloud_storage_changed")
 
-        self._login_waiter = self.loop.create_task(watched())
+        mine.append(self.loop.create_task(watched()))
+        self._login_waiter = mine[0]
 
     def _storage_changed_soon(self):
         """From the server's thread: tell open panels the storage changed."""
