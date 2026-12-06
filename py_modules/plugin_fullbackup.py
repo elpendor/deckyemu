@@ -138,8 +138,10 @@ class FullBackup(plugin_base.PluginContext):
             await self.refresh_retroarch()
             # And an emulator the restore copied over is set up as an install
             # would set it up. One missing here is reinstalled by the panel
-            # afterwards, which does this itself.
-            for emulator in list(self._emulators):
+            # afterwards, which does this itself. Not after a restore that
+            # failed, was cancelled or wrote none of what setup touches.
+            touched = parts is None or bool({"emulators", "settings", "firmware"} & set(parts))
+            for emulator in list(self._emulators) if result.get("written") and touched else []:
                 entry = emulator_catalog.find(emulator.get("id") or "")
                 if not entry or (entry.get("source") or {}).get("kind") == "byo":
                     continue

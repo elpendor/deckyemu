@@ -157,6 +157,30 @@ started, done = restore(False)
 check("nothing is handed over", (done[2] or {}).get("leaving") if done else None, [])
 check("and every game is still listed", sorted(store.get_library()), ["101", "102", "103"])
 
+section("emulators are set up again only after a restore that wrote something")
+_set_up = []
+_real = (emulators_module.list_emulators, fullbackup.emulator_present, plugin._set_up_emulator)
+
+
+async def _record_setup(entry, emulator):
+    _set_up.append(emulator.get("id"))
+    return ""
+
+
+emulators_module.list_emulators = lambda: [{"id": "vita3k", "name": "Vita3K"}]
+fullbackup.emulator_present = lambda entry: True
+plugin._set_up_emulator = _record_setup
+try:
+    restore(False)
+    check("not after one that wrote nothing", _set_up, [])
+    backup = os.path.join(TMP, "leaving.zip")
+    _here()
+    restore(True)
+    check("but after one that did", _set_up, ["vita3k"])
+finally:
+    emulators_module.list_emulators, fullbackup.emulator_present = _real[0], _real[1]
+    plugin._set_up_emulator = _real[2]
+
 section("Delete all reaches shortcuts no game claims")
 store.clear_library()
 store.remember_game(301, {"app_id": 301, "title": "Listed"})
