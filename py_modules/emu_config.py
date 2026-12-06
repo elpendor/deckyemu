@@ -1006,6 +1006,18 @@ XENIA_PROFILE_TOKEN = "{xenia_profile}"
 SCREEN_WIDTH_TOKEN = "{screen_width}"
 SCREEN_HEIGHT_TOKEN = "{screen_height}"
 
+# Steam's virtual pad, by the name SDL gives the emulator for it, for a
+# config that binds a device by name: Dolphin. On a Deck, SDL names it after
+# the controller behind it, read from the file Steam points
+# `SteamVirtualGamepadInfo` at. A desktop's controller is whatever is plugged
+# in -- an 8BitDo there made Dolphin's pad "8BitDo Ultimate Wireless / Pro 2
+# Wired Controller", and a profile naming the Deck's bound nothing -- so its
+# launcher clears that variable (`emulators.DESKTOP_ENV`) and SDL names the
+# pad after its device node, the same for every controller.
+STEAM_PAD_TOKEN = "{steam_pad}"
+DECK_PAD_NAME = "Steam Deck Controller"
+DESKTOP_PAD_NAME = "Microsoft X-Box 360 pad 0"
+
 # Kept in step with the Xenia entry's `saves` by a test, for the reason above.
 _XENIA_CONTENT = os.path.join(".local", "share", "Xenia", "content")
 _XUID_RE = re.compile(r"^[0-9A-F]{16}$")
@@ -1059,6 +1071,9 @@ def _expand(value):
             value = value.replace(PS4_GAMES_TOKEN, _ps4_games_dir())
         if XENIA_PROFILE_TOKEN in value:
             value = value.replace(XENIA_PROFILE_TOKEN, _xenia_profile())
+        if STEAM_PAD_TOKEN in value:
+            value = value.replace(STEAM_PAD_TOKEN, DECK_PAD_NAME if hardware.detect()["deck"]
+                                  else DESKTOP_PAD_NAME)
         if SCREEN_WIDTH_TOKEN in value or SCREEN_HEIGHT_TOKEN in value:
             width, height = hardware.screen_size(game_mode.chosen_screen())
             value = value.replace(SCREEN_WIDTH_TOKEN, str(width))

@@ -955,9 +955,6 @@ finally:
     sysenv.user_home = _real_user_home
 
 
-if __name__ == "__main__":
-    summary()
-
 
 section("a TOML value with the emulator's own comment after it")
 
@@ -1067,3 +1064,27 @@ with io.open(_latin, "wb") as _handle:
     _handle.write(b"[General]\nName = Caf\xe9\n")
 _lines, _bom, _error = emu_config._read_lines(_latin)
 check("it is reported, not raised", (_lines, bool(_error)), (None, True))
+
+section("Dolphin's pad, named as SDL names Steam's pad on this machine")
+# A desktop's Dolphin bound "Steam Deck Controller", which SDL named the pad
+# only on a Deck, and no button did anything.
+import emulators  # noqa: E402
+import hardware  # noqa: E402
+
+_real_detect = hardware.detect
+try:
+    _dolphin = emu_catalog.find("dolphin")
+    _pad = _dolphin["setup"]["files"][
+        "%s/GCPadNew.ini" % emu_catalog.dolphin._DOLPHIN_CONFIG]["GCPad1"]["Device"]
+    for _deck, _name, _env in ((True, "SDL/0/Steam Deck Controller", None),
+                               (False, "SDL/0/Microsoft X-Box 360 pad 0", "")):
+        hardware.detect = lambda _deck=_deck: {"deck": _deck}
+        _where = "a Deck" if _deck else "a desktop"
+        check("on %s the pad is %s" % (_where, _name), emu_config._expand(_pad), _name)
+        check("and Steam's controller info is %s" % ("kept" if _deck else "cleared"),
+              emulators.resolved_env({"id": "dolphin"}).get("SteamVirtualGamepadInfo"), _env)
+finally:
+    hardware.detect = _real_detect
+
+if __name__ == "__main__":
+    summary()

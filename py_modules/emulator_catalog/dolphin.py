@@ -12,10 +12,11 @@ _DOLPHIN_CONFIG = ".var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu"
 # argument as Azahar is already baked into them: GameCube A sits on the right,
 # which is where the Deck prints B.
 #
-# `SDL/0/Steam Deck Controller` is the device string, and that name is the one
-# SDL reported on a real Deck under Steam Input -- the same identity the Azahar
-# GUID resolves to. Only GCPad1 is written; a second player needs a second
-# controller, and Dolphin can map that itself.
+# `SDL/0/Steam Deck Controller` is the device string on a Deck, and that name
+# is the one SDL reported on a real Deck under Steam Input -- the same identity
+# the Azahar GUID resolves to. A desktop's is another name
+# (`emu_config.STEAM_PAD_TOKEN`). Only GCPad1 is written; a second player
+# needs a second controller, and Dolphin can map that itself.
 # Dolphin writes its own default bindings the first time it runs, so a profile
 # has to be judged as a whole: `Device` still pointing at the X11 pointer means
 # nobody has configured it, whatever the sixty binding lines under it say.
@@ -27,7 +28,7 @@ _DOLPHIN_DEFAULT_DEVICES = (
 
 _DOLPHIN_PAD = {
     emu_config.ANCHOR: {"key": "Device", "defaults": _DOLPHIN_DEFAULT_DEVICES},
-    "Device": "SDL/0/Steam Deck Controller",
+    "Device": "SDL/0/%s" % emu_config.STEAM_PAD_TOKEN,
     "Buttons/A": "`Button E`",
     "Buttons/B": "`Button S`",
     "Buttons/X": "`Button N`",
@@ -76,7 +77,7 @@ _DOLPHIN_PAD = {
 # Wiimote.
 _DOLPHIN_WIIMOTE = {
     emu_config.ANCHOR: {"key": "Device", "defaults": _DOLPHIN_DEFAULT_DEVICES},
-    "Device": "SDL/0/Steam Deck Controller",
+    "Device": "SDL/0/%s" % emu_config.STEAM_PAD_TOKEN,
     "Buttons/A": "`Button S`|`Thumb R`|`XInput2/0/Virtual core pointer:Click 1`",
     "Buttons/B": "`Button E`",
     "Buttons/1": "`Button N`",
@@ -170,7 +171,8 @@ _DOLPHIN_SETUP = {
     #      and the analytics prompt answered
     #   4  Dolphin's own on-screen messages off
     #   5  two-disc games change disc by themselves
-    "version": 5,
+    #   6  the pads bound on a desktop by the name SDL gives Steam's pad there
+    "version": 6,
     "files": {
         # `False` is Dolphin's own default, so it is stated as replaceable.
         # Anything else there was chosen by somebody and is left alone.

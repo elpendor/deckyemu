@@ -177,7 +177,8 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #      their Home-to-menu bindings instead (ra_overrides._HOME_MENU_KEYS)
 #  64  a BIOS or key DeckyEmu installed and that is gone stops the launch and
 #      names it (firmware_check)
-FORMAT_VERSION = 64
+#  65  on a desktop, Dolphin names Steam's pad the same for every controller
+FORMAT_VERSION = 65
 
 
 def _slug(title):

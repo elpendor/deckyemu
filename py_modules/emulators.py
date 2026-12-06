@@ -24,6 +24,7 @@ import appenv
 import emu_install
 import emu_patch
 import emulator_catalog
+import hardware
 import jsonstore
 import sysenv
 
@@ -457,6 +458,14 @@ def _plugin_dir():
     return getattr(appenv, "APP_DIR", "") or ""
 
 
+#: Environment an emulator gets on a desktop only: kept here rather than in
+#: its record, which a transfer carries from a Deck. Dolphin binds its pad by
+#: the name SDL gives it, and SDL takes that from the controller behind Steam's
+#: virtual pad when Steam says which; on a desktop that is whatever is plugged
+#: in. Cleared, the name is the pad's own (`emu_config.STEAM_PAD_TOKEN`).
+DESKTOP_ENV = {"dolphin": {"SteamVirtualGamepadInfo": ""}}
+
+
 def resolved_env(emulator):
     """An emulator's `env` with `{plugin}` expanded, dropping what is not there.
 
@@ -504,6 +513,9 @@ def resolved_env(emulator):
     if is_port(emulator.get("id") or ""):
         for name in ("SDL_VIDEO_X11_WMCLASS", "SDL_VIDEO_WAYLAND_WMCLASS"):
             resolved.setdefault(name, "deckyemu-%s" % emulator["id"])
+    desktop = DESKTOP_ENV.get(emulator.get("id") or "")
+    if desktop and not hardware.detect()["deck"]:
+        resolved.update(desktop)
     return resolved
 
 
