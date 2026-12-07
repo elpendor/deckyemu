@@ -121,7 +121,14 @@ export function OrphanModal({ onChanged, closeModal }: Props) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const result = await callWithRetry(auditLibrary);
+      const fetched = await callWithRetry(auditLibrary);
+      // Steam writes its shortcuts file a few seconds after a removal, so the
+      // check run right after "Remove from Steam" listed the same game again.
+      const result = {
+        ...fetched,
+        unknown_shortcuts: fetched.unknown_shortcuts.filter((item) =>
+          shortcutExists(item.app_id)),
+      };
       setReport(result);
       // A shortcut deleted directly in Steam leaves our registry entry behind.
       // Not a game moved from another device: its shortcut is here under
