@@ -8,8 +8,6 @@ import {
   fullRestoreArt,
   fullRestoreFinished,
   fullRestoreGames,
-  fullRestoreRekey,
-  gameIcon,
   fetchFirmware,
   installCore,
   installEmulator,
@@ -22,8 +20,7 @@ import {
   type RestoreTodo,
 } from "./backend";
 import { openModal } from "./modalStack";
-import { createOrReuseShortcut } from "./reuseShortcut";
-import { addToCollection, applyArtwork, removeShortcut, setShortcutIcon, shortcutExists } from "./steam";
+import { removeShortcut, shortcutExists } from "./steam";
 import { sweepEmptyCollections, unfileGames } from "./collections";
 import { ProgressBar, TransferModal, humanSize } from "./TransferModal";
 import { logError } from "./logError";
@@ -34,6 +31,7 @@ import { device } from "./device";
 import { RestorePickModal } from "./RestorePickModal";
 import { when } from "./restorePick";
 import { BroughtModal } from "./BroughtModal";
+import { addBackToSteam } from "./addBackToSteam";
 
 /** What to restore: null parts or games is all of them. */
 type Pick = {
@@ -173,26 +171,9 @@ async function finish(
   const lost = games.filter((game) => restored.has(game.app_id) && !shortcutExists(game.app_id));
   for (const [index, game] of lost.entries()) {
     await attempt(`Adding games to Steam ${index + 1}/${lost.length}`, async () => {
-      const { appId } = await createOrReuseShortcut({
-        title: game.title,
-        exe: game.exe,
-        startDir: game.start_dir,
-        launchOptions: "",
-        layout: game.layout,
-      });
-      const moved = await fullRestoreRekey(game.app_id, appId);
-      if (!moved.ok) throw new Error(moved.error);
+      const appId = await addBackToSteam(game, async (id) => (await fullRestoreArt(id)).art);
       const listed = brought.get(game.app_id);
       if (listed) listed.app_id = appId;
-      const { art } = await fullRestoreArt(appId);
-      if (Object.keys(art).length) await applyArtwork(appId, art);
-      try {
-        const { path } = await gameIcon(appId, "");
-        setShortcutIcon(appId, path);
-      } catch (iconError) {
-        logError("could not set a restored game's icon", iconError);
-      }
-      if (game.collection) await addToCollection(appId, game.collection);
     });
   }
   await fullRestoreFinished().catch((error) => logError("could not drop restored art", error));

@@ -114,6 +114,24 @@ export function removeShortcut(appId: number): boolean {
 }
 
 /**
+ * Whether Steam knows `appId` only from another device signed in to the same
+ * account: no shortcut of this machine's has it, so Steam offers to stream it.
+ * A shortcut deleted here is gone from every list instead.
+ */
+export function onlyOnAnotherDevice(appId: number): boolean {
+  try {
+    const overview = appStore()?.GetAppOverviewByAppID?.(appId) as
+      | { per_client_data?: { clientid?: string }[] }
+      | null
+      | undefined;
+    const clients = overview?.per_client_data ?? [];
+    return clients.length > 0 && clients.every((client) => String(client.clientid) !== "0");
+  } catch {
+    return false;
+  }
+}
+
+/**
  * True when Steam still has a shortcut for this appId **on this machine**.
  *
  * Steam also lists the shortcuts of the account's other devices on the same

@@ -162,6 +162,24 @@ check("its updates and DLC go to the backup's copy of the game, not away",
       (os.path.exists(dlc_here), os.path.exists(os.path.join(
           sysenv.user_dir("updates-dlc"), "201", "update.nsp"))), (False, True))
 
+section("merging some games: a game swapped for the backup's copy")
+shared_launcher = _drop(shared_launcher, "#!/bin/sh\n")
+_here()
+started, done = restore(True, ["203"])
+todo = (done[2] or {}) if done else {}
+check("its shortcut goes, and the backup's copy is handed over to be added",
+      ([g["app_id"] for g in todo.get("leaving") or []], 201 in (todo.get("games") or [])),
+      ([102], True))
+
+section("merging some games: one left out whose ROM is already here")
+store.clear_library()
+store.remember_games({"101": {"app_id": 101, "title": "Only Here", "rom_path": only_here_rom,
+                              "launcher_path": only_here_launcher}})
+started, done = restore(True, [])
+todo = (done[2] or {}) if done else {}
+check("listed under the backup's ids, so handed over to be added to Steam",
+      sorted(set(todo.get("games") or []) & {201, 203}), [201, 203])
+
 section("moving a game's folders onto an id that has one")
 _from = _drop(os.path.join(sysenv.user_dir("patches"), "501", "a.ips"), "a")
 _drop(os.path.join(sysenv.user_dir("patches"), "502", "b.ips"), "b")
@@ -211,7 +229,10 @@ try:
     _here()
     _, done = restore(True, ["201"])
     check("nor is it installed for that game", (done[2] or {}).get("emulators"), [])
-    check("and only that game is added back to Steam", (done[2] or {}).get("games"), [201])
+    # 203, left out, is listed in place of this machine's 103: adding it
+    # reuses 103's shortcut, which runs the same launcher.
+    check("and only that game, and the one the list gained, are added back to Steam",
+          (done[2] or {}).get("games"), [201, 203])
 finally:
     emulators_module.list_emulators, fullbackup.emulator_present = _real[0], _real[1]
     plugin._set_up_emulator = _real[2]

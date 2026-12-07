@@ -45,8 +45,9 @@ device already has is marked **On this PC**, and one it lists but whose files
 are missing is marked **Missing on this PC**: pick it to bring its files back.
 
 Games moved by an earlier version may still carry the other device's Steam
-ids. DeckyEmu points them at this device's own shortcuts the next time you
-open its panel. Nothing is removed.
+ids, so Steam offers to stream them from there. The next time you open
+DeckyEmu's panel, it points them at this device's own shortcuts, or adds one
+with artwork where there's none. Nothing is removed.
 
 If the other device doesn't show up in the list, press **Type its address**
 and type the address shown at the bottom of the sending device's dialog, such as

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shortcutExists } from "./shortcuts";
+import { onlyOnAnotherDevice, shortcutExists } from "./shortcuts";
 
 // Steam lists the account's other devices' shortcuts too, as installed there.
 // One of those is not a shortcut on this machine: counted as one, a game
@@ -28,4 +28,18 @@ describe("shortcutExists", () => {
   it("counts one an older Steam reports without clients", () =>
     expect(shortcutExists(4)).toBe(true));
   it("not one Steam doesn't know", () => expect(shortcutExists(5)).toBe(false));
+});
+
+describe("onlyOnAnotherDevice", () => {
+  it("is a game Steam knows only from another device", () =>
+    expect(onlyOnAnotherDevice(2)).toBe(true));
+  it("not one with a shortcut here too", () => {
+    expect(onlyOnAnotherDevice(1)).toBe(false);
+    expect(onlyOnAnotherDevice(3)).toBe(false);
+  });
+  // A shortcut deleted here is gone from every list: not ours to add back.
+  it("not one Steam doesn't know, or reports without clients", () => {
+    expect(onlyOnAnotherDevice(5)).toBe(false);
+    expect(onlyOnAnotherDevice(4)).toBe(false);
+  });
 });

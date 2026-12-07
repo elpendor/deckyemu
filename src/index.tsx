@@ -43,6 +43,7 @@ import { HEADER_BUTTON, SwitchButton, TakeOverRows, onSwitched } from "./SwitchP
 import { OrphanModal } from "./OrphanModal";
 import { firmwareNudge, shortcutNudge, type ShortcutCounts } from "./shortcutNudge";
 import { CloudStatusPanel, useCopyingSaves } from "./CloudStatusPanel";
+import { addGamesFromAnotherDevice } from "./addBackToSteam";
 import { TransferStatusPanel } from "./TransferStatusPanel";
 import { ManagePage, openManagePage } from "./ManagePage";
 import { notePageMounted } from "./pageMounts";
@@ -175,6 +176,14 @@ function Content() {
         setGamesFailed(true);
       });
   }, []);
+
+  // Games a transfer left without a shortcut here get one; the list is read
+  // again for their new ids.
+  useEffect(() => {
+    void addGamesFromAnotherDevice(games).then((added) => {
+      if (added) loadGames();
+    });
+  }, [games, loadGames]);
 
   const loadStatus = useCallback(async () => {
     try {

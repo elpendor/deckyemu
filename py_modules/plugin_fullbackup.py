@@ -123,6 +123,7 @@ class FullBackup(plugin_base.PluginContext):
 
         # Read before the restore replaces the records that say what they are.
         going = await self._run(fullbackup.leaving, path, bool(merge), parts, games)
+        before = set(await self._run(store.get_library) or {})
 
         async def run():
             awake = await self._run(fullbackup.stay_awake, "Restoring a backup")
@@ -200,7 +201,13 @@ class FullBackup(plugin_base.PluginContext):
                 await self._run(os.remove, path)
             if live:
                 await self._run(livetransfer.finished, path)
-            todo = dict(await self._run(fullbackup.still_to_do, only, games), leaving=left)
+            # Every game the list gained is added to Steam, picked or not: one
+            # swapped for the other side's copy lost its shortcut above, and
+            # one left out whose ROM is here is listed under the other side's
+            # id, which has no shortcut on this machine.
+            gained = [key for key in listed if key not in before]
+            to_add = None if games is None else [str(game) for game in games] + gained
+            todo = dict(await self._run(fullbackup.still_to_do, only, to_add), leaving=left)
             await appenv.emit("full_restore_done", bool(result.get("ok")),
                               result.get("error") or "", todo)
 
