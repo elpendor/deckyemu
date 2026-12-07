@@ -270,8 +270,40 @@ _DISC_MAGIC = ((0x18, bytes.fromhex("5d1c9ea3"), "Nintendo - Wii"),
                (0x1C, bytes.fromhex("c2339f3d"), "Nintendo - GameCube"))
 
 
+# Where an Xbox disc's file system starts: 0 in an image of the game alone,
+# further in for a whole-disc image of each disc generation.
+_XBOX_PARTITIONS = (0, 0x18300000, 0xFD90000, 0x2080000)
+_XBOX_MAGIC = b"MICROSOFT*XBOX*MEDIA"
+
+
+def _xbox_disc(handle):
+    """"Microsoft - Xbox" or "Microsoft - Xbox 360" for an Xbox disc, else "".
+
+    Both consoles' discs open with the same header, so the root folder's boot
+    file decides: `default.xbe` for an Xbox, `default.xex` for a 360.
+    """
+    for base in _XBOX_PARTITIONS:
+        try:
+            handle.seek(base + 0x10000)
+            header = handle.read(0x20)
+            if header[:20] != _XBOX_MAGIC:
+                continue
+            sector = int.from_bytes(header[0x14:0x18], "little")
+            size = int.from_bytes(header[0x18:0x1C], "little")
+            handle.seek(base + sector * 2048)
+            root = handle.read(min(size, 0x10000)).lower()
+        except (OSError, ValueError):
+            return ""
+        if b"default.xex" in root:
+            return "Microsoft - Xbox 360"
+        if b"default.xbe" in root:
+            return "Microsoft - Xbox"
+        return ""
+    return ""
+
+
 def disc_system(rom_path):
-    """The Wii or GameCube database a disc image names, or "".
+    """The Wii, GameCube or Xbox database a disc image names, or "".
 
     A plain image carries the console's magic word; an RVZ or WIA says it as
     its disc type at 0x48: 1 GameCube, 2 Wii.
@@ -279,6 +311,7 @@ def disc_system(rom_path):
     try:
         with open(rom_path, "rb") as handle:
             head = handle.read(0x4C)
+            xbox = "" if head[:4] in (b"RVZ\x01", b"WIA\x01") else _xbox_disc(handle)
     except OSError:
         return ""
     if head[:4] in (b"RVZ\x01", b"WIA\x01"):
@@ -287,7 +320,7 @@ def disc_system(rom_path):
     for offset, magic, system in _DISC_MAGIC:
         if head[offset:offset + 4] == magic:
             return system
-    return ""
+    return xbox
 
 
 # A Jaguar CD's boot track opens with "ATRI" over and over, ahead of "ATARI

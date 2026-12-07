@@ -162,7 +162,7 @@ and then to the list. Nothing opens on top. The lines are:
   aren't installed yet sit in the same order, marked *installs when you add*.
   Pick one and the row says *Installs ‹emulator› on Add*, and **Add** installs
   it before adding the game. The game's system is what the file itself says
-  (a GameCube disc does) or the folder it's in. When nothing says, every
+  (a GameCube, Wii or Xbox disc does) or the folder it's in. When nothing says, every
   emulator that opens the file type is listed. **Include emulators for other
   systems** lists everything installed, for a file taken as the wrong system.
   A package has no such line, because it names its own emulator.
