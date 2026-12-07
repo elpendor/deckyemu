@@ -1632,7 +1632,11 @@ def _file_external(target, external):
         if not isinstance(entry, dict) or not entry.get("rom_path"):
             continue
         before = os.path.dirname(os.path.normpath(str(entry["rom_path"])))
-        moved = _swap_home(entry, before, folder)
+        # Only the game's own files: a ROM straight in the home folder put
+        # its launcher, and anything else under home, "beside" it.
+        moved = {name: value if name == "launcher_path" or _hidden_under(value, before)
+                 else _swap_home(value, before, folder)
+                 for name, value in entry.items()}
         if moved != entry:
             library[key] = moved
             changed = True
@@ -1641,6 +1645,13 @@ def _file_external(target, external):
             jsonstore.write_json(target, library, private=True)
         except OSError as error:
             appenv.logger.warning("Could not point the list at the filed games: %s", error)
+
+
+def _hidden_under(value, folder):
+    """Whether `value` is a path in a hidden folder somewhere under `folder`."""
+    if not isinstance(value, str) or not value.startswith(folder + "/"):
+        return False
+    return any(part.startswith(".") for part in value[len(folder) + 1:].split("/")[:-1])
 
 
 def _drop_games(target, dropped):

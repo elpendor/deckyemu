@@ -897,5 +897,23 @@ try:
 finally:
     fullbackup.subprocess.run = _real_run
 
+section("a ROM straight in the home folder is filed alone")
+_lib = os.path.join(TMP, "external-library.json")
+_home_dir = "/home/someone"
+with open(_lib, "w", encoding="utf-8") as _handle:
+    json.dump({"7": {"rom_path": _home_dir + "/game.iso",
+                     "discs": [_home_dir + "/game-2.iso"],
+                     "launcher_path": _home_dir + "/.local/share/deckyemu/launchers/g.sh",
+                     "icon": _home_dir + "/.cache/icon.png"}}, _handle)
+fullbackup._file_external(_lib, {"7": "/r/ps2"})
+with open(_lib, encoding="utf-8") as _handle:
+    _filed = json.load(_handle)["7"]
+check("its ROM and discs move to the system folder",
+      (_filed["rom_path"], _filed["discs"]), ("/r/ps2/game.iso", ["/r/ps2/game-2.iso"]))
+check("its launcher and hidden files under home stay where they are",
+      (_filed["launcher_path"], _filed["icon"]),
+      (_home_dir + "/.local/share/deckyemu/launchers/g.sh", _home_dir + "/.cache/icon.png"))
+
+
 if __name__ == "__main__":
     summary()
