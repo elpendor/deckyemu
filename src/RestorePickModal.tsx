@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ButtonItem,
   DialogButton,
@@ -20,15 +20,8 @@ import { gamesSummary, pickedOrAll, when } from "./restorePick";
 import { showChooseGames } from "./ChooseGamesModal";
 import { device } from "./device";
 
-/** The backup dialog's names for the parts, so both read the same. */
-const LABELS: Record<string, { label: string; note?: string }> = {
-  roms: { label: "ROMs" },
-  saves: { label: "Saves" },
-  emulators: { label: "Emulators", note: "Reinstalled if left out" },
-  firmware: { label: "BIOS and firmware" },
-  settings: { label: "Settings and games" },
-  signins: { label: "Cloud sign-ins" },
-};
+/** The parts that are a choice; the rest come with the games picked. */
+const OPTIONAL = ["saves", "signins"];
 
 /** "A, B, C and 4 more": a list kept to a line or two. */
 function named(titles: string[]): string {
@@ -64,23 +57,24 @@ interface Props {
 }
 
 /**
- * Which parts of a backup to restore, and which games' ROMs.
+ * Which games to restore or bring over, and whether their saves come too.
  *
- * The parts fit on one screen; the games, which can be dozens, are chosen in
- * their own dialog (`ChooseGamesModal`), as for a backup. A game comes back
- * whole (its discs, patches, updates and DLC) or not at all; one left out is
- * not put on the game list either, unless its ROM is already on this
- * machine. Everything starts ticked, so Continue alone restores all of it.
+ * A game comes whole: its ROM (discs, patches, updates and DLC), its place on
+ * the game list, its artwork, the emulator it starts in and that emulator's
+ * BIOS files. So the parts a backup is stored in are not choices here, apart
+ * from saves and cloud sign-ins. A replaced save is always kept as a copy.
+ * The games, which can be dozens, are chosen in their own dialog
+ * (`ChooseGamesModal`). Everything starts picked, so Continue alone restores
+ * all of it.
  *
- * The questions a restore used to ask in dialogs of their own, one after
- * another, are here too: whether to keep this machine's games the backup
- * lacks (asked only when there are some, and worked out again as the pick
- * changes), and whether to keep a copy of the saves it replaces.
+ * Whether to keep this machine's games the backup lacks is asked here too,
+ * only when there are some, and worked out again as the pick changes.
  */
 export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
   const [contents, setContents] = useState<RestoreContents | null>(null);
   const [error, setError] = useState("");
-  const [parts, setParts] = useState<string[]>([]);
+  const [saves, setSaves] = useState(true);
+  const [signins, setSignins] = useState(true);
   const [games, setGames] = useState<string[]>([]);
   const [onlyHere, setOnlyHere] = useState(0);
   // Games on this machine at all. With any, a restore merges even when none
@@ -91,7 +85,6 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
   const [checked, setChecked] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const [merge, setMerge] = useState(true);
-  const [keep, setKeep] = useState(true);
 
   useEffect(() => {
     fullRestoreContents(path)
@@ -101,7 +94,6 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
           return;
         }
         setContents(result);
-        setParts(result.parts.map((part) => part.id));
         setGames(result.games.map((game) => game.id));
       })
       .catch((readError) => {
@@ -109,6 +101,17 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
         setError("This archive can't be read.");
       });
   }, [path]);
+
+  // Every part the backup has, less the optional ones switched off.
+  const parts = useMemo(
+    () =>
+      (contents?.parts ?? [])
+        .map((part) => part.id)
+        .filter(
+          (id) => !OPTIONAL.includes(id) || (id === "saves" ? saves : signins),
+        ),
+    [contents, saves, signins],
+  );
 
   // This machine's games the pick lacks, which only a merge keeps.
   useEffect(() => {
@@ -158,6 +161,8 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
     list.filter((game) => games.includes(game.id));
 
   const roms = parts.includes("roms");
+  const allGames = games.length === contents.games.length;
+  const hasSignins = contents.parts.some((part) => part.id === "signins");
   const hasGames = contents.games.length > 0;
   const size = (id: string) =>
     contents.parts.find((part) => part.id === id)?.bytes ?? 0;
@@ -170,8 +175,11 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
     (sum, id) => sum + (id === "roms" ? romBytes : size(id)),
     0,
   );
-  const nothing =
-    parts.length === 0 || (parts.length === 1 && roms && romBytes === 0);
+  // With games to pick, none picked brings nothing but the sign-ins: saves
+  // and everything else come with games.
+  const nothing = hasGames
+    ? games.length === 0 && !(signins && hasSignins)
+    : parts.length === 0;
   const backupBytes = contents.parts.reduce((sum, part) => sum + part.bytes, 0);
 
   return (
@@ -181,56 +189,52 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
         style={SUBTITLE}
       >{`${from ? `From ${from}` : `Archive from ${when(name)}`} · ${humanSize(backupBytes)}`}</div>
 
-      {contents.parts.map((part, index) => {
-        const label = LABELS[part.id] ?? { label: part.id };
-        const shown = part.id === "roms" && roms ? romBytes : part.bytes;
-        const description = [
-          part.id !== "signins" ? humanSize(shown) : "",
-          label.note ?? "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        return (
-          <div key={part.id}>
-            <ToggleField
-              {...(index === 0 ? { autoFocus: true } : {})}
-              label={label.label}
-              description={description || undefined}
-              checked={parts.includes(part.id)}
-              onChange={(on) =>
-                setParts((now) =>
-                  on ? [...now, part.id] : now.filter((id) => id !== part.id),
-                )
-              }
-            />
-            {part.id === "roms" && roms && hasGames && (
-              <ButtonItem
-                label="Games"
-                description={gamesSummary(
-                  pickedIn(contents.games).length,
-                  contents.games.length,
-                  humanSize(bytesOf(pickedIn(contents.games))),
-                )}
-                onClick={() =>
-                  showChooseGames({
-                    games: contents.games,
-                    picked: games,
-                    onChange: setGames,
-                  })
-                }
-              >
-                Choose
-              </ButtonItem>
-            )}
-          </div>
-        );
-      })}
-
-      {roms && !parts.includes("settings") && size("settings") > 0 && (
-        <div style={NOTE}>
-          Without Settings and games, the ROMs come back but aren't added to
-          your game list.
-        </div>
+      {hasGames && (
+        <ButtonItem
+          autoFocus
+          label="Games"
+          description={gamesSummary(
+            pickedIn(contents.games).length,
+            contents.games.length,
+            humanSize(bytesOf(pickedIn(contents.games))),
+          )}
+          onClick={() =>
+            showChooseGames({
+              games: contents.games,
+              picked: games,
+              onChange: setGames,
+            })
+          }
+        >
+          Choose
+        </ButtonItem>
+      )}
+      {size("saves") > 0 && (
+        <ToggleField
+          {...(hasGames ? {} : { autoFocus: true })}
+          label={hasGames ? "Their saves" : "Saves"}
+          description={
+            saves
+              ? // The size is of every save: with some games picked, only
+                // their emulators' saves come, which nothing here measures.
+                [
+                  allGames ? humanSize(size("saves")) : "",
+                  "Saves replaced here are kept under Restore saves",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : undefined
+          }
+          checked={saves}
+          onChange={setSaves}
+        />
+      )}
+      {hasSignins && (
+        <ToggleField
+          label="Cloud sign-ins"
+          checked={signins}
+          onChange={setSignins}
+        />
       )}
 
       {/* Games this machine lists but can't start: leaving them out keeps
@@ -257,7 +261,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
           label="Start from scratch"
           description={
             merge
-              ? `What you pick is added to the games already on this ${device()}. Its settings stay.`
+              ? `What you pick is added to the games already on this ${device()}, and its settings stay.`
               : `This ${device()} ends up with only what you pick, and ` +
                 `${from ? `${from}'s` : "the archive's"} settings. Its other ` +
                 `${onlyHere === 1 ? "game is" : `${onlyHere} games are`} deleted with ` +
@@ -267,16 +271,6 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
           onChange={(on) => setMerge(!on)}
         />
       )}
-      <ToggleField
-        label="Keep a copy of saves it replaces"
-        description={
-          keep
-            ? `Under Restore saves, in This ${device()} — earlier copies.`
-            : "Saves it replaces can't be got back."
-        }
-        checked={keep}
-        onChange={setKeep}
-      />
 
       <div style={{ ...NOTE, opacity: 0.7 }}>
         {nothing
@@ -304,7 +298,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
               parts: pickedParts,
               games: pickedGames,
               merge: onlyHere > 0 ? merge : here > 0,
-              keep,
+              keep: true,
               removing: onlyHere > 0 && !merge ? onlyHere : 0,
             });
           }}

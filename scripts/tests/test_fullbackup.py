@@ -444,6 +444,24 @@ try:
         _bundle.writestr("roms/psvita/V.vpk", "v")
         _bundle.writestr("emulators/vita3k/Vita3K.AppImage", "app")
         _bundle.writestr("emulators/shipwright/soh.appimage", "app")
+        _bundle.writestr("saves/retroarch/saves/G.srm", "s")
+        _bundle.writestr("saves/vita3k/ux0/user/save.bin", "s")
+        _bundle.writestr("saves/dolphin/GC/card.raw", "s")
+
+    with fullbackup.open_backup(_with_emus) as _opened:
+        _picked_saves = sorted(
+            name for name in fullbackup._selection(
+                _opened, fullbackup._manifest(_opened), None, ["3300000001"])[0]
+            if name.startswith("saves/"))
+    check("a game picked brings its emulator's saves, and no other's",
+          _picked_saves, ["saves/retroarch/saves/G.srm"])
+    with fullbackup.open_backup(_with_emus) as _opened:
+        _all_saves = sorted(
+            name for name in fullbackup._selection(
+                _opened, fullbackup._manifest(_opened), None, None)[0]
+            if name.startswith("saves/"))
+    check("every game picked brings every save",
+          len(_all_saves), 3)
 
     def _emus():
         listed = sorted(one["id"] for one in json.load(open(_emu_list)))
@@ -660,6 +678,9 @@ try:
                for game in fullbackup.contents(_adding)["games"]}
     check("the picker marks the game this machine has lost",
           _listed, {"Twin  game": False, "Lost One": True})
+    check("and the game this machine already has",
+          {game["title"]: game.get("here") for game in fullbackup.contents(_adding)["games"]},
+          {"Twin  game": True, "Lost One": False})
     _result = fullbackup.restore(_adding, merge=True)
     _lib = json.load(open(_library_path))
     check("the game here in another file stays as this machine's, once",

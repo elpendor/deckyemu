@@ -960,6 +960,8 @@ export interface RestoreGame {
   bytes: number;
   /** This machine lists the game but has lost its files. */
   missing_here?: boolean;
+  /** On this machine already, its ROM in place. */
+  here?: boolean;
 }
 
 /** What a backup holds: its parts, its games, and ROM files no game owns. */

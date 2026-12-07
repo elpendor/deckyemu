@@ -19,8 +19,9 @@ needs room for one.
    (or **Receive from another Deck or PC** on the Library tab). The other
    device shows up in the list after a few seconds. Pick it and type the
    code.
-3. Choose what to bring over, as for [a restore](#restoring): parts, and
-   the games under ROMs, then press **Continue** and **Transfer**.
+3. Choose what to bring over, as for [a restore](#restoring): the games,
+   and whether their saves come too, then press **Continue** and
+   **Transfer**.
 
 What you bring over is added beside the games already there, and their
 settings stay. To have the device you're moving to end up with only what you
@@ -39,9 +40,9 @@ When adding, what the device you're moving to already has stays:
   show up twice.
 - A save that's newer there stays.
 
-The end of the move says how many of each were kept. Games the device lists
-but whose files are missing are marked **Missing on this PC** under Games;
-pick them to bring their files back.
+The end of the move says how many of each were kept. Under Games, a game the
+device already has is marked **On this PC**, and one it lists but whose files
+are missing is marked **Missing on this PC**: pick it to bring its files back.
 
 Games moved by an earlier version may still carry the other device's Steam
 ids. DeckyEmu points them at this device's own shortcuts the next time you
@@ -112,15 +113,17 @@ them, along with removed games still sitting in Steam collections.
 Insert the drive with your archive, then press **Restore an archive** under
 **Archives** and pick the archive by its date.
 
-Next you choose what to bring back. Everything starts ticked. Untick a part
-to leave it out. To bring back only some games, press **Choose** beside
-**Games**: each system is a row, and a system with several games opens its
-own list. **All games** at the top turns them all on, and **None** turns
-them all off. B goes back a page. A game comes back with all of its files: its
-discs, patches, updates and DLC. A game you leave out isn't added to your
-game list either, unless its ROM is already on this Deck or PC. Its saves
-still come back with **Saves**, so they're there if you restore the game
-later.
+Next you choose what to bring back. Everything starts picked. To bring back
+only some games, press **Choose** beside **Games**: each system is a row, and
+a system with several games opens its own list. **All games** at the top turns
+them all on, and **None** turns them all off. B goes back a page.
+
+A game comes back whole: its discs, patches, updates and DLC, its place in
+your library and its artwork, and the emulator it runs in with that
+emulator's BIOS files. **Their saves**, on unless you turn it off, brings the
+saves of the emulators your picked games run in. A game you leave out isn't
+added to your game list, unless its ROM is already on this Deck or PC.
+**Cloud sign-ins** brings the accounts for your cloud storage.
 
 A game the archive has no files for, and that isn't on this Deck or PC
 either, is left off the game list. The restore names those games when it
@@ -137,8 +140,8 @@ An archive that's already on the machine, in Downloads for example, goes back wi
 **Choose a file**. Pick the `.zip`, or the `.zip.001` of an archive in pieces with
 the other pieces beside it. That file is kept after the restore.
 
-Two more choices are on the same page. If this Deck or PC has games the
-archive doesn't, **Start from scratch** is shown, and it starts off. Off adds
+If this Deck or PC has games the archive doesn't, **Start from scratch** is
+shown too, and it starts off. Off adds
 the archive's games beside the ones already here and keeps this machine's
 settings. On, this machine ends up with only what you pick: its other games
 are removed from Steam with their files, as removing a game does, and it
@@ -152,9 +155,8 @@ and controller. Each emulator keeps this machine's settings, or gets DeckyEmu's
 recommended ones as a fresh install would. Settings you tuned by hand have to
 be set again.
 
-**Keep a copy of saves it replaces** also starts on. It puts each save the
-restore overwrites under *This Deck — earlier copies* in **Restore saves**,
-so a newer save isn't lost to an older archive.
+Each save the restore overwrites is kept under *This Deck — earlier copies*
+in **Restore saves**, so a newer save isn't lost to an older archive.
 
 **Continue** then asks once, saying what the restore will do, and
 **Restore** starts it. Made to match, it replaces DeckyEmu's settings, games

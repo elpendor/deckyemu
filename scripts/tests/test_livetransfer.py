@@ -58,7 +58,10 @@ try:
     # that date, and listing it must not fail the whole transfer.
     os.utime(_drop(os.path.join(_sender, "plain-saves", "old.sav"), "old save"), (0, 0))
     _drop(os.path.join(appenv.SETTINGS_DIR, "library.json"), json.dumps({
-        "3300000001": {"title": "Sent", "platform": "NES", "rom_path": _rom},
+        # Started in the emulator whose saves are below: a game brings its
+        # emulator's saves.
+        "3300000001": {"title": "Sent", "platform": "NES", "rom_path": _rom,
+                       "core_id": "emu:plain"},
         "3300000002": {"title": "Kept", "platform": "SNES",
                        "rom_path": os.path.join(_sender, "deckyemu", "roms", "snes",
                                                 "Kept.sfc")}}))

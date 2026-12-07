@@ -30,10 +30,14 @@ interface Props {
   closeModal?: () => void;
 }
 
-/** Said of a game this machine lists but whose files it has lost: picking
- *  it is how they come back. */
+/** Said of a game this machine lists but whose files it has lost (picking
+ *  it is how they come back), or already has: picking it copies nothing. */
 const lost = (game: RestoreGame) =>
-  game.missing_here ? ` · Missing on this ${device()}` : "";
+  game.missing_here
+    ? ` · Missing on this ${device()}`
+    : game.here
+      ? ` · On this ${device()}`
+      : "";
 
 const bytesOf = (list: RestoreGame[]) =>
   list.reduce((sum, game) => sum + game.bytes, 0);

@@ -1459,6 +1459,24 @@ def _emulators_for(library, games):
             and emulators.is_emulator_id(entry.get("core_id") or "")}
 
 
+
+def _save_sources_for(library, games):
+    """The save sources (`savedata` ids) `games` keep their saves in, or None
+    when `games` is None: every game, and every save."""
+    import emulators
+
+    if games is None:
+        return None
+    picked = {str(game) for game in games}
+    found = set()
+    for key, entry in library.items():
+        if key not in picked or not isinstance(entry, dict):
+            continue
+        core = entry.get("core_id") or ""
+        found.add(emulators.emulator_id(core) if emulators.is_emulator_id(core)
+                  else "retroarch")
+    return found
+
 def _keep_emulators(target, used, before):
     """Leave on the emulator list at `target` only what this machine listed
     before and what the picked games start in: the rest of the other
@@ -1514,6 +1532,7 @@ def contents(path):
                      if not info.is_dir() and info.filename != MANIFEST}
             library = _library_of(bundle)
             owned = _games_in(bundle, library, _old_home(manifest, bundle))
+            present = _present_here(bundle, manifest, library)
     except (OSError, zipfile.BadZipFile, ValueError) as error:
         return {"ok": False, "error": "This archive can't be read: %s" % error}
     parts = {}
@@ -1530,7 +1549,8 @@ def contents(path):
         games.append({"id": key, "title": entry.get("title") or "Game",
                       "platform": entry.get("platform") or entry.get("system") or "Other",
                       "bytes": sum(sizes.get(name, 0) for name in members),
-                      "missing_here": key in lost_ids or _game_name(entry) in lost_names})
+                      "missing_here": key in lost_ids or _game_name(entry) in lost_names,
+                      "here": key in present})
     games.sort(key=lambda game: (game["platform"].lower(), game["title"].lower()))
     other = sum(size for name, size in sizes.items()
                 if _part(name) == "roms" and name not in claimed)
@@ -1595,8 +1615,10 @@ def _selection(bundle, manifest, parts=None, games=None):
                for name in members}
     claimed = {name for members in owned.values() for name in members}
     keep_other = games is None or any(key in owned for key in picked)
-    # Some games picked: only the emulators they start in come with them.
+    # Some games picked: only the emulators they start in come with them,
+    # and only those emulators' saves.
     used = _emulators_for(library, games)
+    saved = _save_sources_for(library, games)
     allowed = set()
     for info in bundle.infolist():
         name = info.filename
@@ -1608,6 +1630,9 @@ def _selection(bundle, manifest, parts=None, games=None):
             continue
         if used is not None and _part(name) == "emulators" \
                 and name.split("/")[1] not in used:
+            continue
+        if saved is not None and _part(name) == "saves" \
+                and name.split("/")[1] not in saved:
             continue
         allowed.add(name)
     return allowed, dropped, missing, external
@@ -1743,6 +1768,28 @@ def _already_here(bundle, manifest):
             found.add(str(key))
     return found
 
+
+
+def _present_here(bundle, manifest, library):
+    """The backup's games this machine already has: its ROM at the same place
+    here, or this machine's own copy of the same title on the same system."""
+    old = _old_home(manifest, bundle)
+    home = os.path.normpath(sysenv.user_home())
+    names = set()
+    for entry in _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json")).values():
+        rom = str((entry or {}).get("rom_path") or "") if isinstance(entry, dict) else ""
+        name = _game_name(entry) if isinstance(entry, dict) else None
+        if name and rom and os.path.exists(rom):
+            names.add(name)
+    found = set()
+    for key, entry in library.items():
+        if not str(key).isdigit() or not isinstance(entry, dict):
+            continue
+        rom = str(entry.get("rom_path") or "")
+        rom = _swap_home(rom, old, home) if old else rom
+        if (rom and os.path.exists(rom)) or _game_name(entry) in names:
+            found.add(str(key))
+    return found
 
 def _newer_here(info, target):
     """Whether the file here is a different, newer one than this member.
