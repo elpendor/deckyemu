@@ -1,43 +1,33 @@
-import { ButtonItem, Field, PanelSection, PanelSectionRow } from "./steamui";
+import { ButtonItem, PanelSection, PanelSectionRow } from "./steamui";
 import { addEventListener, removeEventListener, useQuickAccessVisible } from "./host";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cloudBackupNow, cloudStatus, cloudWaiting } from "./backend";
 import { logError } from "./logError";
-import { ProgressBar } from "./TransferModal";
 import { useCopyPercent } from "./useCopyPercent";
 import { namesOf } from "./waitingNames";
 import { showFailure } from "./showFailure";
 import { takeGamepadFocus } from "./steam/focus";
-import { device } from "./device";
 
 /**
- * That saves are moving right now, for the panel you can actually reach.
+ * That saves are moving right now, and that some never got there, for the
+ * panel you can actually reach.
  *
  * Two of the four copies start on their own -- closing a game copies that
- * emulator up, starting one brings down what is missing -- and both were
- * silent by design, on the grounds that a toast after every game is a
- * notification people turn off. The trouble with silent is that it is
- * indistinguishable from broken: the only sign was a date on the Library tab
- * of the Manage page, four navigations from here, and an after-play copy is
- * over in under twenty seconds. Measured on the device, twice, trying to get
- * there in time.
- *
- * So it says so here, where the plugin opens, and nowhere else costs anything:
- * like `TransferStatusPanel` this renders nothing at all when nothing is
- * moving, which is almost always.
+ * emulator up, starting one brings down what is missing. Silent, that is
+ * indistinguishable from broken; a section of its own after every game took
+ * the top of the panel for something that needs nothing from anybody. So a
+ * copy is one line in the status row (`useCopyingSaves`), and only saves no
+ * copy is coming back for get a row here.
  */
 const SAYS: Record<string, string> = {
-  // Named by what was happening, not by which copy it is: "after-play" is a
-  // word from the backend, and the person reading just closed a game.
-  "after-play": "The saves from the game you just closed are going up.",
-  // A getter: the word is known only once the backend has answered.
-  get launch() {
-    return `Bringing down saves this ${device()} does not have yet.`;
-  },
-  backup: "Copying your saves to your cloud storage.",
-  restore: "Bringing saves back from your cloud storage.",
-  first: "Getting your saves and your storage in step.",
+  // Named by direction, not by which copy it is: "after-play" is a word from
+  // the backend, and the person reading just closed a game.
+  "after-play": "Saves going up",
+  backup: "Saves going up",
+  launch: "Saves coming down",
+  restore: "Saves coming down",
+  first: "Syncing saves",
 };
 
 //: When the waiting list was last read, so opening the panel repeatedly does
@@ -46,13 +36,50 @@ const SAYS: Record<string, string> = {
 let askedAt = 0;
 const ASK_EVERY_MS = 60000;
 
+/**
+ * The line the status row shows while saves are moving, or "". One line in a
+ * row already there, so a copy after every game moves nothing on the panel.
+ */
+export function useCopyingSaves(): string {
+  const [copying, setCopying] = useState("");
+  const percent = useCopyPercent(copying);
+  const visible = useQuickAccessVisible();
+
+  // Once per open, which catches a copy that began while the panel was closed
+  // -- the usual case, since quitting a game is what starts most of them.
+  useEffect(() => {
+    if (!visible) return;
+    // `false`: the local half of the status, as this is on every panel open.
+    cloudStatus(false).then(
+      (status) => setCopying(String(status.copying || "")),
+      (error) => logError("could not read what the cloud is doing", error),
+    );
+  }, [visible]);
+
+  // And live after that: the copy worth showing is the one that starts while
+  // somebody is already looking.
+  useEffect(() => {
+    const moving = addEventListener<[kind: string]>("cloud_copying", (kind) => {
+      setCopying(kind || "");
+      // A copy that has just finished is exactly when the waiting list
+      // changes, so the next open asks rather than repeating what it knew.
+      if (!kind) askedAt = 0;
+    });
+    return () => removeEventListener("cloud_copying", moving);
+  }, []);
+
+  if (!copying) return "";
+  const words = SAYS[copying] ?? "Copying saves";
+  return percent >= 0 ? `${words} · ${percent}%` : `${words}…`;
+}
+
+/** Saves no copy is coming back for, with the button that sends them. */
 export function CloudStatusPanel() {
   const [copying, setCopying] = useState("");
   const [overdue, setOverdue] = useState<{ id: string; name: string }[]>([]);
-  const percent = useCopyPercent(copying);
   const visible = useQuickAccessVisible();
-  // "Copy them now" removes itself, which left nothing focused; the ring goes
-  // to the control after it once the row is gone.
+  // "Upload saves now" removes itself, which left nothing focused; the ring
+  // goes to the control after it once the row is gone.
   const row = useRef<HTMLDivElement | null>(null);
   const after = useRef<Element | null>(null);
   const showsButton = !copying && overdue.length > 0;
@@ -88,37 +115,29 @@ export function CloudStatusPanel() {
     if (visible) void load();
   }, [visible, load]);
 
-  // And live after that, because the copy worth showing is the one that starts
-  // while somebody is already looking. Said by the backend rather than polled:
-  // there is no moment this end could know to ask.
+  // Hidden while any copy runs: right after a game closes every save waits.
   useEffect(() => {
     const moving = addEventListener<[kind: string]>("cloud_copying", (kind) => {
       setCopying(kind || "");
-      // A copy that has just finished is exactly when the list changes, so the
-      // next open asks rather than repeating what it knew before.
-      if (!kind) askedAt = 0;
     });
     return () => removeEventListener("cloud_copying", moving);
   }, []);
 
-  if (!copying) {
-    if (!overdue.length) return null;
-    // **Not a badge, and not while anything is moving.** Right after a game
-    // closes every save is waiting, which is why the ordinary wait says
-    // nothing anywhere near here. What is left is saves no copy is coming
-    // back for -- a storage that stopped accepting them, or an emulator
-    // nobody has opened since one failed -- which is the state that ends in
-    // somebody losing a save while believing they were covered.
-    return (
-      <div ref={row} style={{ display: "contents" }}>
+  // **Not a badge, and not while anything is moving.** Right after a game
+  // closes every save is waiting, which is why the ordinary wait says
+  // nothing anywhere near here. What is left is saves no copy is coming
+  // back for -- a storage that stopped accepting them, or an emulator
+  // nobody has opened since one failed -- which is the state that ends in
+  // somebody losing a save while believing they were covered.
+  if (copying || !overdue.length) return null;
+  return (
+    <div ref={row} style={{ display: "contents" }}>
       <PanelSection>
         <PanelSectionRow>
           <ButtonItem
             layout="below"
-            label="Saves not copied"
-            description={`${namesOf(overdue)} ${
-              overdue.length === 1 ? "has" : "have"
-            } saves that have not reached your storage.`}
+            label={`Saves not copied: ${
+              overdue.length === 1 ? namesOf(overdue) : `${overdue.length} emulators`}`}
             onClick={() => {
               const here = row.current;
               after.current =
@@ -132,27 +151,10 @@ export function CloudStatusPanel() {
                 .catch((error) => showFailure("Could not copy the saves", error));
             }}
           >
-            Copy them now
+            Upload saves now
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
-      </div>
-    );
-  }
-
-  return (
-    <PanelSection>
-      <PanelSectionRow>
-        <Field
-          label="Copying saves"
-          description={SAYS[copying] ?? "Your saves are being copied."}
-        />
-      </PanelSectionRow>
-      <PanelSectionRow>
-        <div style={{ paddingBottom: "8px" }}>
-          <ProgressBar fraction={percent < 0 ? -1 : percent / 100} />
-        </div>
-      </PanelSectionRow>
-    </PanelSection>
+    </div>
   );
 }

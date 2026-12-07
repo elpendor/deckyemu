@@ -190,8 +190,9 @@ Once a storage is set up, closing a game uploads that emulator's saves, with no
 dialog. Only that emulator's changed files go up, so closing a Mega Drive game
 sends a few kilobytes.
 
-To check it's working, look at the **Cloud saves** row, which says when saves last went
-up, and reads *Copying...* while a copy is running. Turn off *Sync
+To check it's working, look under **Ready to use** at the top of DeckyEmu's
+panel, which reads *Saves going up* with how far along it is while a copy runs. The
+**Cloud saves** row in Settings says when saves last went up. Turn off *Sync
 automatically* if you're on a hotspot and would rather choose when to spend the
 connection; **Upload saves now** then appears, for doing it by hand.
 
@@ -205,8 +206,8 @@ This matters because the copy after a game only covers the emulator you were
 playing. One that failed while you were offline would otherwise sit there until
 you next play *that* emulator, which might be never.
 
-If something's still waiting after a later copy has come and gone, DeckyEmu's
-front panel tells you too, with the same button.
+If something's still waiting after a later copy has come and gone, the top of
+DeckyEmu's panel says **Saves not copied**, with the same button.
 
 After you restore a backup, saves that your storage already has are marked as
 copied, so only the ones that really differ are listed.

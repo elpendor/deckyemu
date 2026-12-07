@@ -42,7 +42,7 @@ import { closeModalsOnPress, closeOpenModals } from "./modalStack";
 import { HEADER_BUTTON, SwitchButton, TakeOverRows, onSwitched } from "./SwitchPanel";
 import { OrphanModal } from "./OrphanModal";
 import { firmwareNudge, shortcutNudge, type ShortcutCounts } from "./shortcutNudge";
-import { CloudStatusPanel } from "./CloudStatusPanel";
+import { CloudStatusPanel, useCopyingSaves } from "./CloudStatusPanel";
 import { TransferStatusPanel } from "./TransferStatusPanel";
 import { ManagePage, openManagePage } from "./ManagePage";
 import { notePageMounted } from "./pageMounts";
@@ -101,6 +101,8 @@ function statusSummary(status: RetroArchStatus): string {
 }
 
 function Content() {
+  // The line the status row adds while saves are moving; see CloudStatusPanel.
+  const copyingSaves = useCopyingSaves();
   const [status, setStatus] = useState<RetroArchStatus>(EMPTY_STATUS);
   const [games, setGames] = useState<AddedGame[]>([]);
   const [loading, setLoading] = useState(true);
@@ -332,10 +334,6 @@ function Content() {
           so it costs the usual case no space. */}
       <TransferStatusPanel />
 
-      {/* Under the transfer row and above everything else, for the same reason
-          that one is where it is: both are "something is happening right now",
-          and neither is why the panel was opened. Renders nothing when no copy
-          is running, which is nearly always. */}
       {/* The first of the notices, above the saves one: on a desktop outside
           Game Mode, every game's Steam menu and controller depend on it. Both
           come before "Ready to use", which would otherwise read as contradicted
@@ -346,13 +344,25 @@ function Content() {
         </PanelSection>
       )}
 
+      {/* Saves that never reached the storage: a save could be lost, so it
+          sits above the status. Renders nothing otherwise, nearly always. */}
       <CloudStatusPanel />
 
       <PanelSection>
         <PanelSectionRow>
           <Field
             label={canAddGames ? "Ready to use" : "Setup needed"}
-            description={statusSummary(status)}
+            description={
+              copyingSaves ? (
+                <>
+                  {statusSummary(status)}
+                  <br />
+                  {copyingSaves}
+                </>
+              ) : (
+                statusSummary(status)
+              )
+            }
           />
         </PanelSectionRow>
 
