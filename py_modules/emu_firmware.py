@@ -275,10 +275,21 @@ def _matching(requirement, files):
     # says which it is. Applied only where a requirement asks for it, and only
     # against files whose size is known.
     sizes = requirement.get("sizes")
+
+    # A size says only how big a file is. A PlayStation BIOS is 512KB, the
+    # size of an Xbox BIOS, and was shared to xemu as one: a file the checksum
+    # list knows as another system's is never taken on size alone.
+    def _someone_elses(item):
+        if not sizes or not item.get("path"):
+            return False
+        identity = bios_dat.identify(item["path"])
+        return bool(identity) and identity["system"] != system
+
     return [
         item["name"]
         for item in files
-        if (matcher.match(item["name"]) and (not sizes or item.get("size") in sizes))
+        if (matcher.match(item["name"]) and (not sizes or item.get("size") in sizes)
+            and not _someone_elses(item))
         or _by_content(item)
     ]
 
@@ -1147,6 +1158,38 @@ def _configure(requirement, destination, names):
     if not result.get("ok"):
         return "", result.get("error", "")
     return spec["key"] if result.get("applied") else "", ""
+
+
+def point_settings(entry):
+    """Point each firmware path setting at an accepted file already in place.
+
+    A path was written only as a file installed, so a BIOS in place before
+    that never got one, and one pointed at a file later found to be another
+    system's kept it: xemu ran a PlayStation BIOS and showed a black screen.
+    Returns the keys written.
+    """
+    written = []
+    for requirement in entry.get("firmware") or []:
+        spec = requirement.get("configure")
+        destination = _destination(requirement)
+        if not spec or not destination:
+            continue
+        accepted = _installed_at(requirement, destination)
+        path = under_home(spec["path"])
+        if not accepted or not path:
+            continue
+        current = emu_config.read_key(
+            path, spec.get("format") or emu_config.TOML_KEYS, spec["section"], spec["key"])
+        if (current and os.path.isfile(current)
+                and os.path.dirname(os.path.normpath(current)) == os.path.normpath(destination)
+                and os.path.basename(current) in accepted):
+            continue
+        key, error = _configure(requirement, destination, accepted)
+        if error:
+            appenv.logger.warning("Could not point %s at its file: %s", spec["key"], error)
+        elif key:
+            written.append(key)
+    return written
 
 
 # A prerequisite this plugin is allowed to fetch is small and known: xemu's

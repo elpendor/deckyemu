@@ -43,6 +43,7 @@ import cloudsave
 import cloudsync
 import diagnostics
 import emu_config
+import emu_firmware
 import emu_install
 import emulator_catalog
 import emulators
@@ -1468,6 +1469,8 @@ class Transfers(plugin_base.PluginContext):
         leave a file alone when none of its values would change.
         """
         entry = emulator_catalog.find(source)
+        if entry:
+            await self._run(emu_firmware.point_settings, entry)
         if not entry or not entry.get("setup"):
             return
         if await self._run(emu_config.missing_files, entry["setup"]):

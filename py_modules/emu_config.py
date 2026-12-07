@@ -1101,6 +1101,22 @@ def _expand(value):
     return value
 
 
+def read_key(path, fmt, section, key):
+    """The value of one key in an ini or TOML file, or "" when it is not set."""
+    if fmt not in (TOML_KEYS, PLAIN_INI):
+        return ""
+    lines, _bom, error = _read_lines(path)
+    if error or not lines:
+        return ""
+    for header, start, end in _split_sections(lines):
+        if header != section:
+            continue
+        index = _plain_find(lines, start, end, key)
+        if index >= 0:
+            return _read_value(lines[index], quoted=fmt == TOML_KEYS)
+    return ""
+
+
 def apply_file(path, fmt, sections, owner):
     """Write keys into one config file, outside any catalog setup block.
 
