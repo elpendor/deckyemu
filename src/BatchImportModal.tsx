@@ -657,7 +657,9 @@ function rowFileLabel(row: BatchRow): string {
   return discPlan(row) === "single" || row.discs.length < 2 ? row.name : discSetLabel(row.discs);
 }
 
-function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
+function GameRow({ row, onEdit, focus = false }: { row: BatchRow; onEdit: () => void; focus?: boolean }) {
+  const unpack = row.verdict.step === "unpack" && Boolean(row.verdict.blocked);
+  const tickable = !row.busy && !row.verdict.blocked;
   const capsule = row.resolved?.art?.capsule?.data;
   const stepping = row.busy && Boolean(row.stepStatus);
   const rest = [
@@ -679,6 +681,7 @@ function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
       <DialogButton
         onClick={() => { playToggle(!row.include); setIncluded(row.path, !row.include); }}
         onOKActionDescription={row.include ? "Untick" : "Tick"}
+        autoFocus={focus && tickable}
         // Not ready, and nothing Add can do about it: it cannot be ticked.
         disabled={row.busy || row.verdict.blocked}
         // Two lines, so the height follows the text, from the left.
@@ -706,8 +709,9 @@ function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
       {/* The pencil Added games uses for editing a game; here it turns the
           dialog to this game's page. A zip has nothing to edit until what is
           inside is known, so it has Unpack there instead. */}
-      {row.verdict.step === "unpack" && row.verdict.blocked ? (
+      {unpack ? (
         <DialogButton
+          autoFocus={focus}
           onClick={() => void unpackRow(row.path)}
           disabled={row.busy}
           style={{ ...ICON_BUTTON_WIDE, flexShrink: 0 }}
@@ -716,6 +720,7 @@ function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
         </DialogButton>
       ) : <DialogButton
         aria-label="Edit"
+        autoFocus={focus && !tickable}
         onClick={onEdit}
         onOKActionDescription="Edit"
         disabled={row.busy}
@@ -732,7 +737,7 @@ function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
  * transfer list gives it. Done when pressed, not on Add: each asks its own
  * question first -- which game a patch is for, whether a disc joins its game.
  */
-function OtherRow({ row, hide }: { row: BatchRow; hide: () => void }) {
+function OtherRow({ row, hide, focus = false }: { row: BatchRow; hide: () => void; focus?: boolean }) {
   const kind = row.verdict.other;
   const owner = row.file?.game_content ?? row.probe?.game_content;
   const act = () => {
@@ -778,7 +783,8 @@ function OtherRow({ row, hide }: { row: BatchRow; hide: () => void }) {
         {row.error && <div style={PROBLEM}>{row.error}</div>}
       </div>
       {label && row.outcome !== "done" && (
-        <DialogButton onClick={act} disabled={row.busy} style={{ ...ICON_BUTTON_WIDE, flexShrink: 0 }}>
+        <DialogButton autoFocus={focus} onClick={act} disabled={row.busy}
+          style={{ ...ICON_BUTTON_WIDE, flexShrink: 0 }}>
           {label}
         </DialogButton>
       )}
@@ -801,7 +807,23 @@ function CantRow({ row }: { row: BatchRow }) {
   );
 }
 
-function Review({ batch, hide, onEdit }: { batch: Batch; hide: () => void; onEdit: (path: string) => void }) {
+/** The row a controller should start on when nothing is ticked: the first
+ *  game or file, in the order shown, that has something to press. */
+function firstToPress(rows: BatchRow[]): string {
+  const order: Bucket[] = ["ready", "check", "other"];
+  for (const bucket of order) {
+    // A row being checked has its button disabled: focus there would sit dead.
+    const row = rows.find((one) => one.verdict.bucket === bucket && one.outcome === ""
+      && !one.busy
+      && (bucket !== "other" || !["firmware", "key"].includes(one.verdict.other ?? "")));
+    if (row) return row.path;
+  }
+  return "";
+}
+
+function Review({ batch, hide, onEdit, focusPath }: {
+  batch: Batch; hide: () => void; onEdit: (path: string) => void; focusPath: string;
+}) {
   const choices = useMemo(() => coreChoices(batch.rows), [batch.rows]);
   const buckets: Bucket[] = ["ready", "check", "other", "cant"];
   const withGames = contentWithGames(batch.rows);
@@ -842,9 +864,10 @@ function Review({ batch, hide, onEdit }: { batch: Batch; hide: () => void; onEdi
             </div>
             {rows.map((row) =>
               bucket === "other"
-                ? <OtherRow key={row.path} row={row} hide={hide} />
+                ? <OtherRow key={row.path} row={row} hide={hide} focus={row.path === focusPath} />
                 : bucket === "cant" ? <CantRow key={row.path} row={row} />
-                  : <GameRow key={row.path} row={row} onEdit={() => onEdit(row.path)} />)}
+                  : <GameRow key={row.path} row={row} onEdit={() => onEdit(row.path)}
+                    focus={row.path === focusPath} />)}
           </div>
         );
       })}
@@ -861,6 +884,9 @@ export function BatchImportModal({ closeModal }: { closeModal?: () => void }) {
   const batch = useBatch();
   const { phase, rows } = batch;
   const chosen = chosenRows(rows);
+  // With nothing ticked, Add is greyed out and focus on it shows no A: the
+  // first row that can be acted on takes it instead.
+  const focusPath = chosen.length ? "" : firstToPress(rows);
   const added = rows.filter((row) => row.outcome === "added");
   const games = added.reduce((sum, row) => sum + row.added.length, 0);
   const failed = rows.filter((row) => row.outcome === "failed");
@@ -938,7 +964,7 @@ export function BatchImportModal({ closeModal }: { closeModal?: () => void }) {
               </DialogButton>
             </Focusable>
           )}
-          <Review batch={batch} hide={hide} onEdit={setPage} />
+          <Review batch={batch} hide={hide} onEdit={setPage} focusPath={focusPath} />
         </>
       )}
 
@@ -993,14 +1019,15 @@ export function BatchImportModal({ closeModal }: { closeModal?: () => void }) {
       {!pageRow && (
       <Focusable key={phase} flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
         {phase === "review" && (
-          <DialogButton autoFocus onClick={() => void addBatch()} disabled={busy || chosen.length === 0}>
+          <DialogButton autoFocus={chosen.length > 0} onClick={() => void addBatch()}
+            disabled={busy || chosen.length === 0}>
             Add {chosen.length} game{chosen.length === 1 ? "" : "s"}
           </DialogButton>
         )}
         {phase !== "adding" && (
           <DialogButton
             // The Add button that had focus is gone; Close takes it.
-            autoFocus={phase !== "review"}
+            autoFocus={phase !== "review" || (!chosen.length && !focusPath)}
             onClick={close}
           >
             {phase === "review" || phase === "checking" ? "Cancel" : "Close"}
