@@ -38,11 +38,11 @@ async function gone(appId: number): Promise<boolean> {
  * Steam ends a game with INT and TERM a millisecond apart, and RetroArch takes
  * the second as "exit now", in the middle of the shutdown the first started:
  * a core that writes its save only when unloading -- Beetle GBA -- loses it
- * (measured on a desktop, Dec 2026; the same as Emusync found). So for our
- * games `TerminateApp` first asks RetroArch to quit through the command pipe
- * its launcher made, as Quit in its menu does, and waits for it to go. Steam's
- * close still follows if it has not: a RetroArch that hangs, or a game with no
- * pipe (a standalone emulator), is closed exactly as before.
+ * (measured on a desktop, Dec 2026). So for our games `TerminateApp` first
+ * asks RetroArch to quit through the command pipe its launcher made, as Quit
+ * in its menu does, and waits for it to go. Steam's close still follows if it
+ * has not: a RetroArch that hangs, or a game with no pipe (a standalone
+ * emulator), is closed exactly as before.
  *
  * Every caller of `TerminateApp` passes through here, the two-games dialog
  * included, which is wanted: closing a game to start another is the same exit.

@@ -325,10 +325,10 @@ def disc_system(rom_path):
 
 # A Jaguar CD's boot track opens with "ATRI" over and over, ahead of "ATARI
 # APPROVED DATA HEADER ATRI". Redump stores the tracks as the drive reads them,
-# which for the Jaguar's data is byte-swapped -- so Primal Rage's track 30
+# which for the Jaguar's data is byte-swapped -- so one game's track 30
 # opens "TAIRTAIRTAIR". Either order counts.
 _JAGUAR_MARKS = (b"ATRI" * 8, b"TAIR" * 8)
-# How far into a track to look. Primal Rage's mark is two bytes into track 30
+# How far into a track to look. One game's mark is two bytes into track 30
 # and 350 KB into track 31; the first track that has it is the one that counts.
 _JAGUAR_READ = 0x10000
 # A disc has at most a few tracks before the data: no more are opened.
@@ -364,7 +364,7 @@ def jaguar_cd(rom_path):
 
     The extension says nothing -- a `.cue` with `.bin` tracks is how a
     PlayStation, Saturn, Mega-CD and PC Engine CD disc arrive too -- so
-    Primal Rage was ranked behind Beetle GBA and DuckStation was offered to
+    A Jaguar CD game was ranked behind Beetle GBA and DuckStation was offered to
     install for it. The boot track's own mark settles it.
     """
     lower = rom_path.lower()

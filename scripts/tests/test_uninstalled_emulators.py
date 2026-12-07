@@ -3,7 +3,7 @@
 
     python scripts/tests/test_uninstalled_emulators.py
 
-The add flow offered only what was installed, so Banjo-Kazooie went to the N64
+The add flow offered only what was installed, so a port's game went to the N64
 core with no word that Lighthouse, which plays only that game, was one install
 away. Now the probe lists what the catalog has that is not installed: a port
 only for the file it identifies as its game, an emulator only for the system

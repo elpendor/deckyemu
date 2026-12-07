@@ -51,13 +51,13 @@ def _launcher(name):
     return path
 
 
-_kirby = _launcher("kirby-s-adventure-19a2916f.sh")
-_mario = _launcher("super-mario-bros-eb631c48.sh")
+_dash = _launcher("harbor-dash-19a2916f.sh")
+_comet = _launcher("comet-run-eb631c48.sh")
 
-# Kirby's record carries the Deck's id; Mario's is this machine's own.
-DECK_ID, PC_ID, MARIO_ID, SECOND_ID = 2957803073, 2709205237, 3804391788, 3000000001
-store.remember_game(DECK_ID, {"title": "Kirby's Adventure", "launcher_path": _kirby})
-store.remember_game(MARIO_ID, {"title": "Super Mario Bros.", "launcher_path": _mario})
+# Harbor Dash's record carries the Deck's id; Comet Run's is this machine's own.
+DECK_ID, PC_ID, COMET_ID, SECOND_ID = 2957803073, 2709205237, 3804391788, 3000000001
+store.remember_game(DECK_ID, {"title": "Harbor Dash", "launcher_path": _dash})
+store.remember_game(COMET_ID, {"title": "Comet Run", "launcher_path": _comet})
 
 _real_ours = steam_shortcuts.ours
 
@@ -71,8 +71,8 @@ _plugin = _Audit()
 try:
     section("a record from another device")
     steam_shortcuts.ours = lambda: [
-        _shortcut(PC_ID, "Kirby's Adventure", _kirby),
-        _shortcut(MARIO_ID, "Super Mario Bros.", _mario),
+        _shortcut(PC_ID, "Harbor Dash", _dash),
+        _shortcut(COMET_ID, "Comet Run", _comet),
     ]
     _report = LOOP.run_until_complete(_plugin.audit_library())
     check("this machine's shortcut is the game's, not a duplicate",
@@ -81,10 +81,10 @@ try:
 
     section("a real duplicate is still one")
     steam_shortcuts.ours = lambda: [
-        _shortcut(PC_ID, "Kirby's Adventure", _kirby),
-        _shortcut(DECK_ID, "Kirby's Adventure", _kirby),
-        _shortcut(MARIO_ID, "Super Mario Bros.", _mario),
-        _shortcut(SECOND_ID, "Super Mario Bros.", _mario),
+        _shortcut(PC_ID, "Harbor Dash", _dash),
+        _shortcut(DECK_ID, "Harbor Dash", _dash),
+        _shortcut(COMET_ID, "Comet Run", _comet),
+        _shortcut(SECOND_ID, "Comet Run", _comet),
     ]
     _report = LOOP.run_until_complete(_plugin.audit_library())
     check("with the record's own shortcut here, the others are duplicates",
@@ -93,9 +93,9 @@ try:
 
     section("two shortcuts here for a record from elsewhere")
     steam_shortcuts.ours = lambda: [
-        _shortcut(PC_ID, "Kirby's Adventure", _kirby),
-        _shortcut(SECOND_ID, "Kirby's Adventure", _kirby),
-        _shortcut(MARIO_ID, "Super Mario Bros.", _mario),
+        _shortcut(PC_ID, "Harbor Dash", _dash),
+        _shortcut(SECOND_ID, "Harbor Dash", _dash),
+        _shortcut(COMET_ID, "Comet Run", _comet),
     ]
     _report = LOOP.run_until_complete(_plugin.audit_library())
     check("one takes the record back, the other is a duplicate of it",
@@ -103,8 +103,8 @@ try:
 
     section("fixing it, as the panel's check does on its own")
     steam_shortcuts.ours = lambda: [
-        _shortcut(PC_ID, "Kirby's Adventure", _kirby),
-        _shortcut(MARIO_ID, "Super Mario Bros.", _mario),
+        _shortcut(PC_ID, "Harbor Dash", _dash),
+        _shortcut(COMET_ID, "Comet Run", _comet),
     ]
     _health = LOOP.run_until_complete(_plugin.shortcut_health())
     check("the panel has nothing to report", (_health["unknown"], _health["moved"]), (0, 0))
@@ -112,11 +112,11 @@ try:
     # holds the ones earlier tests added.
     check("because the record moved to this machine's id",
           sorted(key for key in store.get_library()
-                 if key in {str(DECK_ID), str(PC_ID), str(MARIO_ID)}),
-          sorted([str(PC_ID), str(MARIO_ID)]))
+                 if key in {str(DECK_ID), str(PC_ID), str(COMET_ID)}),
+          sorted([str(PC_ID), str(COMET_ID)]))
     steam_shortcuts.ours = lambda: [
-        _shortcut(PC_ID, "Kirby's Adventure", _kirby),
-        _shortcut(MARIO_ID, "Super Mario Bros.", _mario),
+        _shortcut(PC_ID, "Harbor Dash", _dash),
+        _shortcut(COMET_ID, "Comet Run", _comet),
     ]
     _report = LOOP.run_until_complete(_plugin.audit_library())
     check("and the check has nothing left to say", _report["unknown_shortcuts"], [])

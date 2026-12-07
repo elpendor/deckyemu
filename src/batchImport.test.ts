@@ -136,7 +136,7 @@ describe("a package whose emulator is missing", () => {
 });
 
 describe("an emulator that plays the file but is not installed", () => {
-  // Banjo-Kazooie went to the N64 core with no word that Lighthouse, which
+  // A port's game went to the N64 core with no word that Lighthouse, which
   // plays only that game, was one install away.
   const n64 = { id: "n64_libretro", extensions: ["z64"], databases: ["Nintendo - Nintendo 64"] };
   const port = { id: "emu:lighthouse", extensions: ["z64"], databases: ["Nintendo - Nintendo 64"], port: true };
@@ -148,11 +148,11 @@ describe("an emulator that plays the file but is not installed", () => {
     suggested_core_id: "n64_libretro", matching_cores: [n64], all_cores: [n64],
     match_extension: "z64", uninstalled_emulators: [offered],
   });
-  const path = "/inbox/Banjo-Kazooie.z64";
+  const path = "/inbox/Harbor Dash.z64";
 
   it("keeps what is installed as the default", async () => {
     probeRom.mockResolvedValue(before);
-    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }]);
+    await store.startBatch([{ path, name: "Harbor Dash.z64" }]);
     const row = store.getBatch().rows[0];
     expect(row.coreId).toBe("n64_libretro");
     expect(row.verdict.step ?? "").toBe("");
@@ -164,7 +164,7 @@ describe("an emulator that plays the file but is not installed", () => {
       suggested_core_id: "emu:lighthouse", matching_cores: [port, n64], all_cores: [n64, port],
       match_extension: "z64", uninstalled_emulators: [],
     }));
-    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }]);
+    await store.startBatch([{ path, name: "Harbor Dash.z64" }]);
     await store.setRowCore(path, "emu:lighthouse");
     let row = store.getBatch().rows[0];
     expect(row.verdict.step).toBe("emulator");
@@ -187,7 +187,7 @@ describe("an emulator that plays the file but is not installed", () => {
       match_extension: "z64", uninstalled_emulators: [],
     });
     probeRom.mockImplementation(async () => (installEmulator.mock.calls.length ? after : before));
-    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }, { path: other, name: "Second.z64" }]);
+    await store.startBatch([{ path, name: "Harbor Dash.z64" }, { path: other, name: "Second.z64" }]);
     await store.setRowCore(path, "emu:lighthouse");
     await store.setRowCore(other, "emu:lighthouse");
     const first = store.runStep(path);
@@ -210,11 +210,11 @@ describe("an emulator that plays the file but is not installed", () => {
   it("for a file nothing installed plays, is the row's emulator from the start", async () => {
     // spawn.mpq said "Nothing claims .mpq files" with DevilutionX one
     // install away.
-    const diablo = {
+    const offeredPort = {
       core_id: "emu:devilutionx", emulator_id: "devilutionx", name: "DevilutionX", port: true,
       plays: "Diablo", system: "",
     };
-    probeRom.mockResolvedValue(probe({ match_extension: "mpq", uninstalled_emulators: [diablo] }));
+    probeRom.mockResolvedValue(probe({ match_extension: "mpq", uninstalled_emulators: [offeredPort] }));
     await store.startBatch([{ path: "/inbox/spawn.mpq", name: "spawn.mpq" }]);
     const row = store.getBatch().rows[0];
     expect(row.coreId).toBe("emu:devilutionx");
@@ -225,7 +225,7 @@ describe("an emulator that plays the file but is not installed", () => {
 
   it("picked and then unpicked, installs nothing", async () => {
     probeRom.mockResolvedValue(before);
-    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }]);
+    await store.startBatch([{ path, name: "Harbor Dash.z64" }]);
     await store.setRowCore(path, "emu:lighthouse");
     await store.setRowCore(path, "n64_libretro");
     const row = store.getBatch().rows[0];

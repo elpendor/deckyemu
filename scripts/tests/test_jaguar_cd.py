@@ -3,7 +3,7 @@
 
     python scripts/tests/test_jaguar_cd.py
 
-A `.cue` with `.bin` tracks says nothing about the console: Primal Rage was
+A `.cue` with `.bin` tracks says nothing about the console: a Jaguar CD game was
 ranked behind Beetle GBA, with DuckStation offered to install for it. The boot
 track opens with "ATRI" over and over -- byte-swapped to "TAIR" as Redump
 stores it -- and that settles it.

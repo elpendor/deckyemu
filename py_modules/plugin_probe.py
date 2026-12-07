@@ -105,7 +105,7 @@ def _uninstalled_for(rom_path, match_extension, installed_ids, systems,
                      database_extensions):
     """Catalog emulators not installed here that would run this file.
 
-    Without this the add flow offered only what was installed: Banjo-Kazooie
+    Without this the add flow offered only what was installed: a port's game
     went to the N64 core with no word that Lighthouse, which plays only that
     game, was one install away. Picked, the row installs it first, as a
     package's emulator is installed.
@@ -756,8 +756,8 @@ class Probe(plugin_base.PluginContext):
                     # named after an ordinary word gets one: "Lighthouse" and
                     # "Starship" each matched a game nobody here has heard of,
                     # both artless, and taking the id as final meant the game
-                    # itself was never looked up at all -- so Banjo wore a
-                    # libretro box scan while SteamGridDB had a capsule for it.
+                    # itself was never looked up at all -- so a port's game wore
+                    # a libretro box scan though SteamGridDB had a capsule.
                     # Preferring the port is the rule; excluding the
                     # game is not.
                     port_id = 0

@@ -136,7 +136,7 @@ export function pickerOptions(
   // A file whose system nothing installed plays keeps the format's list.
   const shown = [...ports, ...(own.length > 0 ? own : source.filter((core) => !core.port))];
   // By id: the probe sends the matching list and the full one as separate
-  // copies, so the same core is two objects, and Majora's Mask listed
+  // copies, so the same core is two objects, and an N64 game listed
   // Mupen64Plus-Next twice.
   const listed = new Set(shown.map((core) => core.id));
   const rest = all.filter((core) => !listed.has(core.id));

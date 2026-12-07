@@ -531,7 +531,7 @@ def leftovers():
                 continue
             path = os.path.join(folder, name)
             # A folder is named by the first file in it, which names the
-            # game ("Pokemon Legends Z-A v2.0.2.nsp"): the app id says nothing.
+            # game ("Harbor Dash v2.0.2.nsp"): the app id says nothing.
             inside = ""
             if os.path.isdir(path):
                 for _root, _dirs, files in os.walk(path):
