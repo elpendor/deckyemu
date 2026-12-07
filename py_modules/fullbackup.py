@@ -606,6 +606,10 @@ def plan(include, games=None):
     """{part: [(absolute, name in the backup)]} for the parts asked for,
     with only `games`' ROMs (None is all of them)."""
     planned = {}
+    # Some games picked: only the emulators they start in, and their saves.
+    library = _read_json(os.path.join(appenv.SETTINGS_DIR, "library.json"))
+    used = _emulators_for(library, games)
+    saved = _save_sources_for(library, games)
     if "roms" in include:
         planned["roms"] = _rom_part(games)[0]
     if "firmware" in include:
@@ -614,10 +618,14 @@ def plan(include, games=None):
         planned["firmware"] += [entry for entry in _installed_firmware()
                                 if entry[1] not in sent]
     if "emulators" in include:
-        planned["emulators"] = _tree(sysenv.user_dir("emulators", create=False), "emulators")
+        planned["emulators"] = [entry for entry in _tree(
+            sysenv.user_dir("emulators", create=False), "emulators")
+            if used is None or entry[1].split("/")[1] in used]
     if "saves" in include:
         files = []
         for source in savedata._all_sources():
+            if saved is not None and source["id"] not in saved:
+                continue
             skip = savedata._SKIP_TOP if source["whole"] else ()
             only = source.get("only") or {}
             for (label, path), (segment, _) in zip(source["roots"],

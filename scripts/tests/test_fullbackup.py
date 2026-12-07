@@ -332,6 +332,36 @@ try:
           {name for _, name in fullbackup.plan(["settings"])["settings"]}, True)
     os.remove(os.path.join(appenv.SETTINGS_DIR, "emulators.d", "made-up.deckyemu.json"))
 
+    section("archiving some games takes only their emulators and saves")
+    _lib_was = open(_library_path).read() if os.path.exists(_library_path) else "{}"
+    _drop(_library_path, json.dumps({
+        "3400000001": {"title": "Vita", "core_id": "emu:vita3k", "rom_path": "/x"},
+        "3400000002": {"title": "Cube", "core_id": "emu:dolphin", "rom_path": "/y"}}))
+    _emus_here = os.path.join(_home, "deckyemu", "emulators")
+    _drop(os.path.join(_emus_here, "vita3k", "Vita3K.AppImage"), "app")
+    _drop(os.path.join(_emus_here, "dolphin", "Dolphin.AppImage"), "app")
+    _sources_were = savedata._all_sources
+    savedata._all_sources = lambda empty=False, anywhere=False: [
+        {"id": one, "name": one, "whole": False,
+         "roots": [("saves", os.path.join(_home, "saves-" + one))]}
+        for one in ("vita3k", "dolphin")]
+    _drop(os.path.join(_home, "saves-vita3k", "v.sav"), "s")
+    _drop(os.path.join(_home, "saves-dolphin", "d.sav"), "s")
+    try:
+        _some = fullbackup.plan(["emulators", "saves"], ["3400000001"])
+        _every = fullbackup.plan(["emulators", "saves"])
+    finally:
+        savedata._all_sources = _sources_were
+        shutil.rmtree(os.path.join(_emus_here, "vita3k"))
+        shutil.rmtree(os.path.join(_emus_here, "dolphin"))
+        _drop(_library_path, _lib_was)
+    check("the picked game's emulator and saves, and no other's",
+          sorted(name.split("/")[1] for files in _some.values() for _, name in files),
+          ["vita3k", "vita3k"])
+    check("with every game, every emulator and save",
+          {"dolphin", "vita3k"} <= {name.split("/")[1] for files in _every.values()
+                                    for _, name in files}, True)
+
     section("restoring some of it: parts, and games by their ROMs")
     # ROMs are most of a backup (22 GB, 12 of them three Switch games, on the
     # backup this was built for), so they can be picked per game. A game comes

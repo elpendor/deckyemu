@@ -23,15 +23,9 @@ import { logError } from "./logError";
 import { keepAwakeUntil } from "./keepAwake";
 import { device } from "./device";
 
-/** The checklist, in the order it reads. Everything starts ticked. */
-const PARTS: { id: string; label: string; note?: string }[] = [
-  { id: "roms", label: "ROMs" },
-  { id: "saves", label: "Saves" },
-  { id: "emulators", label: "Emulators", note: "Reinstalled if left out" },
-  { id: "firmware", label: "BIOS and firmware" },
-  { id: "settings", label: "Settings and games" },
-  { id: "signins", label: "Cloud sign-ins", note: "Sign-in tokens. Keep the archive private" },
-];
+/** Always in the archive: a game is kept with its emulator, that emulator's
+ *  BIOS files, and its place on the game list and artwork. */
+const ALWAYS = ["roms", "emulators", "firmware", "settings"];
 
 /**
  * Everything DeckyEmu keeps, as one zip on an SD card or USB drive, or
@@ -43,7 +37,8 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
   const [unreadable, setUnreadable] = useState<{ name: string; size: number }[]>([]);
   const [drive, setDrive] = useState("");
   const [sizes, setSizes] = useState<Record<string, { bytes: number }>>({});
-  const [include, setInclude] = useState<string[]>(PARTS.map((part) => part.id));
+  const [saves, setSaves] = useState(true);
+  const [signins, setSignins] = useState(true);
   // The games the ROMs part can be narrowed to, and those picked: all, to
   // start with, which is the backup there always was.
   const [games, setGames] = useState<RestoreGame[]>([]);
@@ -150,6 +145,14 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
     games.length === 0
       ? (sizes.roms?.bytes ?? 0)
       : pickedGames.reduce((sum, game) => sum + game.bytes, 0) + (picked.length ? otherBytes : 0);
+  const include = [
+    ...ALWAYS,
+    ...(saves ? ["saves"] : []),
+    ...(signins ? ["signins"] : []),
+  ];
+  const allGames = picked.length === games.length;
+  // No game picked and no sign-ins: an archive of nothing anyone asked for.
+  const nothing = games.length > 0 && picked.length === 0 && !signins;
   const total = include.reduce(
     (sum, id) => sum + (id === "roms" ? romBytes : (sizes[id]?.bytes ?? 0)),
     0,
@@ -267,44 +270,40 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
 
       {(chosen || (network && !served)) && (
         <>
-          {PARTS.map((part, index) => (
-            <div key={part.id}>
-              <ToggleField
-                // Start at the top: Steam otherwise focused Start, out of view.
-                {...(index === 0 && !(drives && drives.length > 0) ? { autoFocus: true } : {})}
-                label={part.label}
-                description={
-                  [
-                    sizes[part.id] && part.id !== "signins"
-                      ? humanSize(part.id === "roms" ? romBytes : sizes[part.id].bytes)
-                      : "",
-                    part.note ?? "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || undefined
-                }
-                checked={include.includes(part.id)}
-                disabled={running}
-                onChange={(on) =>
-                  setInclude((now) => (on ? [...now, part.id] : now.filter((id) => id !== part.id)))
-                }
-              />
-              {part.id === "roms" && include.includes("roms") && games.length > 0 && (
-                <ButtonItem
-                  label="Games"
-                  description={gamesSummary(
-                    pickedGames.length,
-                    games.length,
-                    humanSize(pickedGames.reduce((sum, game) => sum + game.bytes, 0)),
-                  )}
-                  disabled={running}
-                  onClick={() => showChooseGames({ games, picked, onChange: setPicked })}
-                >
-                  Choose
-                </ButtonItem>
+          {games.length > 0 && (
+            <ButtonItem
+              // Start at the top: Steam otherwise focused Start, out of view.
+              {...(!(drives && drives.length > 0) ? { autoFocus: true } : {})}
+              label="Games"
+              description={gamesSummary(
+                pickedGames.length,
+                games.length,
+                humanSize(pickedGames.reduce((sum, game) => sum + game.bytes, 0)),
               )}
-            </div>
-          ))}
+              disabled={running}
+              onClick={() => showChooseGames({ games, picked, onChange: setPicked })}
+            >
+              Choose
+            </ButtonItem>
+          )}
+          <ToggleField
+            label={games.length > 0 ? "Their saves" : "Saves"}
+            description={
+              // Measured for every game: some picked keep only their
+              // emulators' saves, which nothing here measures.
+              saves && allGames && sizes.saves ? humanSize(sizes.saves.bytes) : undefined
+            }
+            checked={saves}
+            disabled={running}
+            onChange={setSaves}
+          />
+          <ToggleField
+            label="Cloud sign-ins"
+            description={signins ? "Sign-in tokens. Keep the archive private" : undefined}
+            checked={signins}
+            disabled={running}
+            onChange={setSignins}
+          />
           <div style={{ fontSize: "13px", opacity: 0.8, margin: "8px 0" }}>
             {chosen
               ? `${humanSize(total)} to ${chosen.label} · ${humanSize(chosen.free)} free` +
@@ -323,7 +322,7 @@ export function FullBackupModal({ closeModal }: { closeModal?: () => void }) {
 
       <Focusable flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
         {!served && (
-          <DialogButton onClick={start} disabled={running || include.length === 0}>
+          <DialogButton onClick={start} disabled={running || nothing}>
             {running ? "Making the archive..." : "Start"}
           </DialogButton>
         )}

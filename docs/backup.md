@@ -65,19 +65,21 @@ pick where it goes: a connected SD card or USB drive, or **Phone or PC**.
 To move to another Deck or PC, you don't need an archive: see [Moving to
 another Deck or PC](#moving-to-another-deck-or-pc).
 
-Everything starts ticked: ROMs, saves, emulators, BIOS and firmware, settings
-and games, and cloud sign-ins. Untick what you don't want. Emulators you leave
-out are downloaded again when you restore. The sign-ins are login tokens for
-your cloud storage, so keep an archive that holds them somewhere safe.
+Everything starts picked: all your games, **Their saves** and **Cloud
+sign-ins**. Each game is archived with the emulator it runs in, that
+emulator's BIOS and firmware, its place in your library and its artwork. With
+some games picked, only their emulators and saves go in. The sign-ins are
+login tokens for your cloud storage, so keep an archive that holds them
+somewhere safe.
 
-BIOS and firmware includes the BIOS files and keys already installed into
+The BIOS and firmware are the BIOS files and keys already installed into
 each emulator, and a restore installs them again. Firmware an emulator
 unpacks itself, such as the PS Vita and PS3 firmware, is downloaded and
 installed again at the end of the restore. One that has to be installed
 from the emulator's own window, such as the Switch firmware, is named when
 the restore finishes.
 
-To archive only some games, press **Choose** beside **Games**, under ROMs.
+To archive only some games, press **Choose** beside **Games**.
 Each system is a row, and a system with several games opens its own list.
 A game's ROMs come with everything they need wherever they are kept: the
 discs a playlist names, patches, updates and DLC, a PS4 game's folder, a PS3
