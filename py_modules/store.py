@@ -16,8 +16,9 @@ LIBRARY_PATH = os.path.join(appenv.SETTINGS_DIR, "library.json")
 #: Steam library, and the only thing that can say which shelves are ours to
 #: tidy away once no game names them any more.
 COLLECTIONS_PATH = os.path.join(appenv.SETTINGS_DIR, "collections.json")
-#: Each game's RetroAchievements game id, kept once a launch log named it, so
-#: a later run with achievements off doesn't lose it.
+#: Each game's RetroAchievements game id, from its ROM's hash when added or
+#: from a launch log, kept so a later run with achievements off doesn't lose
+#: it. 0 when the ROM was looked up and matched no game.
 RA_GAMES_PATH = os.path.join(appenv.SETTINGS_DIR, "ra_games.json")
 #: Artwork slots a fill-in looked for and found nothing for, per app id, so
 #: they stop counting as missing.
@@ -25,6 +26,9 @@ ART_TRIED_PATH = os.path.join(appenv.SETTINGS_DIR, "art_tried.json")
 #: IGDB details per app id, for the Game Info tab. A cache: losing it costs
 #: only a refetch.
 GAME_INFO_PATH = os.path.join(appenv.SETTINGS_DIR, "game_info.json")
+#: The last RetroAchievements list per account and game, so a game page has
+#: one to show before RetroAchievements answers. A cache, like the above.
+RA_PROGRESS_PATH = os.path.join(appenv.SETTINGS_DIR, "ra_progress.json")
 
 #: How a per-system collection is named when nothing says otherwise.
 #:
@@ -606,3 +610,27 @@ def remember_ra_game(app_id, game_id):
         if data.get(str(app_id)) != game_id:
             data[str(app_id)] = game_id
             _write_json(RA_GAMES_PATH, data)
+
+
+def forget_ra_game(app_id):
+    with _game_info_lock:
+        data = _read_json(RA_GAMES_PATH, {})
+        if isinstance(data, dict) and str(app_id) in data:
+            del data[str(app_id)]
+            _write_json(RA_GAMES_PATH, data)
+
+
+def get_ra_progress(key):
+    data = _read_json(RA_PROGRESS_PATH, {})
+    found = data.get(key) if isinstance(data, dict) else None
+    return found if isinstance(found, dict) else None
+
+
+def save_ra_progress(key, progress):
+    with _game_info_lock:
+        data = _read_json(RA_PROGRESS_PATH, {})
+        if not isinstance(data, dict):
+            data = {}
+        if data.get(key) != progress:
+            data[key] = progress
+            _write_json(RA_PROGRESS_PATH, data)

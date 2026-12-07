@@ -375,10 +375,76 @@ class InGame(plugin_base.PluginContext):
         cached = self._cheevos_cache.get((game_id, key))
         if cached and time.time() - cached[0] < self._CHEEVOS_TTL:
             return cached[1]
+        kept = cached[1] if cached else await self._run(store.get_ra_progress, self._ra_key(username, game_id))
+        if not kept:
+            return await self._fetch_progress(username, key, game_id)
+        # The last list at once, and a fresh one for the next to ask.
+        self._cheevos_cache[(game_id, key)] = (time.time(), kept)
+        self.loop.create_task(self._fetch_progress(username, key, game_id))
+        return kept
+
+    async def _fetch_progress(self, username, key, game_id):
         progress = await self._run(cheevos.game_progress, username, key, game_id)
         if progress is not None:
             self._cheevos_cache[(game_id, key)] = (time.time(), progress)
+            await self._run(store.save_ra_progress, self._ra_key(username, game_id), progress)
         return progress
+
+    @staticmethod
+    def _ra_key(username, game_id):
+        return "%s:%s" % (username.lower(), game_id)
+
+    #: Between lookups when naming a whole library, to stay well inside
+    #: RetroAchievements' rate limit.
+    _RA_IDENTIFY_GAP = 2.0
+
+    def _queue_ra_identify(self, app_id: int, fetch: bool = True) -> None:
+        lock = getattr(self, "_ra_identify_lock", None)
+        if lock is None:
+            lock = self._ra_identify_lock = asyncio.Lock()
+
+        async def identify():
+            async with lock:
+                try:
+                    await self._identify_ra_game(int(app_id), fetch)
+                except Exception as problem:  # background work: log, never raise
+                    appenv.logger.warning("RetroAchievements lookup for %s failed: %s", app_id, problem)
+                if not fetch:
+                    await asyncio.sleep(self._RA_IDENTIFY_GAP)
+
+        self.loop.create_task(identify())
+
+    async def _identify_ra_game(self, app_id, fetch):
+        settings = await self._run(store.get_settings)
+        if not settings.get("cheevos_enable"):
+            return
+        if str(app_id) in await self._run(store.get_ra_games):
+            return
+        game = await self._run(self._ingame_game, app_id)
+        if not game:
+            return
+        entry = game[0]
+        arcade = entry.get("system", "") in platforms.ARCADE_SYSTEMS
+        digest = await self._run(cheevos.rom_hash, entry.get("rom_path", ""), arcade)
+        game_id = await self._run(cheevos.game_for_hash, digest)
+        appenv.logger.info("RetroAchievements id for %s: %s", app_id, game_id)
+        if game_id is None:
+            return
+        await self._run(store.remember_ra_game, app_id, game_id)
+        username = (settings.get("cheevos_username") or "").strip()
+        key = (settings.get("cheevos_web_key") or "").strip()
+        if game_id and fetch and username and key:
+            await self._fetch_progress(username, key, game_id)
+
+    async def _identify_ra_library(self):
+        """Name the games added before they were named when added. Each is
+        looked up once; one RetroAchievements knows nothing of is kept as 0."""
+        known = await self._run(store.get_ra_games)
+        for entry in (await self._run(store.get_library)).values():
+            app_id = entry.get("app_id")
+            if app_id and str(app_id) not in known and ingame.is_retroarch(entry):
+                self._queue_ra_identify(app_id, fetch=False)
+
 
     # --- finding things ---------------------------------------------------
     def _ingame_game(self, appid):

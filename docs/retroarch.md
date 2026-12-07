@@ -210,9 +210,12 @@ The game's own page in your library shows them too, the way a Steam game's
 does. **Your Stuff** has the Achievements section, and pressing it opens the
 full list with unlock dates and how many players have each one. While the game
 runs, the STEAM button's menu has **Achievements** too, as for a Steam game,
-and the DeckyEmu page links to it. A game shows
-its achievements once it has been launched with achievements on, because that's
-when RetroArch identifies it.
+and the DeckyEmu page links to it. A cartridge or arcade game is identified when
+you add it, or when you point it at a different file, so its achievements are
+there before you first play it. Games already in your library are identified
+in the background when DeckyEmu starts. A disc game shows them once it has been
+launched with achievements on, because that's when RetroArch identifies it. The page shows the list it last fetched straight
+away and brings it up to date in the background.
 
 ### Why some of my cores can't do achievements
 

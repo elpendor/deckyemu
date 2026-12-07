@@ -152,7 +152,8 @@ def _state_files():
         (os.path.join(settings, "collections.json"), "Collections this plugin made"),
         (os.path.join(settings, "game_info.json"), "Game details matched on IGDB"),
         (os.path.join(settings, "art_tried.json"), "Games artwork was already looked for"),
-        (os.path.join(settings, "ra_games.json"), "RetroAchievements ids of played games"),
+        (os.path.join(settings, "ra_games.json"), "RetroAchievements ids of added games"),
+        (os.path.join(settings, "ra_progress.json"), "RetroAchievements lists last fetched"),
         (os.path.join(settings, "settings.json"), "Plugin settings"),
     ]
 

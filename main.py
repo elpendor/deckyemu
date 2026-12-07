@@ -301,6 +301,7 @@ class Plugin(
              lambda: self._run(launchers.stop_stray_helpers)),
             ("trim oversized launch logs",
              lambda: self._run(launchers.sweep_launch_logs)),
+            ("name the library's games on RetroAchievements", self._identify_ra_library),
         ):
             try:
                 await step()

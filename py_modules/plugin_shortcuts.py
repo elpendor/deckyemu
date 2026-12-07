@@ -276,6 +276,7 @@ class Shortcuts(plugin_base.PluginContext):
         await self._run(store.remember_game, app_id, entry)
         # Its Game Info details, in the background, so the add isn't slowed.
         self._queue_game_details(app_id)
+        self._queue_ra_identify(app_id)
         await self._share_firmware([core_id])
 
         # By content extension, so a zipped ROM counts as a loose one. Callers
@@ -405,6 +406,9 @@ class Shortcuts(plugin_base.PluginContext):
         collection = entry["collection"]
         await self._run(store.remember_game, app_id, entry)
         await self._share_firmware([core_id])
+        if rom_changed:
+            await self._run(store.forget_ra_game, app_id)
+            self._queue_ra_identify(app_id)
 
         return {
             "ok": True,

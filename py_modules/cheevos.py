@@ -22,8 +22,11 @@ the SteamGridDB key is (settings.json, never sent to the frontend) and written
 only into the plugin's own override file, which is created 0600.
 """
 
+import hashlib
+import os
 import re
 import urllib.parse
+import zipfile
 
 import appenv
 
@@ -197,3 +200,79 @@ def game_progress(username, key, game_id):
         "achievements": achievements,
         "points_total": sum(a["points"] for a in achievements),
     }
+
+
+# --- naming a game before RetroArch has run it ------------------------------
+#
+# RetroArch hashes the ROM and asks dorequest.php which game that is. The same
+# question can be asked when a game is added. Only cartridge-style hashes are
+# done here, a whole file less a header the file itself announces; discs and
+# arcade sets hash differently and are named on their first launch instead.
+
+#: Larger is a disc image, and hashing it would be slow for nothing.
+_MAX_ROM = 64 * 1024 * 1024
+_N64_ORDERS = {
+    b"\x37\x80\x40\x12": 2,  # .v64: each 16-bit word swapped
+    b"\x40\x12\x37\x80": 4,  # .n64: each 32-bit word reversed
+}
+
+
+def _rom_bytes(path):
+    """(file name, contents) of a ROM, or of the one file in its zip."""
+    if path.lower().endswith(".zip"):
+        with zipfile.ZipFile(path) as archive:
+            files = [i for i in archive.infolist() if not i.is_dir()]
+            if len(files) != 1 or files[0].file_size > _MAX_ROM:
+                return "", b""
+            return files[0].filename, archive.read(files[0])
+    if os.path.getsize(path) > _MAX_ROM:
+        return "", b""
+    with open(path, "rb") as handle:
+        return path, handle.read()
+
+
+def _big_endian(data, width):
+    out = bytearray(len(data) - len(data) % width)
+    for i in range(width):
+        out[i::width] = data[width - 1 - i::width][:len(out) // width]
+    return bytes(out)
+
+
+def rom_hash(path, arcade=False):
+    """The MD5 RetroAchievements knows a cartridge ROM by, or "" if not one.
+
+    An arcade set is known by its file name, without the extension.
+    """
+    if arcade:
+        name = os.path.splitext(os.path.basename(path))[0]
+        return hashlib.md5(name.encode("utf-8")).hexdigest() if name else ""
+    try:
+        name, data = _rom_bytes(path)
+    except (OSError, zipfile.BadZipFile):
+        return ""
+    if not data:
+        return ""
+    if data[:4] in (b"NES\x1a", b"FDS\x1a"):
+        data = data[16:]
+    elif data[:5] == b"LYNX\x00":
+        data = data[64:]
+    elif data[1:10] == b"ATARI7800":
+        data = data[128:]
+    elif len(data) % 8192 == 512 and name.lower().endswith((".sfc", ".smc", ".swc", ".fig")):
+        data = data[512:]
+    width = _N64_ORDERS.get(data[:4])
+    if width:
+        data = _big_endian(data, width)
+    return hashlib.md5(data).hexdigest()
+
+
+def game_for_hash(digest):
+    """RetroAchievements' game id for a ROM hash, 0 if it knows none, or
+    None if it could not be asked."""
+    if not digest:
+        return 0
+    url = LOGIN_URL + "?" + urllib.parse.urlencode({"r": "gameid", "m": digest})
+    reply = net.get_json(url, headers={"User-Agent": USER_AGENT})
+    if not isinstance(reply, dict) or not reply.get("Success"):
+        return None
+    return int(reply.get("GameID") or 0)

@@ -96,6 +96,12 @@ class PluginContext:
         """
         raise NotImplementedError
 
+    def _queue_ra_identify(self, app_id: int, fetch: bool = True) -> None:
+        """Name a newly added game on RetroAchievements in the background, and
+        fetch its list. Called by `plugin_shortcuts`, done in `plugin_ingame`.
+        """
+        raise NotImplementedError
+
     def _note_cloud_state(self) -> None:
         """Tell the launcher whether waiting for cloud saves is worth it.
 
