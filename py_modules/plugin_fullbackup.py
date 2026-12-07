@@ -172,6 +172,9 @@ class FullBackup(plugin_base.PluginContext):
                 # Left behind, they were "shortcuts need attention" after every
                 # restore onto a machine with games, and Delete all missed them.
                 for one in going_now:
+                    if one.get("becomes"):
+                        await self._run(fullbackup.move_game_folders,
+                                        one["app_id"], one["becomes"])
                     await self._forget_game(one["app_id"], one["entry"])
                     if one["delete_rom"]:
                         await self._delete_game_files(one["entry"].get("rom_path", ""))

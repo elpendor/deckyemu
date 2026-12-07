@@ -1312,7 +1312,12 @@ def leaving(path, merge, parts=None, games=None):
         rom = str((entry or {}).get("rom_path") or "")
         used = bool(rom) and any(str((one or {}).get("rom_path") or "") == rom
                                  for one in staying)
-        out.append({"app_id": int(key), "entry": entry, "delete_rom": not used})
+        # Kept as the backup's game: its updates and DLC go with it.
+        becomes = next((other for other, one in theirs.items()
+                        if _same_game(entry, [one]) and str(other).isdigit()),
+                       None) if merge else None
+        out.append({"app_id": int(key), "entry": entry, "delete_rom": not used,
+                    "becomes": int(becomes) if becomes else None})
     return out
 
 
@@ -2172,10 +2177,7 @@ def rekey_game(old, new):
     old, new = str(int(old)), str(int(new))
     if not store.rekey_game(old, new):
         return False, "No game with that id."
-    for top in ("patches", "updates-dlc"):
-        here = os.path.join(sysenv.user_dir(top, create=False), old)
-        if os.path.isdir(here):
-            os.replace(here, os.path.join(os.path.dirname(here), new))
+    move_game_folders(old, new)
     icons = sysenv.user_dir("icons", create=False)
     try:
         for name in os.listdir(icons):
@@ -2184,12 +2186,49 @@ def rekey_game(old, new):
                            os.path.join(icons, new + name[len(old):]))
     except OSError:
         pass
-    for name in list(os.listdir(ART_DIR)) if os.path.isdir(ART_DIR) else []:
-        for suffix in _ART_SLOTS:
-            if name.startswith(old + suffix + "."):
-                os.replace(os.path.join(ART_DIR, name),
-                           os.path.join(ART_DIR, new + name[len(old):]))
+    try:
+        for name in list(os.listdir(ART_DIR)) if os.path.isdir(ART_DIR) else []:
+            for suffix in _ART_SLOTS:
+                if name.startswith(old + suffix + "."):
+                    os.replace(os.path.join(ART_DIR, name),
+                               os.path.join(ART_DIR, new + name[len(old):]))
+    except OSError as error:
+        appenv.logger.warning("Could not move %s's artwork to %s: %s", old, new, error)
     return True, ""
+
+
+def move_game_folders(old, new):
+    """Move a game's updates, DLC and ROM hacks from app id `old` to `new`.
+
+    Where `new` already has a folder, what `old` holds goes into it, file by
+    file, never over one there. Returns how many could not be moved.
+    """
+    failed = 0
+    for top in ("patches", "updates-dlc"):
+        here = os.path.join(sysenv.user_dir(top, create=False), str(old))
+        there = os.path.join(os.path.dirname(here), str(new))
+        if not os.path.isdir(here):
+            continue
+        try:
+            if not os.path.exists(there):
+                os.replace(here, there)
+                continue
+            left = 0
+            for root, _dirs, names in os.walk(here):
+                into = os.path.join(there, os.path.relpath(root, here))
+                os.makedirs(into, exist_ok=True)
+                for name in names:
+                    if not os.path.exists(os.path.join(into, name)):
+                        os.replace(os.path.join(root, name), os.path.join(into, name))
+                    else:
+                        left += 1
+            if not left:
+                shutil.rmtree(here, ignore_errors=True)
+            failed += left
+        except OSError as error:
+            appenv.logger.warning("Could not move %s/%s to %s: %s", top, old, new, error)
+            failed += 1
+    return failed
 
 
 def forget_restored_art():

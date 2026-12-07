@@ -148,6 +148,8 @@ only_here_rom = _drop(only_here_rom, "rom")
 only_here_launcher = _drop(only_here_launcher, "#!/bin/sh\n")
 shared_launcher = _drop(shared_launcher, "#!/bin/sh\n")
 _here()
+import sysenv  # noqa: E402
+dlc_here = _drop(os.path.join(sysenv.user_dir("updates-dlc"), "102", "update.nsp"), "dlc")
 started, done = restore(True)
 leaving = (done[2] or {}).get("leaving") if done else None
 check("only the duplicate of a backup game leaves", [g["app_id"] for g in leaving or []], [102])
@@ -156,6 +158,20 @@ check("the game only here stays, with its files",
        os.path.exists(only_here_launcher)), (True, True, True))
 check("the duplicate's launcher goes, the ROM the backup uses stays",
       (os.path.exists(shared_launcher), os.path.exists(shared_rom)), (False, True))
+check("its updates and DLC go to the backup's copy of the game, not away",
+      (os.path.exists(dlc_here), os.path.exists(os.path.join(
+          sysenv.user_dir("updates-dlc"), "201", "update.nsp"))), (False, True))
+
+section("moving a game's folders onto an id that has one")
+_from = _drop(os.path.join(sysenv.user_dir("patches"), "501", "a.ips"), "a")
+_drop(os.path.join(sysenv.user_dir("patches"), "502", "b.ips"), "b")
+_clash = _drop(os.path.join(sysenv.user_dir("patches"), "501", "b.ips"), "mine")
+check("what is missing moves in, what is there is not replaced",
+      fullbackup.move_game_folders(501, 502), 1)
+check("so the one already there is kept, and the other stays where it was",
+      (open(os.path.join(sysenv.user_dir("patches"), "502", "b.ips")).read(),
+       os.path.exists(os.path.join(sysenv.user_dir("patches"), "502", "a.ips")),
+       os.path.exists(_clash)), ("b", True, True))
 
 section("a restore that wrote no list removes nothing")
 _here()
