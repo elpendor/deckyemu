@@ -79,8 +79,11 @@ class FullBackup(plugin_base.PluginContext):
     async def full_restore_check(self, path: str, parts=None, games=None):
         """How many games here the backup lacks, so the panel can ask whether
         to merge or replace. 0 means there is nothing to ask. `parts` and
-        `games` are what was picked; None is all of it."""
-        return {"ok": True, "only_here": await self._run(
+        `games` are what was picked; None is all of it. `here` is how many
+        games this machine has: with any, a restore merges unless told not to,
+        since a merge also keeps saves played here since."""
+        library = await self._run(store.get_library)
+        return {"ok": True, "here": len(library or {}), "only_here": await self._run(
             fullbackup.only_here, path, _picked(parts), _picked(games))}
 
     async def start_full_restore(self, path: str, keep: bool = True, merge: bool = False,

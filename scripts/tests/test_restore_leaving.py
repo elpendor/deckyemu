@@ -103,6 +103,16 @@ def restore(merge, games=None):
     return started, (done[-1] if done else None)
 
 
+section("what the panel is told before it asks")
+_here()
+asked = run(plugin.full_restore_check(backup))
+check("this machine's games are counted, so a restore here merges by default",
+      (asked.get("here"), asked.get("only_here")), (3, 1))
+store.clear_library()
+check("an empty machine has none, so the archive's settings come as they are",
+      run(plugin.full_restore_check(backup)).get("here"), 0)
+_here()
+
 section("replacing everything")
 _here()
 started, done = restore(False)

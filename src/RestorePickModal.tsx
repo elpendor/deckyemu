@@ -83,6 +83,9 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
   const [parts, setParts] = useState<string[]>([]);
   const [games, setGames] = useState<string[]>([]);
   const [onlyHere, setOnlyHere] = useState(0);
+  // Games on this machine at all. With any, a restore merges even when none
+  // is missing from the pick: a merge also keeps the saves played here since.
+  const [here, setHere] = useState(0);
   // Whether `onlyHere` is for the current pick. Continue waits for it: a
   // restore without merge deletes the games only here.
   const [checked, setChecked] = useState(false);
@@ -119,6 +122,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
         .then((result) => {
           if (!current) return;
           setOnlyHere(result.only_here);
+          setHere(result.here ?? result.only_here);
           setChecked(true);
         })
         .catch((checkError) => {
@@ -299,7 +303,7 @@ export function RestorePickModal({ path, from, onPick, closeModal }: Props) {
             onPick({
               parts: pickedParts,
               games: pickedGames,
-              merge: onlyHere > 0 && merge,
+              merge: onlyHere > 0 ? merge : here > 0,
               keep,
               removing: onlyHere > 0 && !merge ? onlyHere : 0,
             });

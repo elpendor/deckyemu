@@ -979,7 +979,7 @@ export const fullRestoreContents = callable<[path: string], RestoreContents>(
 /** `parts` and `games`: what was picked; null is all of it. */
 export const fullRestoreCheck = callable<
   [path: string, parts?: string[] | null, games?: string[] | null],
-  { ok: boolean; only_here: number }
+  { ok: boolean; only_here: number; here?: number }
 >("full_restore_check");
 export const startFullRestore = callable<
   [path: string, keep: boolean, merge: boolean, parts?: string[] | null, games?: string[] | null],
