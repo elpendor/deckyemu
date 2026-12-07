@@ -13,8 +13,10 @@ ENTRY = {
     "port": True,
     "source": {
         "kind": "github",
-        "repo": "IsleOPorts/Lighthouse",
-        "asset": r"^Lighthouse-[A-Za-z0-9-]+-Linux\.zip$",
+        "repo": "HarbourMasters/Lighthouse",
+        # A zip of the program and its files until 1.2.2, the AppImage alone
+        # since.
+        "asset": r"^(Lighthouse-[A-Za-z0-9-]+-Linux\.zip|lighthouse\.appimage)$",
         "unpack": True,
         "extract": r"^lighthouse\.appimage$",
     },

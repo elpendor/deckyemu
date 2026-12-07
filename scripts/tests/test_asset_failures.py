@@ -89,6 +89,39 @@ try:
     check("and does not claim the project moved away", "moved off" in _error, False)
     check("and names what was being looked up", "xemu-hdd-image" in _error, True)
 
+    # The budget is the address's, shared with every device behind the router,
+    # so another one could stop an install. The website is not on it.
+    _real_head, _real_get_bytes = net.head_location, net.get_bytes
+    net.head_location = lambda url, headers=None, timeout=None: (
+        "https://github.com/xemu-project/xemu-hdd-image/releases/tag/1.0")
+    net.get_bytes = lambda url, headers=None, max_bytes=None, failure=None: ((
+        b'<a href="/xemu-project/xemu-hdd-image/releases/download/1.0/'
+        b'xbox_hdd.qcow2.zip">x</a><a href="/xemu-project/xemu-hdd-image/'
+        b'archive/refs/tags/1.0.zip">src</a>'), "text/html") if "expanded_assets/1.0" in url else (None, None)
+    try:
+        _asset, _error = emu_install.resolve_release_asset(
+            "xemu-project/xemu-hdd-image", r"^xbox_hdd\.qcow2\.zip$")
+    finally:
+        net.head_location, net.get_bytes = _real_head, _real_get_bytes
+    check("but the release page off the API still finds the file",
+          (_asset or {}).get("url"),
+          "https://github.com/xemu-project/xemu-hdd-image/releases/download/1.0/"
+          "xbox_hdd.qcow2.zip")
+    check("under the latest tag, with no error", ((_asset or {}).get("tag"), _error), ("1.0", ""))
+
+    # A moved repository answers with its new home's /releases/latest first;
+    # only the second hop names the tag. Lighthouse's did, and read as none.
+    _hops = {"https://github.com/old/port/releases/latest":
+             "https://github.com/new/port/releases/latest",
+             "https://github.com/new/port/releases/latest":
+             "https://github.com/new/port/releases/tag/1.2.2"}
+    net.head_location = lambda url, headers=None, timeout=None: _hops.get(url, "")
+    try:
+        check("a moved repository's tag is found through its redirect",
+              emu_install.github_latest_tag("old/port"), "1.2.2")
+    finally:
+        net.head_location = _real_head
+
     _builds, _error = emu_install.resolve_release_list(
         "xemu-project/xemu-hdd-image", r"^xbox_hdd\.qcow2\.zip$")
     check("the build list is rate-limited in the same words", "rate-limiting" in _error, True)

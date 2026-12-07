@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import time
+import zipfile
 from urllib.parse import unquote
 
 import appenv
@@ -87,6 +88,7 @@ from emu_releases import (  # noqa: F401 -- re-exported; see emu_releases.py
     GITHUB_LATEST_PAGE,
     GITHUB_RELEASES,
     _HOST_RE,
+    latest_tag_page,
     MAX_FEED_BYTES,
     _merged,
     _resolve_asset,
@@ -212,6 +214,10 @@ def install_appimage(entry, asset, on_progress=None):
     # The program ships inside an archive, which is not the thing to run.
     source = entry.get("source") or {}
     extract = source.get("extract") or ""
+    # A release that ships the program itself rather than an archive of it:
+    # Lighthouse moved from a zip to a bare AppImage between releases.
+    if extract and re.match(extract, asset["name"]) and not zipfile.is_zipfile(incoming):
+        extract = ""
     if extract and source.get("unpack"):
         # A tree rather than one file; `extract` names the one to run.
         member, failure = _unpack_release(incoming, target_dir, extract)
@@ -587,8 +593,7 @@ def github_latest_tag(repo):
     """
     if not re.match(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", repo or ""):
         return ""
-    landed = net.head_location(GITHUB_LATEST_PAGE % repo)
-    found = _TAG_IN_URL.search(landed or "")
+    found = _TAG_IN_URL.search(latest_tag_page(repo))
     return unquote(found.group(1)) if found else ""
 
 

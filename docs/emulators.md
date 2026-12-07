@@ -15,6 +15,9 @@ emulator** at the top opens the rest: emulators for the systems RetroArch doesn'
 cover. Press install on one and DeckyEmu downloads and sets it up, with the
 system, the file types it accepts and its launch arguments filled in.
 
+A build from GitHub still installs when GitHub's hourly limit for your network
+has run out: DeckyEmu reads the release from GitHub's website instead.
+
 Each row says the system, where the build comes from, and whether an update is
 waiting. Its last line lists the files only you can supply, with a tick for each
 one in place and a warning for each one missing.
@@ -551,7 +554,7 @@ The Ports tab shows it under each name too.
 | Ghostship | Super Mario 64 | GitHub: [`HarbourMasters/Ghostship`](https://github.com/HarbourMasters/Ghostship) |
 | Starship | Star Fox 64 | GitHub: [`HarbourMasters/Starship`](https://github.com/HarbourMasters/Starship) |
 | SpaghettiKart | Mario Kart 64 | GitHub: [`HarbourMasters/SpaghettiKart`](https://github.com/HarbourMasters/SpaghettiKart) |
-| Lighthouse | Banjo-Kazooie | GitHub: [`IsleOPorts/Lighthouse`](https://github.com/IsleOPorts/Lighthouse) |
+| Lighthouse | Banjo-Kazooie | GitHub: [`HarbourMasters/Lighthouse`](https://github.com/HarbourMasters/Lighthouse) |
 | PaperBoat | Paper Mario | GitHub: [`HarbourMasters/PaperBoat`](https://github.com/HarbourMasters/PaperBoat) |
 
 A port behaves like everything else once installed. It's offered under **Run

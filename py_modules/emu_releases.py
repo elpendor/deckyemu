@@ -7,6 +7,7 @@ x86_64 ones.
 
 import hashlib
 import re
+from urllib.parse import unquote
 
 import appenv
 import net
@@ -215,8 +216,68 @@ def resolve_release_asset(repo, pattern, host="", failure=None):
     if host and not _HOST_RE.match(host):
         return None, "Not a valid host name."
     api = SELF_HOSTED_API % (host, repo) if host else GITHUB_API % repo
-    return _resolve_asset(api, pattern, "%s on %s" % (repo, host) if host else repo,
-                          failure=failure)
+    failure = {} if failure is None else failure
+    found, error = _resolve_asset(api, pattern, "%s on %s" % (repo, host) if host else repo,
+                                  failure=failure)
+    if found or host or not net.is_rate_limited(failure):
+        return found, error
+    # The API's budget is per address and shared by everything behind the
+    # router, so another device could stop an install here. The website is
+    # not on that budget; it only lacks the checksum.
+    return _resolve_from_site(repo, pattern) or (None, error)
+
+
+#: A release's file list, as the website shows it under the release.
+GITHUB_ASSETS_PAGE = "https://github.com/%s/releases/expanded_assets/%s"
+
+
+#: A download link on that page, as the path it points at.
+_ASSET_LINK = re.compile(r'href="/([^"/]+/[^"/]+)/releases/download/([^"/]+)/([^"/?#]+)"')
+
+
+#: The file list for one release is a few kilobytes.
+MAX_ASSETS_PAGE_BYTES = 2 * 1024 * 1024
+
+
+def latest_tag_page(repo):
+    """Where `/releases/latest` lands, after a moved repository's redirect.
+
+    A renamed or transferred repository answers with its new address's own
+    `/releases/latest` first, and only that one names the tag.
+    """
+    landed = GITHUB_LATEST_PAGE % repo
+    for _hop in range(3):
+        landed = net.head_location(landed) or ""
+        if not landed.endswith("/releases/latest"):
+            break
+    return landed
+
+
+def _resolve_from_site(repo, pattern):
+    """The newest asset matching `pattern`, read off GitHub's website, or None."""
+    found = _TAG_IN_URL.search(latest_tag_page(repo))
+    tag = found.group(1) if found else ""
+    if not valid_tag(tag):
+        return None
+    page, _kind = net.get_bytes(GITHUB_ASSETS_PAGE % (repo, tag),
+                                max_bytes=MAX_ASSETS_PAGE_BYTES)
+    if not page:
+        return None
+    try:
+        matcher = re.compile(pattern)
+    except re.error:
+        return None
+    for owner_repo, linked_tag, name in _ASSET_LINK.findall(
+            page.decode("utf-8", errors="replace")):
+        if linked_tag != tag or not matcher.match(unquote(name)):
+            continue
+        appenv.logger.info("Found %s for %s on its release page, off the API", name, repo)
+        return {
+            "name": unquote(name),
+            "url": "https://github.com/%s/releases/download/%s/%s" % (owner_repo, tag, name),
+            "tag": tag, "size": 0, "digest": "",
+        }, ""
+    return None
 
 
 #: Releases rather than only the newest one, for choosing a build to go back to.
