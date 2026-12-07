@@ -90,6 +90,17 @@ def _sift_ports(cores, rom_path):
         kept.append(core)
     return kept, identified, refused
 
+def _other_system(core, system):
+    """Whether `core` is known to run other systems and not `system`.
+
+    Only asked with the disc's own word: a folder name is weaker evidence.
+    An Xbox disc was suggested PPSSPP, last used for `.iso`, with nothing
+    installed for Xbox; no suggestion lets the one install away be offered.
+    """
+    databases = core.get("databases") or []
+    return bool(system) and bool(databases) and system not in databases
+
+
 def _uninstalled_for(rom_path, match_extension, installed_ids, systems,
                      database_extensions):
     """Catalog emulators not installed here that would run this file.
@@ -417,7 +428,10 @@ class Probe(plugin_base.PluginContext):
             "provisional_title": libretro_meta.display_title(libretro_meta.rom_stem(rom_path)),
             "matching_cores": matching,
             "all_cores": cores,
-            "suggested_core_id": (matching[0]["id"] if matching else ""),
+            "suggested_core_id": (
+                matching[0]["id"] if matching
+                and not _other_system(
+                    matching[0], disc if disc == folder_system else "") else ""),
             "unsupported_extension": extension in ROM_EXTENSION_BLOCKLIST,
             # Which of its systems each core would take this file as, keyed by
             # core id. Only a core covering several has anything to say, and

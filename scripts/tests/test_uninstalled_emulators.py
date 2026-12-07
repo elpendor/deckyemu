@@ -105,6 +105,23 @@ try:
     # What the picker orders by: the disc's word, not every system `.iso` is.
     check("and says the file's own system, for the picker to order by",
           _answer["file_systems"], ["Nintendo - GameCube"])
+
+    # An Xbox disc, with emulators only for other systems installed: the one
+    # last used for `.iso` was suggested, and xemu never came up.
+    installer.database_extensions = lambda force=False: dict(
+        _FORMATS, **{"Microsoft - Xbox": ["iso"]})
+    _xbox = os.path.join(TMP, "inbox-like", "Harbor Dash.iso")
+    with open(_xbox, "wb") as handle:
+        handle.seek(0x10000)
+        handle.write(b"MICROSOFT*XBOX*MEDIA" + (33).to_bytes(4, "little")
+                     + (25).to_bytes(4, "little"))
+        handle.seek(33 * 2048)
+        handle.write(bytes(14) + b"default.xbe" + bytes(2048))
+    _answer = plugin.loop.run_until_complete(plugin.probe_rom(_xbox))
+    check("an Xbox disc suggests nothing that runs another system",
+          _answer["suggested_core_id"], "")
+    check("and offers xemu to install",
+          [one["emulator_id"] for one in _answer["uninstalled_emulators"]], ["xemu"])
 finally:
     installer.database_extensions = _real_formats
 
