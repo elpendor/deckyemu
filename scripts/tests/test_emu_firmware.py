@@ -670,6 +670,10 @@ try:
     check("the disk image is fetched", _fetched["ok"], True)
     check("taking only what was asked for", _fetched["copied"], ["xbox_hdd.qcow2"])
     check("and pointing xemu at it", _fetched["configured"], "hdd_path")
+    # The add then installed it as well, found nothing to move, and said the
+    # disk image had not installed.
+    check("and says it is installed, with nothing left for an install to do",
+          _fetched["installed"], True)
     _xemu_dir = emu_firmware.under_home(emu_catalog.xemu._XEMU_DATA)
     check("a member with a path in its name cannot escape",
           os.path.isfile(os.path.join(os.path.dirname(_xemu_dir), "escaped.qcow2")),

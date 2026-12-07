@@ -1273,6 +1273,9 @@ def fetch(entry, requirement_name):
         "dest": destination,
         "configured": configured,
         "config_error": config_error,
+        # In place and pointed at: nothing for an install to do. One the
+        # emulator imports itself still needs that step.
+        "installed": not requirement.get("import"),
     }
 
 

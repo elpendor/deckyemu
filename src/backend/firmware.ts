@@ -545,6 +545,8 @@ export const fetchFirmware = callable<
     error?: string;
     copied?: string[];
     dest?: string;
+    /** In place already: an install would find nothing to move. */
+    installed?: boolean;
     configured?: string;
     config_error?: string;
   }

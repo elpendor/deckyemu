@@ -138,6 +138,7 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
       if (!item.waiting) {
         const fetched = await fetchFirmware(item.id, item.requirement);
         if (!fetched.ok) throw new Error(fetched.error ?? "download failed");
+        if (fetched.installed) return;
       }
       const installed = await installFirmware(item.id, item.requirement);
       if (!installed.ok) throw new Error(installed.error ?? "failed");

@@ -372,8 +372,13 @@ async function fetchNeeded(row: BatchRow): Promise<string[]> {
         notes.push(`${item.name} did not download: ${result.error ?? "no reason given"}`);
         continue;
       }
-      // Downloaded is not installed: Vita3K imports its firmware itself, and
-      // a game added before that boots to nothing.
+      // Downloaded is not always installed: Vita3K imports its firmware
+      // itself, and a game added before that boots to nothing. xemu's disk
+      // image is in place once downloaded, and installing it again failed.
+      if (result.installed) {
+        fetched.add(key);
+        continue;
+      }
       const installed = await installFirmware(item.entryId, item.name);
       if (installed.ok) fetched.add(key);
       else notes.push(`${item.name} downloaded but did not install: ${installed.error ?? "no reason given"}`);
