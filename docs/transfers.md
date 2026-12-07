@@ -245,7 +245,7 @@ directly in the transfer folder.
 
 What comes out takes the zip's place in **Add games**, checked like any other
 file, so you carry on adding rather than going back to a list. Several files
-get a row each.
+get a row each, except a disc's tracks, which go with its `.cue` as one game.
 
 A single file with no extension is named after the zip. An XBLA container is
 called something like `DA78E477AA5E31A7D01AE8F84109FD4BF89E49E858`, which is no

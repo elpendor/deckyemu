@@ -2275,6 +2275,10 @@ class Transfers(plugin_base.PluginContext):
             # next to it, not a failed unpack.
             appenv.logger.warning("Unpacked %s but could not remove it: %s", name, error)
 
+        # A disc's tracks go with its sheet, as in the transfer listing: a zip
+        # of a .cue and 33 .bin files is one game, not 34 to add.
+        owners = await self._run(romshelf.sheet_owners, destination, written)
+        written = [name for name in written if name not in owners]
         return {"ok": True, "written": written,
                 "received": await self._run(fileserver.received_files)}
 

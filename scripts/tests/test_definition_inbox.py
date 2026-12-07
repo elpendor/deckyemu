@@ -331,6 +331,27 @@ _run(_plugin.discard_transferred_file("zz-not-an-archive.7z"))
 
 _run(_plugin.discard_transferred_file("zz-Banjo-Kazooie (XBLA)"))
 
+# A zipped disc: its sheet is the game, and its tracks go with it. Handing back
+# every track made each one a row, each added as a game of its own.
+_disc_zip = "zz-Harbor Dash.zip"
+with zipfile.ZipFile(os.path.join(INBOX, _disc_zip), "w") as _bundle:
+    _bundle.writestr("zz-Harbor Dash.cue",
+                     'FILE "zz-Harbor Dash (Track 01).bin" BINARY\n'
+                     '  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'
+                     'FILE "zz-Harbor Dash (Track 02).bin" BINARY\n'
+                     '  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n')
+    for _track in ("01", "02"):
+        _bundle.writestr("zz-Harbor Dash (Track %s).bin" % _track, bytes(64))
+_disc = _run(_plugin.unpack_transferred_file(_disc_zip))
+check("a zipped disc comes back as its sheet alone",
+      _disc.get("written"), ["zz-Harbor Dash.cue"])
+check("with its tracks unpacked beside it all the same",
+      all(fileserver.inbox_path("zz-Harbor Dash (Track %s).bin" % _track)
+          for _track in ("01", "02")), True)
+for _name in ("zz-Harbor Dash.cue", "zz-Harbor Dash (Track 01).bin",
+              "zz-Harbor Dash (Track 02).bin"):
+    _run(_plugin.discard_transferred_file(_name))
+
 
 # Put it back. `emulators.d` and the transfer folder are shared by the whole
 # run, and a definition left imported here changes what the catalog holds for
