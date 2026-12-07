@@ -129,9 +129,17 @@ try:
         check("a name it did not list is refused", _refused, True)
 
     section("one receiver at a time")
-    _second = livetransfer.pair("127.0.0.1", _port, _started["code"])
+    _other = http.client.HTTPConnection("127.0.0.1", _port, timeout=5,
+                                        source_address=("127.0.0.2", 0))
+    _other.request("GET", "/pair?code=%s&name=other" % _started["code"])
+    _answer = _other.getresponse()
     check("a second device with the right code is turned away while the first is busy",
-          (_second["ok"], "already sending" in _second.get("error", "")), (False, True))
+          (_answer.status, json.loads(_answer.read())["error"]), (409, "busy"))
+    _other.close()
+    _again = livetransfer.pair("127.0.0.1", _port, _started["code"])
+    check("the device that paired can pair again at once, having backed out",
+          _again["ok"], True)
+    _path = _again["path"]
 
     section("a file that changed since it was listed")
     _grown = os.path.join(_sender, "plain-saves", "slot.sav")

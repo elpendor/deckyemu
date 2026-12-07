@@ -171,8 +171,10 @@ class _Handler(httpshim.BASE):
                 code.strip().encode(), expected.encode())
             # One receiver at a time: a second pairing would take the session
             # from one mid-transfer. Once the first has gone quiet for a while
-            # (it was closed, or it crashed), it can be taken over.
+            # (it was closed, or it crashed), it can be taken over. The device
+            # that paired may pair again at once: it backed out and came back.
             busy = (right and _sending.get("session")
+                    and _sending.get("address") != self.client_address[0]
                     and time.monotonic() - _sending.get("at", 0) < BUSY_SECONDS)
             busy_with = _sending.get("peer", "") if busy else ""
             if busy:
