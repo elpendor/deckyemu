@@ -107,7 +107,7 @@ export function steamShape(asked: string, appid: number, steamid: string, list: 
 export function patchAchievements(
   isOurs: (appId: number) => boolean,
   fetch: Fetch,
-): { stop(): void; refresh(appIds: number[]): void } {
+): { stop(): void; refresh(appIds: number[]): void; reload(appId: number): void } {
   const ours = (appid: unknown): appid is number => typeof appid === "number" && isOurs(appid);
 
   // One request per game for all three queries, kept briefly.
@@ -243,6 +243,12 @@ export function patchAchievements(
       stopIcons?.();
       stopLaunches();
       shown = null;
+    },
+    // A game's list asked again, its count kept meanwhile: the in-game menu
+    // offers Achievements by the count, and drops the entry without one.
+    reload(appid) {
+      asked.delete(appid);
+      refreshQueries(appid);
     },
     refresh(appIds) {
       for (const appid of appIds) {

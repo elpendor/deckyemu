@@ -12,6 +12,7 @@ import { patchGameInfo, type GameDetails, type GameInfoPatch } from "./steam/gam
  */
 
 let patch: GameInfoPatch | null = null;
+let reloadAchievements: ((appId: number) => void) | null = null;
 
 /** Only DeckyEmu games are ever touched; every other app stays Steam's. */
 const isOurs = isAddedGame;
@@ -27,6 +28,8 @@ export function startGameDetails(): () => void {
     const answer = await libraryAchievements(appId);
     return answer.ok ? (answer.achievements ?? []) : null;
   });
+
+  reloadAchievements = achievements.reload;
 
   // The details already looked up, taken in once the backend has them.
   void gameInfos()
@@ -44,6 +47,7 @@ export function startGameDetails(): () => void {
   return () => {
     stopListening();
     achievements.stop();
+    reloadAchievements = null;
     notes.stop();
     patch?.stop();
     patch = null;
@@ -66,4 +70,9 @@ export async function reloadGameDetails(): Promise<void> {
   } catch (error) {
     console.error("[deckyemu] could not reload game details", error);
   }
+}
+
+/** Ask a game's achievements again, as after an unlock while it runs. */
+export function refreshAchievements(appId: number): void {
+  reloadAchievements?.(appId);
 }

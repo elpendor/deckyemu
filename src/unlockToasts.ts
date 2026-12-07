@@ -1,4 +1,5 @@
 import { addedGame } from "./addedGames";
+import { refreshAchievements } from "./gameDetails";
 import { inGameUnlocks } from "./backend";
 import { logError } from "./logError";
 import { onGameLaunch, runningGames } from "./steam";
@@ -44,6 +45,9 @@ function watchOne(appId: number): void {
       const answer = await inGameUnlocks(appId, cursor);
       if (!answer.enabled) return stop();
       cursor = answer.cursor ?? cursor;
+      // Steam's Achievements page for the game keeps its list for a minute;
+      // asked again, it shows the unlock with the notification.
+      if (answer.unlocks?.length) refreshAchievements(appId);
       for (const unlock of answer.unlocks ?? []) {
         showAchievementToast({
           appId,
