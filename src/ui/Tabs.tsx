@@ -14,6 +14,8 @@ export interface TabsProps {
   activeTab: string;
   onShowTab: (id: string) => void;
   autoFocusContents?: boolean;
+  /** Take focus when first shown. Off where something else keeps it. */
+  focusOnOpen?: boolean;
 }
 
 // Steam's numbers, used if its enum ever stops naming them.
@@ -31,9 +33,10 @@ function Bumper({ side }: { side: "l1" | "r1" }) {
 
 /**
  * A row of pill tabs over the active tab's content, switched by tapping a tab
- * or with L1 and R1 from anywhere inside, as Steam's own tab bars are.
+ * or with L1 and R1 from anywhere inside, as Steam's own tab bars are. The
+ * bumpers wrap from the last tab to the first and back.
  */
-export function Tabs({ tabs, activeTab, onShowTab }: TabsProps) {
+export function Tabs({ tabs, activeTab, onShowTab, focusOnOpen = true }: TabsProps) {
   const index = Math.max(0, tabs.findIndex((tab) => tab.id === activeTab));
   // Steam's navigation node for each tab pill.
   type NavNode = { current: { TakeFocus?: () => void } | null };
@@ -51,21 +54,26 @@ export function Tabs({ tabs, activeTab, onShowTab }: TabsProps) {
   const [slide, setSlide] = useState<{ id?: string; index: number; from: "left" | "right" | "" }>(
     { id: activeId, index, from: "" },
   );
+  // A bumper that wraps past either end slides the way it was pressed, not
+  // the way the indices compare.
+  const wrapped = useRef<"left" | "right" | "">("");
   if (slide.id !== activeId) {
-    setSlide({ id: activeId, index, from: index < slide.index ? "left" : "right" });
+    setSlide({ id: activeId, index,
+      from: wrapped.current || (index < slide.index ? "left" : "right") });
+    wrapped.current = "";
   }
   useEffect(() => {
     // A switch unmounts what had focus, and with nothing focused Steam has
     // nowhere to send the D-pad or the bumpers, so all of them stop. Focus
     // goes to the new tab's pill, as Steam's own tab bars keep it in view.
-    // On first show too when the active tab is not the first: the dialog's
-    // own focus lands on the first pill, lit beside the one showing.
-    const opening = shown.current === undefined && index > 0;
+    // On first show too: the dialog's own focus goes to whatever comes first,
+    // a pill that is not the one showing or a button above the bar.
+    const opening = shown.current === undefined && focusOnOpen;
     if (opening || (shown.current !== undefined && shown.current !== activeId)) {
       pills.get(activeId ?? "")?.current?.TakeFocus?.();
     }
     shown.current = activeId;
-  }, [activeId, index, pills]);
+  }, [activeId, index, pills, focusOnOpen]);
   // The list scrolls only from here: the active pill, and any pill the D-pad
   // lands on, kept in view between the bumpers.
   const bar = useRef<HTMLDivElement | null>(null);
@@ -83,16 +91,21 @@ export function Tabs({ tabs, activeTab, onShowTab }: TabsProps) {
     list.addEventListener("focusin", onFocus);
     return () => list.removeEventListener("focusin", onFocus);
   }, [activeId]);
-  // Steam's tab bars sound on every switch, and a bump past either end fails.
+  // Steam's tab bars sound on every switch. The bumpers go round: past the
+  // last tab is the first.
   const show = (id: string) => {
     if (id === activeId) return;
     playNavSound("ChangeTabs");
     onShowTab(id);
   };
   const step = (by: number) => {
-    const next = tabs[index + by];
-    if (next) show(next.id);
-    else playNavSound("FailedNav");
+    if (tabs.length < 2) {
+      playNavSound("FailedNav");
+      return;
+    }
+    const to = index + by;
+    if (to < 0 || to >= tabs.length) wrapped.current = by > 0 ? "right" : "left";
+    show(tabs[(to + tabs.length) % tabs.length].id);
   };
   const onButtonDown = (event: GamepadEvent) => {
     const button = event.detail?.button;

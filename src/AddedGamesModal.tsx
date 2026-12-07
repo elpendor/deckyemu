@@ -1,14 +1,16 @@
 import {
   DialogButton,
   Field,
+  Focusable,
   ModalRoot,
   Spinner,
   Tabs,
 } from "./steamui";
-import { useCallback, useEffect, useState } from "react";
-import { FaGamepad, FaInfoCircle, FaPen, FaPlay, FaTrash } from "react-icons/fa";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FaColumns, FaGamepad, FaInfoCircle, FaListUl, FaPen, FaPlay, FaTrash } from "react-icons/fa";
 
-import { getSettings, listAdded, type AddedGame } from "./backend";
+import { getSettings, listAdded, setSettings, type AddedGame } from "./backend";
+import { logError } from "./logError";
 import { GameEditorModal } from "./GameEditorModal";
 import { playGame } from "./playGame";
 import { RemoveGameModal } from "./RemoveGameModal";
@@ -187,6 +189,12 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
    * somebody who has just opened the dialog.
    */
   const [tabbed, setTabbed] = useState<boolean | null>(null);
+  // Once the layout switch is pressed, focus stays on it: the new layout
+  // taking it would leave A on a game's Play instead of the switch.
+  const [switched, setSwitched] = useState(false);
+  // The list's first Play. `autoFocus` loses to the dialog's own opening
+  // focus, which goes to the switch; this takes it back, as the tabs do.
+  const firstPlay = useRef<{ TakeFocus?: () => void } | null>(null);
   // Apart from `games`: an empty list read as "nothing added", and somebody
   // told that adds the same games again.
   const [failed, setFailed] = useState("");
@@ -202,6 +210,11 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
   }, []);
 
   useEffect(load, [load]);
+
+  const listShown = tabbed === false && (games?.length ?? 0) > 0;
+  useEffect(() => {
+    if (listShown && !switched) firstPlay.current?.TakeFocus?.();
+  }, [listShown, switched]);
 
   useEffect(() => {
     // A failure here is a layout question, not a data one, so it falls back to
@@ -230,7 +243,7 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
   // library that has changed since the modal was last closed.
   const active = systems.includes(tab) ? tab : (systems[0] ?? "");
 
-  const gameRow = (game: AddedGame) => {
+  const gameRow = (game: AddedGame, first = false) => {
     const art = landscapeArtUrls(game.app_id);
     return (
     <Field
@@ -262,13 +275,15 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
             it on the shelf and launching it there -- and this list is already
             the one place that knows which games are the plugin's. `playGame`
             takes this modal's dismiss so nothing is left over the game. */}
-        <DialogButton
-          onClick={() => playGame(game.app_id, game.title, closeModal)}
-          style={ICON_BUTTON}
-          onOKActionDescription="Play"
-        >
-          <FaPlay />
-        </DialogButton>
+        <Focusable navRef={first ? firstPlay : undefined}>
+          <DialogButton
+            onClick={() => playGame(game.app_id, game.title, closeModal)}
+            style={ICON_BUTTON}
+            onOKActionDescription="Play"
+          >
+            <FaPlay />
+          </DialogButton>
+        </Focusable>
         {/* Second, after play: it is the other thing you might want a game
             *for* rather than a thing you do *to* it, and the two below are.
             Same discipline as play -- the modal is dismissed before the
@@ -313,8 +328,30 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
 
   return (
     <ModalRoot closeModal={closeModal} bAllowFullSize>
-      <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "12px" }}>
-        Added games{games ? ` (${games.length})` : ""}
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+        <div style={{ fontSize: "20px", fontWeight: 600, flexGrow: 1 }}>
+          Added games{games ? ` (${games.length})` : ""}
+        </div>
+        {/* The panel's "One tab per system", here where its effect shows. Its
+            icon is the layout it switches to. */}
+        {tabbed !== null && (games?.length ?? 0) > 0 && (
+          <DialogButton
+            aria-label={tabbed ? "Show as one list" : "One tab per system"}
+            onOKActionDescription={tabbed ? "One list" : "Tabs"}
+            onClick={() => {
+              const value = !tabbed;
+              setSwitched(true);
+              setTabbed(value);
+              setSettings({ added_games_tabs: value }).catch((error) => {
+                logError("could not save the added-games layout", error);
+                setTabbed(!value);
+              });
+            }}
+            style={{ ...ICON_BUTTON, flexShrink: 0 }}
+          >
+            {tabbed ? <FaListUl /> : <FaColumns />}
+          </DialogButton>
+        )}
       </div>
 
       {games === null && !failed && <Spinner style={{ height: "24px" }} />}
@@ -367,6 +404,7 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
           }}
         >
           <Tabs
+            focusOnOpen={!switched}
             activeTab={active}
             onShowTab={(next: string) => {
               setTab(next);
@@ -402,7 +440,7 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
           panel. Same shell as the library check. */}
       {systems.length > 0 && tabbed === false && (
         <ScrollList style={{ maxHeight: "60vh" }}>
-          {systems.map((system) => (
+          {systems.map((system, at) => (
             <div key={system}>
               <div
                 style={{
@@ -419,7 +457,7 @@ export function AddedGamesModal({ closeModal, onChanged }: Props) {
               {grouped
                 .get(system)!
                 .sort((a, b) => a.title.localeCompare(b.title))
-                .map((game) => gameRow(game))}
+                .map((game, index) => gameRow(game, at === 0 && index === 0))}
             </div>
           ))}
         </ScrollList>

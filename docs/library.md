@@ -101,8 +101,9 @@ and you can edit it right there.
 ### Grouped, or one tab per system
 
 By default your games are grouped under their system in one long list. For a
-tab per system, turn on **Settings → Library → One tab per system**, and move
-between tabs with <kbd>L1</kbd> and <kbd>R1</kbd>.
+tab per system, press the button at the top right of **Added games**, or turn on
+**Settings → Library → One tab per system**. Move between tabs with
+<kbd>L1</kbd> and <kbd>R1</kbd>; past the last tab is the first again.
 
 A few games across many systems read better grouped. Many games on a few
 systems read better in tabs, where a
