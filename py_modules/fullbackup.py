@@ -1954,19 +1954,19 @@ def restore(path, progress=None, keep=True, merge=False, parts=None, games=None)
             unchanged.append((library_before.get(key) or {}).get("title") or "Game")
     if unchanged:
         unchanged.sort()
-        notes.append(hardware.say(
-            "%s was already on this Deck, so it wasn't copied again." % unchanged[0]
-            if len(unchanged) == 1 else
-            "%d games were already on this Deck, so they weren't copied again: %s."
-            % (len(unchanged), ", ".join(unchanged))))
+        notes.append(
+            hardware.say("%s was already on this Deck, so it wasn't copied again.")
+            % unchanged[0] if len(unchanged) == 1 else
+            hardware.say("%d games were already on this Deck, so they weren't copied "
+                         "again: %s.") % (len(unchanged), ", ".join(unchanged)))
     if already:
         names = sorted((library_before.get(key) or {}).get("title") or "Game"
                        for key in already)
-        notes.append(hardware.say(
-            "%s was already on this Deck in another file, so this Deck's copy was kept."
-            % names[0] if len(names) == 1 else
-            "%d games were already on this Deck in other files, so this Deck's copies were "
-            "kept: %s." % (len(names), ", ".join(names))))
+        notes.append(
+            hardware.say("%s was already on this Deck in another file, so this Deck's "
+                         "copy was kept.") % names[0] if len(names) == 1 else
+            hardware.say("%d games were already on this Deck in other files, so this "
+                         "Deck's copies were kept: %s.") % (len(names), ", ".join(names)))
     if counts.get("kept_files"):
         notes.append(hardware.say(_counted(
             counts["kept_files"],

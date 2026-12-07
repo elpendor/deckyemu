@@ -432,7 +432,7 @@ try:
         _bundle.writestr(fullbackup.MANIFEST, json.dumps(
             {"format": fullbackup.FORMAT, "home": "/home/deck"}))
         _bundle.writestr("settings/library.json", json.dumps({
-            "3300000001": {"title": "Genesis", "core_id": "genesis_plus_gx",
+            "3300000001": {"title": "Genesis Deck", "core_id": "genesis_plus_gx",
                            "rom_path": "/home/deck/deckyemu/roms/genesis/G.md"},
             "3300000002": {"title": "Vita", "core_id": "emu:vita3k",
                            "rom_path": "/home/deck/deckyemu/roms/psvita/V.vpk"}}))
@@ -455,7 +455,16 @@ try:
           (_only["emulators"], _emus()), ([], (["mine"], [])))
     _again = fullbackup.restore(_with_emus, merge=True, games=["3300000001"])
     check("a game already here as it is is said to be, not skipped in silence",
-          "Genesis was already on this" in _again["error"], True)
+          "Genesis Deck was already on this" in _again["error"], True)
+    import hardware  # noqa: E402
+    _word = hardware.word
+    hardware.word = lambda: "PC"
+    try:
+        _pc = fullbackup.restore(_with_emus, merge=True, games=["3300000001"])
+    finally:
+        hardware.word = _word
+    check("on a PC the note says PC, and the game's own title is left alone",
+          "Genesis Deck was already on this PC" in _pc["error"], True)
     check("this machine's record of its emulators' settings stays",
           json.load(open(_setup_state)), {"mine": {"v": "here"}, "dolphin": {"v": "here"}})
     fullbackup.restore(_with_emus, merge=True, games=["3300000002"])
