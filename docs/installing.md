@@ -61,7 +61,9 @@ restarts Steam in Game Mode. If you turn on **Always open Steam in Game Mode**,
 Steam's own icon opens Game Mode from then on, and **Steam (Desktop)** in your
 app menu opens the usual window. You can change that later in **Settings →
 Library**, and uninstalling DeckyEmu puts Steam's icon back. If gamescope fails
-to start, you get the usual window instead of no Steam at all.
+to start, you get the usual window instead of no Steam at all. To leave Game
+Mode, use **Switch to Desktop** in Steam's power menu: Steam closes and opens
+its usual window, as on a Deck.
 
 Any controller Steam supports works: an Xbox pad, a DualSense, a Switch Pro,
 an 8BitDo. DeckyEmu turns **Steam Input** on for each of its games, so every

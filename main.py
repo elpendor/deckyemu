@@ -573,6 +573,15 @@ class Plugin(
         ok, error = await self._run(game_mode.choose_screen, str(name or ""))
         return {"ok": ok, "error": error}
 
+    async def can_leave_game_mode(self):
+        """Whether Steam's Switch to Desktop needs the panel: a desktop in Game Mode."""
+        return await self._run(game_mode.can_leave)
+
+    async def leave_game_mode(self):
+        """Close Game Mode for Steam's usual window; see `game_mode.leave`."""
+        ok, error = await self._run(game_mode.leave)
+        return {"ok": ok, "error": error}
+
     async def set_game_mode_always(self, on):
         """Steam's icon opens Game Mode, or the desktop window again."""
         ok, error = await self._run(game_mode.set_always, bool(on))

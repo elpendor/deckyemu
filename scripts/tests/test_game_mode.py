@@ -111,7 +111,7 @@ try:
     # whether gamescope "is installed" is up to each case.
     stubs = os.path.join(_home, "bin")
     os.makedirs(stubs)
-    for tool in ("sh", "cat", "tr", "grep", "date", "awk", "head", "sleep", "dirname", "sed",
+    for tool in ("sh", "cat", "tr", "grep", "date", "awk", "head", "sleep", "dirname", "sed", "rm", "cut",
                  "env"):
         found = shutil.which(tool)
         if found:
@@ -152,6 +152,34 @@ try:
           run_script(gamescope="exit 1"), ["gamescope -e -f -- steam -gamepadui", "steam "])
     check("leaving Game Mode normally starts nothing else",
           run_script(gamescope="exit 0"), ["gamescope -e -f -- steam -gamepadui"])
+
+    # Steam's Switch to Desktop: the panel leaves the mark and closes Steam,
+    # which ends gamescope (game_mode.leave).
+    left = "gamescope -e -f -- steam -gamepadui"
+    check("Game Mode closed for the desktop opens Steam's usual window",
+          run_script(gamescope=": > '%s'; exit 0" % game_mode.to_desktop_path()),
+          [left, "steam "])
+    check("and the mark is used up", os.path.exists(game_mode.to_desktop_path()), False)
+    open(game_mode.to_desktop_path(), "w").close()
+    check("a mark left from before does not outlast the next start",
+          run_script(gamescope="exit 0"), [left])
+
+    # A defunct steam counted as running held Game Mode's start for 30 s.
+    stub("steam", "exit 0")
+    defunct = subprocess.Popen([os.path.join(stubs, "steam"), "--defunct"],
+                               env={"PATH": stubs})
+    for _ in range(100):
+        with open("/proc/%d/stat" % defunct.pid) as handle:
+            if handle.read().rsplit(")", 1)[-1].split()[0] == "Z":
+                break
+        time.sleep(0.02)
+    stub("pgrep", "echo %d" % defunct.pid)
+    began = time.time()
+    check("a defunct steam is not waited for, nor shut down",
+          run_script(gamescope="exit 0"), [left])
+    check("so Game Mode starts at once", time.time() - began < 5, True)
+    defunct.wait()
+    stub("pgrep", "exit 1")
 
     section("which screen it opens on")
     # Left to the desktop, the window followed the last click to the other
@@ -246,6 +274,73 @@ try:
     check("uninstall leaves none of the three",
           [os.path.exists(path) for path in (game_mode._override_path(), game_mode._plain_path(),
                                              game_mode.desktop_path())], [False, False, False])
+
+    section("Steam's Switch to Desktop, asked of the backend")
+    hardware._dmi = _deck
+    check("a Deck leaves Game Mode by itself", game_mode.leave()[0], False)
+    hardware._dmi = _desktop
+    if os.path.exists(_pid):
+        os.remove(_pid)
+    check("a desktop outside Game Mode has nothing to leave", game_mode.leave()[0], False)
+    in_gamescope = subprocess.Popen(
+        ["sleep", "30"], env={"PATH": os.environ.get("PATH", ""),
+                              "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"})
+    for _ in range(50):
+        with open("/proc/%d/cmdline" % in_gamescope.pid, "rb") as handle:
+            if handle.read().startswith(b"sleep"):
+                break
+        time.sleep(0.02)
+    saved_path = os.environ.get("PATH", "")
+    try:
+        with open(_pid, "w") as handle:
+            handle.write("%d\n" % in_gamescope.pid)
+        os.environ["PATH"] = stubs
+        if os.path.exists(log):
+            os.remove(log)
+        check("in Game Mode it is closed", game_mode.leave(), (True, ""))
+        check("with the mark left for the script", os.path.exists(game_mode.to_desktop_path()), True)
+        for _ in range(100):
+            if os.path.exists(log) and "steam -shutdown" in open(log).read():
+                break
+            time.sleep(0.05)
+        check("and Steam told to shut down",
+              os.path.exists(log) and "steam -shutdown" in open(log).read(), True)
+
+        def defunct_steam():
+            found = []
+            for entry in os.listdir("/proc"):
+                try:
+                    with open("/proc/%s/stat" % entry) as handle:
+                        stat = handle.read()
+                except OSError:
+                    continue
+                fields = stat.rsplit(")", 1)[-1].split()
+                if "(steam)" in stat and fields[0] == "Z" and int(fields[1]) == os.getpid():
+                    found.append(entry)
+            return found
+
+        for _ in range(40):
+            if not defunct_steam():
+                break
+            time.sleep(0.05)
+        # A defunct steam counts as running to the script's wait for Steam
+        # to close, which then held the next Game Mode for 30 s.
+        check("and waited on, not left defunct", defunct_steam(), [])
+
+        # Bazzite, ChimeraOS and CachyOS's handheld edition switch by
+        # themselves; a second shutdown would race their own.
+        stub("steamos-session-select", "exit 0")
+        check("a system that switches by itself is left to it",
+              (game_mode.can_leave(), game_mode.leave()[0]), (False, False))
+        os.remove(os.path.join(stubs, "steamos-session-select"))
+        check("and without it DeckyEmu does", game_mode.can_leave(), True)
+    finally:
+        os.environ["PATH"] = saved_path
+        in_gamescope.kill()
+        in_gamescope.wait()
+        os.remove(_pid)
+        if os.path.exists(game_mode.to_desktop_path()):
+            os.remove(game_mode.to_desktop_path())
 
     section("the launcher asks for Game Mode on a desktop only")
     check("a desktop's gate asks", "gamemode" in launch_gate.launch_gate(), True)

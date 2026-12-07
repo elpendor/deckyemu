@@ -86,10 +86,18 @@ if [ -n "$chosen" ]; then
 fi
 
 # Steam runs one copy at a time: the one on the desktop has to close first.
-if pgrep -x steam >/dev/null 2>&1; then
+# A defunct `steam` is not a running one: counted, it held this 30 s.
+steam_running() {
+  for pid in $(pgrep -x steam 2>/dev/null); do
+    state=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null | cut -c1)
+    [ -n "$state" ] && [ "$state" != Z ] && return 0
+  done
+  return 1
+}
+if steam_running; then
   steam -shutdown >/dev/null 2>&1
   tries=0
-  while pgrep -x steam >/dev/null 2>&1 && [ "$tries" -lt 60 ]; do
+  while steam_running && [ "$tries" -lt 60 ]; do
     sleep 0.5
     tries=$((tries + 1))
   done
@@ -108,6 +116,17 @@ fi
 # SDL backend, no X11) is tried the default way, which only loses the pin.
 # SDL_VIDEODRIVER is for gamescope's own window; Steam and the games inside
 # do not get it.
+#
+# Steam's "Switch to Desktop": the panel leaves this mark and closes Steam
+# (game_mode.leave), and Steam's usual window opens, as on a Deck.
+mark="$here/game-mode-to-desktop"
+rm -f "$mark"
+to_desktop() {
+  if [ -e "$mark" ]; then
+    rm -f "$mark"
+    exec steam
+  fi
+}
 ended_early() {
   [ "$status" -ne 0 ] && [ $(( $(date +%s) - started )) -lt 20 ]
 }
@@ -116,11 +135,13 @@ if [ -n "$pin" ]; then
   # shellcheck disable=SC2086
   SDL_VIDEODRIVER=x11 gamescope $pin $args -- env -u SDL_VIDEODRIVER steam -gamepadui
   status=$?
+  to_desktop
   ended_early || exit "$status"
 fi
 started=$(date +%s)
 # shellcheck disable=SC2086
 gamescope $args -- steam -gamepadui
 status=$?
+to_desktop
 ended_early || exit "$status"
 exec steam

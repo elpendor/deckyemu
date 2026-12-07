@@ -215,6 +215,15 @@ export const setGameModeAlways = callable<
   { ok: boolean; error?: string }
 >("set_game_mode_always");
 
+/** True on a PC whose Steam is in Game Mode, where Switch to Desktop stalls. */
+export const canLeaveGameMode = callable<[], boolean>("can_leave_game_mode");
+
+/** Close Game Mode; Steam's usual window opens after. */
+export const leaveGameMode = callable<
+  [],
+  { ok: boolean; error?: string }
+>("leave_game_mode");
+
 /** A screen Game Mode can open on, as its script last saw it. */
 export interface GameModeScreen {
   name: string;

@@ -51,6 +51,7 @@ import { useRestartingInto } from "./useRestartingInto";
 import { patchGameContextMenu } from "./steam/contextMenu";
 import { startGameDetails } from "./gameDetails";
 import { watchLaunches } from "./launchGate";
+import { watchSwitchToDesktop } from "./switchToDesktop";
 import { patchCleanExit } from "./cleanExit";
 import { GameModeRow } from "./GameModeRow";
 import { setDevice } from "./device";
@@ -631,6 +632,8 @@ export function start(): Started {
   // launcher script is what actually stops it; this is the panel collecting
   // that decision and asking. See launchGate.ts.
   const stopWatchingLaunches = watchLaunches();
+  // Steam's Switch to Desktop on a PC: switchToDesktop.ts.
+  const stopWatchingSwitch = watchSwitchToDesktop();
   // Steam's Exit game as a clean quit for our RetroArch games: cleanExit.ts.
   const unpatchCleanExit = patchCleanExit();
   // "Deck" or "PC" in the text; see device.ts.
@@ -739,6 +742,7 @@ export function start(): Started {
       // Same reason: Steam keeps the registration, and an update would
       // otherwise leave the old copy toasting alongside the new one.
       stopWatchingLaunches();
+      stopWatchingSwitch();
       unpatchCleanExit();
       stopWatchingPlaying();
       stopWatchingUnlocks();

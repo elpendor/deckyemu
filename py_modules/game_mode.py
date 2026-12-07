@@ -24,6 +24,7 @@ Uninstalling takes it all back out.
 import os
 import shutil
 import subprocess
+import threading
 import time
 
 import appenv
@@ -66,8 +67,17 @@ Categories=Game;
 MARKER = "X-DeckyEmu-GameMode=true"
 
 
+#: Left by `leave` beside the script, which then opens Steam's usual window
+#: once gamescope closes, instead of nothing.
+TO_DESKTOP_NAME = "game-mode-to-desktop"
+
+
 def script_path():
     return os.path.join(appenv.ROOT, SCRIPT_NAME)
+
+
+def to_desktop_path():
+    return os.path.join(appenv.ROOT, TO_DESKTOP_NAME)
 
 
 def _applications():
@@ -174,6 +184,67 @@ def choose_screen(name):
 def needed():
     """True on a desktop whose Steam is running outside gamescope."""
     return not hardware.detect()["deck"] and not sysenv.steam_in_gamescope()
+
+
+def native_switch():
+    """Whether this system answers Steam's Switch to Desktop itself.
+
+    Bazzite, ChimeraOS and CachyOS's handheld edition do, with SteamOS's
+    session command or Valve's steamos-manager.
+    """
+    path = sysenv.clean_env().get("PATH")
+    if shutil.which("steamos-session-select", path=path) or shutil.which(
+            "steamosctl", path=path):
+        return True
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return False
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open("/proc/%s/comm" % entry) as handle:
+                if handle.read().strip() == "steamos-manager":
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def can_leave():
+    """True on a desktop whose Steam is in Game Mode and needs DeckyEmu to
+    leave it."""
+    return (not hardware.detect()["deck"] and sysenv.steam_in_gamescope()
+            and not native_switch())
+
+
+def leave():
+    """Steam's "Switch to Desktop", on a desktop. Returns (ok, error).
+
+    Steam answers that button only on SteamOS; elsewhere it shows "Switching
+    to Desktop..." and stops there. The panel sees that and calls this: Steam
+    closes, gamescope with it, and the script opens Steam's usual window.
+    """
+    if not can_leave():
+        return False, "Steam is not in Game Mode on this PC."
+    steam = shutil.which("steam", path=sysenv.clean_env().get("PATH"))
+    if not steam:
+        return False, "Steam's command was not found."
+    try:
+        with open(to_desktop_path(), "w"):
+            pass
+        shutdown = subprocess.Popen(
+            [steam, "-shutdown"], stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env=sysenv.clean_env(), start_new_session=True)
+    except OSError as error:
+        return False, "Couldn't leave Game Mode: %s" % error
+    # Waited on, or it stays a defunct `steam` that the script's wait for
+    # Steam to close counts as running, holding the next Game Mode 30 s.
+    threading.Thread(target=shutdown.wait, daemon=True).start()
+    appenv.logger.info("Leaving Game Mode for Steam's Switch to Desktop")
+    return True, ""
 
 
 def install():
