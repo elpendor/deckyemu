@@ -336,6 +336,16 @@ function Content() {
           that one is where it is: both are "something is happening right now",
           and neither is why the panel was opened. Renders nothing when no copy
           is running, which is nearly always. */}
+      {/* The first of the notices, above the saves one: on a desktop outside
+          Game Mode, every game's Steam menu and controller depend on it. Both
+          come before "Ready to use", which would otherwise read as contradicted
+          by the warning under it. */}
+      {status.needs_game_mode && (
+        <PanelSection>
+          <GameModeRow gamescopeMissing={!!status.gamescope_missing} />
+        </PanelSection>
+      )}
+
       <CloudStatusPanel />
 
       <PanelSection>
@@ -345,12 +355,6 @@ function Content() {
             description={statusSummary(status)}
           />
         </PanelSectionRow>
-
-        {/* Right under the status: on a desktop outside Game Mode, every game's
-            Steam menu and controller depend on it. */}
-        {status.needs_game_mode && (
-          <GameModeRow gamescopeMissing={!!status.gamescope_missing} />
-        )}
 
         {/* Only when there is something to say. This exists because the problem
             it reports cannot be found by looking: a shortcut whose launcher and

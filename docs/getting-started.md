@@ -9,7 +9,8 @@ Back to [the README](https://github.com/elpendor/deckyemu#readme).
 ## Before you start
 
 Open the Quick Access panel (the **…** button) and pick **DeckyEmu**'s tab, the
-gamepad icon. The top row tells you where you stand:
+gamepad icon. Under anything that needs you first, such as **Switch to Game
+Mode** on a PC, a line tells you where you stand:
 
 | It says | What it means |
 | --- | --- |
