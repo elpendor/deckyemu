@@ -91,8 +91,8 @@ Cores come from libretro's own buildbot, the same source RetroArch's Core
 Downloader uses.
 
 > You don't have to work out which core you need. In step 3, a ROM that nothing
-> installed can run says *Installs a core first*, and the pencil lists the cores
-> that could. Once one is installed, the row is a game like any other.
+> installed can run says *Installs the ‹core› core on Add*, and the pencil lists
+> the cores that could. Once one is installed, the row is a game like any other.
 
 ### Standalone emulators, for the bigger consoles
 
@@ -325,7 +325,7 @@ DeckyEmu warns about three layouts:
 | Symptom | Likely cause |
 | --- | --- |
 | The panel says the backend is not responding | DeckyEmu restarts when its files change, and calls made at that moment are dropped. Press **Try again**. This is expected right after an update |
-| No cores are offered for a ROM | Nothing installed handles that file type. Its row says *Installs a core first*, or *Installs ‹emulator› on Add* when a native port plays that very game (or an emulator plays it and no core would), and **Add** installs it |
+| No cores are offered for a ROM | Nothing installed handles that file type. Its row says *Installs the ‹core› core on Add*, or *Installs ‹emulator› on Add* when a native port plays that very game (or an emulator plays it and no core would), and **Add** installs it |
 | A core is installed but a ROM still matches nothing | The core may be missing its `.info` file, so nothing knows what it plays. Reinstall it from **Install cores** |
 | An emulator says "installed, but not set up for adding games yet" | Something other than DeckyEmu installed it, so nothing knows what it plays. Press the chain-link button on its row to register it |
 | A game launches the emulator but no game | Its launch arguments are wrong. Edit them with the pencil on the emulator's row |

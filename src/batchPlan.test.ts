@@ -218,3 +218,10 @@ describe("forFileSystem", () => {
     expect(forFileSystem(probe(), [psp, xbox])).toHaveLength(2);
   });
 });
+
+describe("the core Add installs", () => {
+  it("is named on the row", () => {
+    const none = probe({ suggested_core_id: "", all_cores: [] });
+    expect(classifyProbe(none, 1, true, "xemu")?.reason).toBe("Installs the xemu core on Add");
+  });
+});

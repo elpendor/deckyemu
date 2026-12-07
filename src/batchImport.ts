@@ -42,7 +42,7 @@ import {
   classify, classifyProbe, firstToInstall, forFileSystem, installsFirst, otherVerdict, PICKED, unpacksTo, withPick,
   type OtherKind, type Verdict,
 } from "./batchPlan";
-import { chooseSystem, uninstalledPick } from "./corePicker";
+import { chooseSystem, coreShortName, uninstalledPick } from "./corePicker";
 
 export { uninstalledPick };
 import { discsMustSplit as mustSplit } from "./discSet";
@@ -447,7 +447,8 @@ async function examine(row: BatchRow, single = false): Promise<Partial<BatchRow>
       installable = forFileSystem(probe,
         await suggestCoresForExtension(probe.match_extension).catch(() => []));
     }
-    const early = classifyProbe(probe, installable.length, retroarchFound);
+    const early = classifyProbe(probe, installable.length, retroarchFound,
+      installable[0] ? coreShortName(installable[0].display_name) : "");
     // A package, or a file whose unpacked form is known (an .nsz, a zipped
     // Xbox 360 package), is looked up by its name now, so the row has its
     // cover before anything installs or unpacks.

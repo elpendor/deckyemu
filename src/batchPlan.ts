@@ -77,11 +77,13 @@ const other = (kind: OtherKind, reason: string): Verdict =>
   ({ bucket: "other", reason, include: false, other: kind });
 
 /** What the probe alone says, before any lookup. `retroarch` is whether
- *  RetroArch is installed, `installable` how many cores could be. */
+ *  RetroArch is installed, `installable` how many cores could be, and
+ *  `coreName` the one Add would install. */
 export function classifyProbe(
   probe: RomProbe,
   installable = 0,
   retroarch = true,
+  coreName = "",
 ): Verdict | null {
   if (probe.save_backup) return other("save", "A save backup");
   if (probe.rom_patch) return other("patch", "A ROM hack");
@@ -141,7 +143,7 @@ export function classifyProbe(
     }
     if (installable > 0) {
       return retroarch
-        ? check("Installs a core first", true, "core")
+        ? check(coreName ? `Installs the ${coreName} core on Add` : "Installs a core first", true, "core")
         : blocked("Needs RetroArch", "retroarch");
     }
     const what = probe.what ? `${probe.what} files` : "it";
