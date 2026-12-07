@@ -183,6 +183,28 @@ try:
     check("and the restore says so", fullbackup._failed_note(3, True).startswith(
         "The other device stopped sending, so 3 files didn't arrive"), True)
 
+    class _Short:
+        """A response whose connection closed with bytes still owed."""
+        length = 10
+
+        def read(self, size=None):
+            return b""
+
+    _short = _Bundle()
+    try:
+        livetransfer._Stream(_Closed(), _Short(), _short).read(65536)
+        _raised = ""
+    except OSError as error:
+        _raised = type(error).__name__
+    check("a file cut short with no error is still a failure", (_raised, _short.lost),
+          ("OSError", True))
+
+    class _Ended(_Short):
+        length = 0
+
+    check("a file read to its end is not", livetransfer._Stream(
+        _Closed(), _Ended(), _Bundle()).read(65536), b"")
+
     section("restoring from it, picking one game")
     _become(_receiver)
     _back = fullbackup.restore(_path, games=["3300000001"])

@@ -450,10 +450,16 @@ class _Stream(io.RawIOBase):
 
     def read(self, size=-1):
         try:
-            return self.response.read(None if size is None or size < 0 else size)
+            data = self.response.read(None if size is None or size < 0 else size)
         except (http.client.HTTPException, OSError) as error:
             self.bundle.lost = True
             raise OSError("The other device stopped sending: %s" % error) from error
+        # A read with a size returns b"" at a closed connection, short of
+        # Content-Length or not; only the length left tells the two apart.
+        if not data and size and self.response.length:
+            self.bundle.lost = True
+            raise OSError("The other device stopped sending mid-file.")
+        return data
 
     def close(self):
         try:
