@@ -223,10 +223,9 @@ ENTRY = {
         "bin/Assets":
             ".var/app/com.supermodel3.Supermodel/data/supermodel/Assets",
     },
-    # Daytona USA 2's NVRAM with Link ID set to Single, so it starts rather
-    # than stopping at "NETWORK BOARD NOT PRESENT" (see the Test binding
-    # above). Made by DeckyEmu on a PC from a fresh one, through the game's
-    # own test menu. Never over one the user already has.
+    # NVRAM with Link ID set to Single for a set that otherwise stops at
+    # "NETWORK BOARD NOT PRESENT" (see the Test binding above), written by
+    # model3_nvram. Never over one the user already has.
     "defaults": {
         "supermodel": ".var/app/com.supermodel3.Supermodel/data/supermodel/NVRAM",
     },

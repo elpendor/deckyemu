@@ -478,6 +478,7 @@ py_modules/                 Backend logic. Plain Python, no third-party
   xbox360_content.py        Name an Xbox 360 file by its header, when it has no
                             name to go on
   model3_games.py           Name an arcade ROM set, for the files named by code
+  model3_nvram.py           Write the NVRAM a linked Model 3 set needs
 
   plugin_base.py            What every mixin may assume about the composed
                             Plugin -- declarations only, no implementations.

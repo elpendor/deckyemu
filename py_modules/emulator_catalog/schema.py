@@ -125,10 +125,10 @@ OPTIONAL = {
             "sources only -- there is no deployed tree to copy out of "
             "otherwise. See `emu_install.seed_bundled_files` for the packaging "
             "fault this exists for.",
-    "defaults": "Files DeckyEmu ships for the emulator, as {source folder "
-                "under DeckyEmu's `assets/defaults`: destination relative to "
-                "home}. Copied the way `seed` is: after installing, again at "
-                "startup, and only where no file of that name exists, so "
+    "defaults": "Files DeckyEmu writes for the emulator, as {maker named in "
+                "`emu_flatpak._default_sources`: destination relative to "
+                "home}. Written the way `seed` copies: after installing, again "
+                "at startup, and only where no file of that name exists, so "
                 "whatever the user has is never replaced.",
     "note": "A caveat shown in the UI, e.g. that a system needs firmware "
             "the user must supply.",
@@ -917,8 +917,7 @@ def validate(entry, known_platforms=(), imported=False):
         else:
             for source, destination in defaults.items():
                 if _escapes(source):
-                    bad("defaults source %r must be a plain relative path "
-                        "inside assets/defaults" % source)
+                    bad("defaults source %r must be a plain name" % source)
                 if _escapes(destination):
                     bad("defaults destination %r must be relative to home and "
                         "must not escape it" % destination)

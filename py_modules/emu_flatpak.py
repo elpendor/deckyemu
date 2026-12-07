@@ -99,34 +99,39 @@ def seed_bundled_files(app_id, seed):
     return copied, ""
 
 
-def place_default_files(defaults):
-    """Copy files DeckyEmu ships into an emulator's folders, where missing.
+def _default_sources():
+    """{source name: function giving {file name: bytes}} for `defaults`."""
+    import model3_nvram
 
-    `seed`'s rule for DeckyEmu's own `assets/defaults`: regular files directly
-    inside each source folder, never over a file already there. Supermodel's
-    Daytona USA 2 is why: a fresh NVRAM has it set up as a linked cabinet, so
-    it stops at "NETWORK BOARD NOT PRESENT" until Link ID is changed in its
-    test menu. The NVRAM shipped was made on a PC by doing exactly that, once.
-    Returns (paths copied, error).
+    return {"supermodel": model3_nvram.files}
+
+
+def place_default_files(defaults):
+    """Write files DeckyEmu makes for an emulator into its folders, where missing.
+
+    `seed`'s rule for files DeckyEmu writes itself: never over a file already
+    there. Each source names a maker in `_default_sources`; see model3_nvram
+    for the one there is. Returns (paths written, error).
     """
     if not defaults:
         return [], ""
     copied = []
+    makers = _default_sources()
     for source, destination in sorted(defaults.items()):
-        origin = os.path.join(appenv.APP_DIR, "assets", "defaults",
-                              *source.split("/"))
         target = os.path.join(sysenv.user_home(), *destination.split("/"))
-        if not os.path.isdir(origin):
-            appenv.logger.warning("DeckyEmu ships no defaults in %s", source)
+        maker = makers.get(source)
+        if maker is None:
+            appenv.logger.warning("DeckyEmu makes no defaults called %s", source)
             continue
         try:
-            for name in sorted(os.listdir(origin)):
-                one = os.path.join(origin, name)
+            for name, data in sorted(maker().items()):
                 landing = os.path.join(target, name)
-                if not os.path.isfile(one) or os.path.exists(landing):
+                if os.path.exists(landing):
                     continue
                 os.makedirs(target, exist_ok=True)
-                shutil.copyfile(one, landing)
+                with open(landing + ".part", "wb") as handle:
+                    handle.write(data)
+                os.replace(landing + ".part", landing)
                 copied.append(landing)
         except OSError as error:
             return copied, "could not place %s: %s" % (source, error)

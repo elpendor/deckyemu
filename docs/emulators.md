@@ -472,10 +472,9 @@ they're the only way into a game's own settings, and some games won't start
 until you change something there.
 
 Some racing games arrive set up as a linked cabinet and stop at *CANCELLED /
-NETWORK BOARD NOT PRESENT*. Daytona USA 2 is already fixed for you: DeckyEmu
-puts an NVRAM with Link ID set to Single in place when Supermodel is
-installed, as long as you don't already have one. For any other game that stops
-there:
+NETWORK BOARD NOT PRESENT*. For the `daytona2` set DeckyEmu writes an NVRAM
+with Link ID set to Single when Supermodel is installed, as long as you don't
+already have one. For any other game that stops there:
 
 1. Press the **left stick in** (Test). The test menu opens.
 2. Go to **Game System**. The **right stick in** (Service) moves through the
@@ -490,8 +489,8 @@ start.
 No launch argument or shortcut setting can do it instead. Link ID
 is a setting on the arcade board, not an emulator option, and Supermodel models
 it as one. The only way to lose it is to clear the emulator's data from
-**Reset**, which deletes the NVRAM along with everything else. Daytona USA 2's
-comes back on DeckyEmu's next start. For any other game, repeat the menu steps
+**Reset**, which deletes the NVRAM along with everything else. The `daytona2`
+one comes back on DeckyEmu's next start. For any other game, repeat the menu steps
 above.
 
 Only 63 games were made for the board, and it's demanding to emulate, the

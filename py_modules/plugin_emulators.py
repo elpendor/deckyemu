@@ -1336,7 +1336,7 @@ class Emulators(plugin_base.PluginContext):
         if seed_error:
             return "%s was installed, but files it needs could not be placed: %s" % (
                 entry["name"], seed_error)
-        # DeckyEmu's own starting files, e.g. Daytona USA 2's NVRAM. Not fatal:
+        # DeckyEmu's own starting files, e.g. Supermodel's NVRAM. Not fatal:
         # the emulator runs without them.
         _placed, place_error = await self._run(
             emu_install.place_default_files, entry.get("defaults"))

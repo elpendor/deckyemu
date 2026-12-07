@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Files DeckyEmu ships for an emulator, placed where none exists.
+"""Files DeckyEmu writes for an emulator, placed where none exists.
 
     python scripts/tests/test_default_files.py
 
-Supermodel's Daytona USA 2 is the case: a fresh NVRAM stops the game at
-"NETWORK BOARD NOT PRESENT", and the one shipped has Link ID set to Single.
+Supermodel's NVRAM is the case: a fresh one stops a linked-cabinet set at
+"NETWORK BOARD NOT PRESENT", and the one written has Link ID set to Single.
 """
 
 import os
 import shutil
+import struct
 import sys
 import tempfile
 
@@ -31,19 +32,31 @@ try:
     defaults = entry.get("defaults") or {}
     nvram = os.path.join(_home, ".var", "app", "com.supermodel3.Supermodel", "data",
                          "supermodel", "NVRAM", "daytona2.nv")
-    shipped = os.path.join(_REPO, "assets", "defaults", "supermodel", "daytona2.nv")
 
-    section("what is shipped")
+    def blocks(data):
+        """[(name, payload)] of a Supermodel block file."""
+        out, at = [], 0
+        while at < len(data):
+            size, name, comment = struct.unpack_from("<III", data, at)
+            out.append((data[at + 12:at + 11 + name].decode(),
+                        data[at + 12 + name + comment:at + size]))
+            at += size
+        return out
+
+    section("what is written")
     check("Supermodel declares its defaults", bool(defaults), True)
-    # The size Supermodel itself writes; anything else is not one of its files.
-    check("Daytona USA 2's NVRAM, the size Supermodel writes",
-          os.path.getsize(shipped), 131398)
 
     section("placed where there is none")
     copied, error = emu_install.place_default_files(defaults)
     check("no error", error, "")
     check("the NVRAM is placed", copied, [nvram])
-    check("as shipped", open(nvram, "rb").read() == open(shipped, "rb").read(), True)
+    written = blocks(open(nvram, "rb").read())
+    check("Supermodel's header, its EEPROM, its backup RAM",
+          [name for name, _ in written], ["Supermodel NVRAM State", "93C46", "Backup RAM"])
+    check("the header names the set", written[0][1][4:].rstrip(b"\0"), b"daytona2")
+    check("the EEPROM holds 64 words and the chip's state", len(written[1][1]) > 128, True)
+    check("no game records: the backup RAM is 128 KB of zeros",
+          (len(written[2][1]), any(written[2][1])), (128 * 1024, False))
 
     section("never over the user's own")
     with open(nvram, "wb") as handle:
@@ -55,7 +68,7 @@ try:
     section("validated like seed")
     from emulator_catalog import schema  # noqa: E402
     bad = dict(entry, defaults={"../x": "y"})
-    check("a source escaping assets/defaults is refused",
+    check("a source that is a path is refused",
           any("defaults source" in problem
               for problem in schema.validate(bad)), True)
 finally:
