@@ -57,10 +57,9 @@ DeckyEmu needs it: outside Game Mode, Steam can't reach emulators installed as
 Flatpaks, which is most of them. While Steam is
 outside Game Mode, the panel shows **Switch to Game Mode**, and starting one of
 your games asks for it first. Either way you get the same dialog, which
-restarts Steam in Game Mode. If you turn on **Always open Steam in Game Mode**,
-Steam's own icon opens Game Mode from then on, and **Steam (Desktop)** in your
-app menu opens the usual window. You can change that later in **Settings →
-Library**, and uninstalling DeckyEmu puts Steam's icon back. If gamescope fails
+restarts Steam in Game Mode. After that, open **Steam (Game Mode)** from your
+app menu: DeckyEmu adds it when it is installed or updated, and uninstalling
+DeckyEmu removes it. Steam's own icon still opens the usual window. If gamescope fails
 to start, you get the usual window instead of no Steam at all. To leave Game
 Mode, use **Switch to Desktop** in Steam's power menu: Steam closes and opens
 its usual window, as on a Deck.

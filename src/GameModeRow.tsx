@@ -15,7 +15,7 @@ import {
   setGameModeScreen,
   type GameModeScreen,
 } from "./backend";
-import { showGameModeSetup } from "./GameModeSetupModal";
+import { OFFER_ALWAYS, showGameModeSetup } from "./GameModeSetupModal";
 import { logError } from "./logError";
 import { showFailure } from "./showFailure";
 
@@ -73,9 +73,16 @@ export function GameModeSetting() {
     on: boolean;
   } | null>(null);
 
+  // Hidden unless offered, or already on when read: whoever turned it on
+  // can still turn it off, and the row stays put while they do.
+  const [shown, setShown] = useState(OFFER_ALWAYS);
+
   useEffect(() => {
     getGameModeAlways()
-      .then(setState)
+      .then((read) => {
+        setState(read);
+        if (read.on) setShown(true);
+      })
       .catch((error) => logError("could not read Steam's icon", error));
   }, []);
 
@@ -83,30 +90,32 @@ export function GameModeSetting() {
 
   return (
     <>
-      <PanelSectionRow>
-        <ToggleField
-          label="Always open Steam in Game Mode"
-          description="Steam's icon opens Game Mode, which your emulated games need. Steam (Desktop) in your app menu opens the usual window."
-          checked={state.on}
-          onChange={(value) => {
-            setState({ available: true, on: value });
-            setGameModeAlways(value)
-              .then((result) => {
-                if (!result.ok) {
+      {shown && (
+        <PanelSectionRow>
+          <ToggleField
+            label="Always open Steam in Game Mode"
+            description="Steam's icon opens Game Mode, which your emulated games need. Steam (Desktop) in your app menu opens the usual window."
+            checked={state.on}
+            onChange={(value) => {
+              setState({ available: true, on: value });
+              setGameModeAlways(value)
+                .then((result) => {
+                  if (!result.ok) {
+                    setState({ available: true, on: !value });
+                    showFailure(
+                      "Couldn't change Steam's icon",
+                      result.error ?? "",
+                    );
+                  }
+                })
+                .catch((error) => {
                   setState({ available: true, on: !value });
-                  showFailure(
-                    "Couldn't change Steam's icon",
-                    result.error ?? "",
-                  );
-                }
-              })
-              .catch((error) => {
-                setState({ available: true, on: !value });
-                logError("could not change Steam's icon", error);
-              });
-          }}
-        />
-      </PanelSectionRow>
+                  logError("could not change Steam's icon", error);
+                });
+            }}
+          />
+        </PanelSectionRow>
+      )}
       <GameModeScreenSetting />
     </>
   );

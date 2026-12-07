@@ -32,6 +32,12 @@ interface Props {
  * switch already on would agree for anyone who presses Switch unread. Left
  * off, the next Play outside Game Mode brings this dialog, and the offer, back.
  */
+/**
+ * "Always open Steam in Game Mode" (Steam's own icon opens Game Mode) is
+ * hidden for now. Settings → Library still lists it for anyone who had it on.
+ */
+export const OFFER_ALWAYS = false;
+
 export function showGameModeSetup(game?: string) {
   openModal(<GameModeSetupModal game={game} />);
 }
@@ -58,7 +64,9 @@ export function GameModeSetupModal({ game, closeModal }: Props) {
   const restart = async () => {
     setBusy(true);
     try {
-      const result = await startGameMode(alreadyOn === false && always);
+      const result = await startGameMode(
+        OFFER_ALWAYS && alreadyOn === false && always,
+      );
       if (!result.ok) {
         showFailure("Couldn't switch to Game Mode", result.error ?? "");
         setBusy(false);
@@ -111,8 +119,13 @@ export function GameModeSetupModal({ game, closeModal }: Props) {
             {game && "Press Play again once Steam is back."}
           </div>
         )}
-        <div style={paragraph}>To get back to your desktop, choose Power in Steam&apos;s menu.</div>
-        {alreadyOn === false && (
+        <div style={paragraph}>
+          Next time, open Steam (Game Mode) from your app menu.
+        </div>
+        <div style={paragraph}>
+          To get back to your desktop, choose Power in Steam&apos;s menu.
+        </div>
+        {OFFER_ALWAYS && alreadyOn === false && (
           <div style={paragraph}>
             <ToggleField
               label="Always open Steam in Game Mode"
