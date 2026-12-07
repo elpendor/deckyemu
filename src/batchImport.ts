@@ -624,6 +624,7 @@ export async function startBatch(files: BatchFile[]): Promise<void> {
   const asked = generation;
   needsCache.clear();
   fetched.clear();
+  installs.clear();
   update({ phase: "checking", done: 0, total: files.length, current: "", rows: files.map(newRow) });
   await clearStashedArt().catch(() => undefined);
   retroarchFound = await getStatus().then((status) => status.found, () => true);
@@ -930,6 +931,19 @@ async function packageStep(row: BatchRow): Promise<string[]> {
   }
 }
 
+/** An emulator install this Add started, and the rows waiting on it. */
+interface SharedInstall {
+  done: Promise<{ ok: boolean; message: string }>;
+  rows: Set<string>;
+  status: string;
+  percent: number;
+}
+
+/** Emulators installed, or being installed, by this Add: a second row that
+ *  picked the same one waits for it instead of installing it again, and shows
+ *  the same progress. */
+const installs = new Map<string, SharedInstall>();
+
 /**
  * Install the emulator a package needs, then install the package: one
  * intention, as in the panel this replaces. Reported by event, so the
@@ -941,9 +955,34 @@ async function emulatorStep(row: BatchRow): Promise<string[]> {
   if (!packaged && !picked) return reexamine(row.path);
   const id = packaged ? packaged.state.emulator_id : picked!.emulator_id;
   const name = packaged ? packaged.state.emulator_name : picked!.name;
-  updateRow(row.path, { stepStatus: `Installing ${name}` });
-  const { ok, message } = await installAndWait(
-    id, (text, percent) => updateRow(row.path, { stepStatus: text, stepPercent: percent }));
+  let install = installs.get(id);
+  if (!install) {
+    const shared: SharedInstall = {
+      done: Promise.resolve({ ok: false, message: "" }),
+      rows: new Set(),
+      status: `Installing ${name}`,
+      percent: -1,
+    };
+    shared.done = installAndWait(id, (text, percent) => {
+      shared.status = text;
+      shared.percent = percent;
+      for (const path of shared.rows) updateRow(path, { stepStatus: text, stepPercent: percent });
+    });
+    install = shared;
+    installs.set(id, shared);
+    // A failed install may be tried again by the next row.
+    void shared.done.then((result) => { if (!result.ok) installs.delete(id); },
+      () => installs.delete(id));
+  }
+  install.rows.add(row.path);
+  updateRow(row.path, { stepStatus: install.status, stepPercent: install.percent });
+  let result: { ok: boolean; message: string };
+  try {
+    result = await install.done;
+  } finally {
+    install.rows.delete(row.path);
+  }
+  const { ok, message } = result;
   if (!ok) return failStep(row.path, message);
   const [now] = await reexamine(row.path);
   if (picked) {
@@ -1085,6 +1124,7 @@ async function addRow(row: BatchRow): Promise<void> {
 /** Add every ticked row, one after another, doing each one's step first. */
 export async function addBatch(): Promise<void> {
   const chosen = chosenRows(batch.rows);
+  installs.clear();
   update({ phase: "adding", done: 0, total: chosen.length, current: "" });
   for (const picked of chosen) {
     update({ current: picked.title });

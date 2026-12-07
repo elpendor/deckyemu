@@ -180,6 +180,33 @@ describe("an emulator that plays the file but is not installed", () => {
     expect(row.verdict.step ?? "").toBe("");
   });
 
+  it("installs an emulator two rows picked once, and both wait for it", async () => {
+    const other = "/inbox/Second.z64";
+    const after = probe({
+      suggested_core_id: "emu:lighthouse", matching_cores: [port, n64], all_cores: [n64, port],
+      match_extension: "z64", uninstalled_emulators: [],
+    });
+    probeRom.mockImplementation(async () => (installEmulator.mock.calls.length ? after : before));
+    await store.startBatch([{ path, name: "Banjo-Kazooie.z64" }, { path: other, name: "Second.z64" }]);
+    await store.setRowCore(path, "emu:lighthouse");
+    await store.setRowCore(other, "emu:lighthouse");
+    const first = store.runStep(path);
+    const second = store.runStep(other);
+    await vi.waitFor(() => expect(installEmulator).toHaveBeenCalledWith("lighthouse"));
+    emit("emulator_install_progress", "lighthouse", "Downloading Lighthouse", 40);
+    const shown = (at: string) => {
+      const row = store.getBatch().rows.find((one) => one.path === at)!;
+      return [row.stepStatus, row.stepPercent];
+    };
+    expect(shown(other)).toEqual(["Downloading Lighthouse", 40]);
+    expect(shown(path)).toEqual(["Downloading Lighthouse", 40]);
+    emit("emulator_install_done", "lighthouse", true, "");
+    expect(await first).toEqual([path]);
+    expect(await second).toEqual([other]);
+    expect(installEmulator).toHaveBeenCalledTimes(1);
+    probeRom.mockReset();
+  });
+
   it("for a file nothing installed plays, is the row's emulator from the start", async () => {
     // spawn.mpq said "Nothing claims .mpq files" with DevilutionX one
     // install away.
