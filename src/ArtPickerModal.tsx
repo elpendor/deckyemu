@@ -151,7 +151,6 @@ export function ArtPickerModal({
           <TextField
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            disabled={searching}
           />
         </div>
         <DialogButton
@@ -186,9 +185,12 @@ export function ArtPickerModal({
         // 38vh: with the heading and the search above it, 45vh ran the dialog
         // under Steam's button bar on the Deck.
         <ScrollList style={{ gap: "4px", maxHeight: "38vh" }}>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <DialogButton
               key={row.key}
+              // The list mounts when a search ends: focus goes to what was
+              // found, not back to the box above it.
+              autoFocus={index === 0}
               onClick={() => void apply(row)}
               disabled={Boolean(applying)}
               style={{
