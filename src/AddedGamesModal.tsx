@@ -108,7 +108,7 @@ function ArtPlaceholder() {
  * one path for "there is none" and "none of these loaded", because to a reader
  * they are the same thing.
  */
-function RowArt({ urls }: { urls: string[] }) {
+export function RowArt({ urls }: { urls: string[] }) {
   const [tried, setTried] = useState(0);
   if (tried >= urls.length) return <ArtPlaceholder />;
   return (

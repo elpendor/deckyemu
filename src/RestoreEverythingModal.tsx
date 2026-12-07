@@ -33,6 +33,7 @@ import { LiveFind } from "./LiveFind";
 import { device } from "./device";
 import { RestorePickModal } from "./RestorePickModal";
 import { when } from "./restorePick";
+import { BroughtModal } from "./BroughtModal";
 
 /** What to restore: null parts or games is all of them. */
 type Pick = {
@@ -65,7 +66,17 @@ function nextEvent<T extends unknown[]>(name: string, match: (...args: T) => boo
  * After the files are back: reinstall what is missing, rebuild the launchers,
  * and add the games Steam lost back under new ids. Returns what failed.
  */
-async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<string[]> {
+/** A game the restore brought, under the app id Steam has for it now. */
+export interface BroughtGame {
+  app_id: number;
+  title: string;
+  collection: string;
+}
+
+async function finish(
+  todo: RestoreTodo,
+  say: (text: string) => void,
+): Promise<{ problems: string[]; brought: BroughtGame[] }> {
   const problems: string[] = [];
   const attempt = async (label: string, work: () => Promise<void>) => {
     say(label);
@@ -151,6 +162,14 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
   // Only the games restored: one already here and missing from Steam is not
   // this restore's to add, and counted in, it made "1/4" of two games picked.
   const restored = new Set(todo.games);
+  const brought = new Map<number, BroughtGame>(
+    games
+      .filter((game) => restored.has(game.app_id))
+      .map((game) => [
+        game.app_id,
+        { app_id: game.app_id, title: game.title, collection: game.collection },
+      ]),
+  );
   const lost = games.filter((game) => restored.has(game.app_id) && !shortcutExists(game.app_id));
   for (const [index, game] of lost.entries()) {
     await attempt(`Adding games to Steam ${index + 1}/${lost.length}`, async () => {
@@ -163,6 +182,8 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
       });
       const moved = await fullRestoreRekey(game.app_id, appId);
       if (!moved.ok) throw new Error(moved.error);
+      const listed = brought.get(game.app_id);
+      if (listed) listed.app_id = appId;
       const { art } = await fullRestoreArt(appId);
       if (Object.keys(art).length) await applyArtwork(appId, art);
       try {
@@ -175,7 +196,7 @@ async function finish(todo: RestoreTodo, say: (text: string) => void): Promise<s
     });
   }
   await fullRestoreFinished().catch((error) => logError("could not drop restored art", error));
-  return problems;
+  return { problems, brought: [...brought.values()] };
 }
 
 /**
@@ -253,15 +274,19 @@ export function RestoreEverythingModal({
           todo ?? { emulators: [], retroarch: false, games: [] },
           (text) => setStatus({ text, percent: -1, cancellable: false }),
         )
-          .then((problems) => {
-            // Only a restore of all of it brings everything back.
-            const said = problems.length
-              ? `${whole.current ? "Everything else" : "The rest of what you picked"} is back. ` +
-                `These didn't work: ${problems.join("; ")}`
-              : whole.current
-                ? "Everything is back."
-                : "What you picked is back.";
-            report(transfer ? "Transfer finished" : "Restored", error ? `${said} ${error}` : said);
+          .then(({ problems, brought }) => {
+            awake();
+            setRunning(false);
+            openModal(
+              <BroughtModal
+                title={transfer ? "Transfer finished" : "Restored"}
+                games={brought}
+                problems={problems}
+                note={error}
+                whole={whole.current}
+                moved={transfer}
+              />,
+            );
             closeModal?.();
           })
           .catch((finishError) => report(`${noun} failed`, String(finishError)));
@@ -271,7 +296,7 @@ export function RestoreEverythingModal({
       removeEventListener("full_restore_progress", moving);
       removeEventListener("full_restore_done", done);
     };
-  }, [closeModal]);
+  }, [closeModal, noun, transfer]);
 
   const network = place === NETWORK;
   const live = place === LIVE;

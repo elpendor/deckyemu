@@ -166,8 +166,8 @@ and saves on this Deck with the archive's. Then it
 installs RetroArch, its cores and your emulators
 if they're missing, rebuilds the launchers, and adds your games back to Steam
 with their artwork and collections. That part downloads, so it needs a network
-and takes a while. When it's done it says **Everything is back**, or **What you
-picked is back** if you left something out, or lists what didn't work.
+and takes a while. When it's done it lists the games that came back, then
+anything that didn't work. A move from another device ends the same way.
 
 > The drive has to be one your Deck can read. If it says it can't
 > read the drive, the card or stick is unformatted or encrypted, for example a
