@@ -6175,6 +6175,10 @@ check("startup deletes it from the file", "github_token" in store.get_settings()
 check("so it no longer reaches the UI",
       "github_token" in run(plugin.get_settings()), False)
 check("and a second start has nothing to do", store.forget_removed(), [])
+store.set_settings({"allow_unsupported_device": True})
+run(plugin._forget_removed_settings())
+check("the old unsupported-device answer goes the same way",
+      "allow_unsupported_device" in store.get_settings(), False)
 check("nothing here sends an Authorization header",
       "Authorization" in releases.API_HEADERS, False)
 

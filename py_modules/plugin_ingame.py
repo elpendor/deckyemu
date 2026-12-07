@@ -405,40 +405,45 @@ class InGame(plugin_base.PluginContext):
 
         async def identify():
             async with lock:
+                asked = False
                 try:
-                    await self._identify_ra_game(int(app_id), fetch)
+                    asked = await self._identify_ra_game(int(app_id), fetch)
                 except Exception as problem:  # background work: log, never raise
                     appenv.logger.warning("RetroAchievements lookup for %s failed: %s", app_id, problem)
-                if not fetch:
+                if asked and not fetch:
                     await asyncio.sleep(self._RA_IDENTIFY_GAP)
 
         self.loop.create_task(identify())
 
     async def _identify_ra_game(self, app_id, fetch):
+        """Look a game up on RetroAchievements. Returns whether it was asked."""
         settings = await self._run(store.get_settings)
         if not settings.get("cheevos_enable"):
-            return
+            return False
         if str(app_id) in await self._run(store.get_ra_games):
-            return
+            return False
         game = await self._run(self._ingame_game, app_id)
         if not game:
-            return
+            return False
         entry = game[0]
         arcade = entry.get("system", "") in platforms.ARCADE_SYSTEMS
         digest = await self._run(cheevos.rom_hash, entry.get("rom_path", ""), arcade)
         game_id = await self._run(cheevos.game_for_hash, digest)
         appenv.logger.info("RetroAchievements id for %s: %s", app_id, game_id)
         if game_id is None:
-            return
+            return bool(digest)
         await self._run(store.remember_ra_game, app_id, game_id)
         username = (settings.get("cheevos_username") or "").strip()
         key = (settings.get("cheevos_web_key") or "").strip()
         if game_id and fetch and username and key:
             await self._fetch_progress(username, key, game_id)
+        return bool(digest)
 
     async def _identify_ra_library(self):
         """Name the games added before they were named when added. Each is
         looked up once; one RetroAchievements knows nothing of is kept as 0."""
+        if not (await self._run(store.get_settings)).get("cheevos_enable"):
+            return
         known = await self._run(store.get_ra_games)
         for entry in (await self._run(store.get_library)).values():
             app_id = entry.get("app_id")

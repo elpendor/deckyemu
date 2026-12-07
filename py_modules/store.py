@@ -287,7 +287,7 @@ def stored_keys():
 #: to every reader, including the frontend.
 # steam_game_mode_always: a desktop's Steam icon opens Game Mode, which is not
 # a choice -- DeckyEmu needs it (game_mode.sync). Lived for one dev build.
-REMOVED_SETTINGS = ("github_token", "steam_game_mode_always")
+REMOVED_SETTINGS = ("github_token", "steam_game_mode_always", "allow_unsupported_device")
 
 
 def forget_removed():
