@@ -73,6 +73,10 @@ which you can use instead if you'd rather see where it goes.
 Then go back to Game Mode. Nothing else is needed first: RetroArch and its cores
 install from DeckyEmu, and an existing RetroArch is found on its own.
 
+On a Linux PC, run the same command in a terminal. DeckyEmu runs there with
+Steam in Game Mode, as on a Deck, and needs gamescope installed;
+[Installing](docs/installing.md#on-a-linux-desktop) has the details.
+
 Already use Decky Loader? DeckyEmu also comes as a plugin for it, and you can
 switch between the two from either one's tab. The standalone version is the one
 to use: the plugin gets minimal support, can't add DeckyEmu's page to the in-game
@@ -96,7 +100,7 @@ running: send a ROM, pick what runs it, add it to Steam.
 | [Standalone emulators](docs/emulators.md) | The one-press catalog, moving between builds, registering your own |
 | [Artwork](docs/artwork.md) | Where your cover art comes from, getting a SteamGridDB key in without a keyboard, and game details from IGDB |
 | [Your library](docs/library.md) | Editing a game, ROM hacks and add-ons, collections, and putting things back in order |
-| [Backing up everything](docs/backup.md) | All of DeckyEmu on an SD card or USB drive, and back after a reset or on another Deck |
+| [Backing up everything](docs/backup.md) | All of DeckyEmu on an SD card or USB drive, and back after a reset or on another Deck or PC |
 | [Save data](docs/saves.md) | Backing saves up, copying them to cloud storage of your own, and putting them back |
 | [Updates and problems](docs/updates.md) | Keeping it current, and what to send when something breaks |
 | [Emulator definitions](docs/emulator-definitions.md) | The JSON format for setting up an emulator DeckyEmu does not ship |
