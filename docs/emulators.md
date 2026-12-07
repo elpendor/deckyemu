@@ -423,8 +423,8 @@ and XBLA titles are almost always distributed zipped.
 
 1. Send the zip to your Deck.
 2. Press **Add** on it in the transfer list.
-3. Its row says *Unpacks first*. Press **Add**, which unpacks it and adds the
-   game.
+3. Press **Unpack** on its row. The row becomes the game, with Xenia as its
+   emulator. Press **Add**.
 
 Inside is a folder like `58410954/000D0000/` holding one long-named file. That
 file is the game, and it comes out named after the zip, ready to add. See

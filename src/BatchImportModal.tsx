@@ -704,8 +704,17 @@ function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
         </div>
       </DialogButton>
       {/* The pencil Added games uses for editing a game; here it turns the
-          dialog to this game's page. */}
-      <DialogButton
+          dialog to this game's page. A zip has nothing to edit until what is
+          inside is known, so it has Unpack there instead. */}
+      {row.verdict.step === "unpack" && row.verdict.blocked ? (
+        <DialogButton
+          onClick={() => void unpackRow(row.path)}
+          disabled={row.busy}
+          style={{ ...ICON_BUTTON_WIDE, flexShrink: 0 }}
+        >
+          Unpack
+        </DialogButton>
+      ) : <DialogButton
         aria-label="Edit"
         onClick={onEdit}
         onOKActionDescription="Edit"
@@ -713,7 +722,7 @@ function GameRow({ row, onEdit }: { row: BatchRow; onEdit: () => void }) {
         style={{ ...ICON_BUTTON, flexShrink: 0 }}
       >
         <FaPen />
-      </DialogButton>
+      </DialogButton>}
     </Focusable>
   );
 }

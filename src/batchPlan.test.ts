@@ -114,7 +114,7 @@ describe("classifyProbe", () => {
   it("unpacks what nothing can open as it is", () => {
     const xenia = { id: "emu:xenia", extensions: ["stfs"] } as unknown as RomProbe["all_cores"][number];
     expect(classifyProbe(probe({ can_unpack: true, archived_content: "stfs", suggested_core_id: "",
-      all_cores: [xenia] }))).toMatchObject({ step: "unpack", include: true });
+      all_cores: [xenia] }))).toMatchObject({ step: "unpack", include: false, blocked: true });
   });
 
   it("blocks a zipped Xbox 360 package when nothing installed runs one", () => {
@@ -128,7 +128,7 @@ describe("classifyProbe", () => {
       .toMatchObject({ blocked: true, include: false });
     const runsNsp = { id: "emu:x", extensions: ["nsp"] } as unknown as RomProbe["all_cores"][number];
     expect(classifyProbe(probe({ ...nsz, all_cores: [runsNsp] })))
-      .toMatchObject({ step: "unpack", include: true });
+      .toMatchObject({ step: "unpack", include: false, blocked: true });
   });
 
   it("offers a core, or RetroArch first, when one could run the file", () => {

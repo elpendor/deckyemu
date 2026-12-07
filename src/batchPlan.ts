@@ -13,7 +13,9 @@ export type Bucket = "ready" | "check" | "other" | "cant";
 
 /**
  * Something a game row needs done before it can be added. The row offers it as
- * a button, and **Add** does it first for a ticked row that still needs it.
+ * a button, and **Add** does it first for a ticked row that still needs it --
+ * except an unpack, which the row's own button does, since what comes out is
+ * what gets checked and picked for.
  */
 export type Step = "" | "unpack" | "package" | "emulator" | "core" | "retroarch";
 
@@ -123,9 +125,11 @@ export function classifyProbe(
   const into = unpacksTo(probe);
   if (mustUnpack && into
     && !(probe.all_cores ?? []).some((core) => core.extensions.includes(into.extension))) {
-    return blocked(`Needs ${into.emulator}: add one from the Emulators tab`, "unpack");
+    return blocked(`Needs ${into.emulator}: add one from the Emulators tab`, "");
   }
-  if (mustUnpack) return check("Unpacks first", true, "unpack");
+  // Waits for its Unpack button: what is inside decides the emulator, and a
+  // row ticked as the zip would have been added without that choice.
+  if (mustUnpack) return blocked("Unpack it to choose an emulator", "unpack");
 
   if (!probe.suggested_core_id) {
     // Nothing installed plays it, and something that would is one install

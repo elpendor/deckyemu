@@ -229,9 +229,9 @@ Two things it won't do:
 ## Unpacking a zip
 
 Add the zip the way you'd add any game. When nothing can open it as it is, as
-with an Xbox 360 title, its row in **Add games** says *Unpacks first*, and
-**Add** unpacks it before adding. Otherwise it's an ordinary row, and **Unpack
-instead** on the game's page takes it apart.
+with an Xbox 360 title or a zipped disc, its row in **Add games** is unticked
+and has an **Unpack** button where the pencil would be. Otherwise it's an
+ordinary row, and **Unpack instead** on the game's page takes it apart.
 
 Both are offered because both can be right. RetroArch reads a zip directly, so
 a zipped SNES ROM can be added as it is. Standalone emulators mostly can't: Xenia refuses one outright, and a zip
@@ -272,9 +272,9 @@ clean extraction. If anything goes wrong, it stays where it was.
 An `.nsz` is a Switch package compressed to save space, and Ryujinx can't open
 one.
 
-Its row in **Add games** says *Unpacks first*. **Add** writes
-the `.nsp` into your transfer folder with a progress bar, then the row becomes
-the `.nsp` and adding carries on as usual.
+Its row in **Add games** has an **Unpack** button, which writes the `.nsp`
+into your transfer folder with a progress bar. The row then becomes the `.nsp`,
+ticked and with its emulator, like any other game.
 
 It takes seconds: a 577 MB `.nsz` became its 1.34 GB `.nsp`
 in under five seconds on a Deck. No keys are involved. An `.nsz` carries what it

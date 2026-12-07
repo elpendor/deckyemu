@@ -1017,7 +1017,7 @@ export async function discAsOwnGame(path: string): Promise<void> {
 
 // --- adding -----------------------------------------------------------------
 
-const ADDABLE_STEPS = new Set(["unpack", "package", "emulator", "core"]);
+const ADDABLE_STEPS = new Set(["package", "emulator", "core"]);
 
 /** What Add takes: ticked games, and ticked files a step makes one. */
 export const chosenRows = (rows: BatchRow[]): BatchRow[] =>
