@@ -54,7 +54,7 @@ import { unfileGames } from "./collections";
 import { ArtPickerModal } from "./ArtPickerModal";
 import {
   coreOptions as buildCoreOptions,
-  defaultSystem,
+  editorSystem,
   isEmulatorId,
   coreLabel,
   pickerOptions,
@@ -429,13 +429,9 @@ export function GameEditorModal({ game, onSaved, closeModal, onLeave }: Props) {
   useEffect(() => {
     if (!cores) return;
     const core = cores.all.find((candidate) => candidate.id === coreId);
-    setSystem(
-      defaultSystem(
-        core,
-        cores.systemForCore[coreId] ?? "",
-        coreId === game.core_id ? game.system ?? "" : "",
-      ),
-    );
+    setSystem(editorSystem(
+      core, cores.systemForCore[coreId] ?? "", game.system ?? "", coreId === game.core_id,
+    ));
   }, [cores, coreId, game.core_id, game.system]);
 
   // Keyed on the core, so switching a game to a different emulator in this same

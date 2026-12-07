@@ -5,6 +5,7 @@ import {
   coreLabel,
   coreOptions,
   defaultSystem,
+  editorSystem,
   installableOptions,
   isEmulatorId,
   pickerOptions,
@@ -344,6 +345,23 @@ describe("defaultSystem", () => {
 
   it("answers nothing for a core with one system", () => {
     expect(defaultSystem(snes, "Nintendo - Super Nintendo Entertainment System")).toBe("");
+  });
+});
+
+describe("editorSystem", () => {
+  // Fire Emblem on Azahar opened its editor saying "Unsaved: system".
+  it("keeps a one-system core's stored system on the game's own core", () => {
+    expect(editorSystem(snes, "", "Nintendo - Super Nintendo Entertainment System", true))
+      .toBe("Nintendo - Super Nintendo Entertainment System");
+  });
+
+  it("drops it once the game moves to another core", () => {
+    expect(editorSystem(snes, "", "Sega - Game Gear", false)).toBe("");
+  });
+
+  it("leaves a multi-system core's choice to defaultSystem", () => {
+    expect(editorSystem(sega, "", "Sega - Mega Drive - Genesis", true))
+      .toBe("Sega - Mega Drive - Genesis");
   });
 });
 

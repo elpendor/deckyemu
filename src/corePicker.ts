@@ -344,6 +344,20 @@ export function defaultSystem(
 }
 
 /**
+ * The editor's system on opening, or after its emulator changes. A one-system
+ * core has no row, and blank there against the stored system read as an
+ * unsaved change: on the game's own core, what is stored stands.
+ */
+export function editorSystem(
+  core: Core | null | undefined,
+  suggested: string,
+  stored: string,
+  ownCore: boolean,
+): string {
+  return defaultSystem(core, suggested, ownCore ? stored : "") || (ownCore ? stored : "");
+}
+
+/**
  * The system row's value for a core, straight from a probe.
  *
  * The probe holds both halves -- the cores themselves and what it made of the
