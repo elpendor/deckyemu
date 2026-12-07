@@ -6741,7 +6741,7 @@ check(
 )
 check(
     "a trap kills it however the game ends -- a survivor hangs the library entry",
-    "trap 'kill" in _wbody and "EXIT INT TERM" in _wbody,
+    "trap 'kill" in _wbody and launchers.SIGNAL_EXIT in _wbody,
     True,
 )
 check(

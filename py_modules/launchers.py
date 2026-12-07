@@ -179,7 +179,9 @@ LAUNCH_LOG_CAP = 2 * 1024 * 1024
 #      names it (firmware_check)
 #  65  on a desktop, Dolphin names Steam's pad the same for every controller
 #  66  on a desktop, shadPS4's Vulkan is not pinned to the Deck's AMD driver
-FORMAT_VERSION = 66
+#  67  a launcher with a motion server or hotkey helper ends on Steam's INT
+#      or TERM, as one without does, instead of noting the exit
+FORMAT_VERSION = 67
 
 
 def _slug(title):
@@ -249,6 +251,11 @@ def log_capture(launcher):
 #: needs twice: once to `exec`, once to run as a child.
 COMMAND_PLACEHOLDER = "@@COMMAND@@"
 
+#: A launcher with an EXIT trap must still end on Steam's INT or TERM, as one
+#: without does: a trapped signal is otherwise survived, and the script goes
+#: on to write an exit note for a game the player quit. `exit` runs EXIT.
+SIGNAL_EXIT = "trap 'exit 130' INT; trap 'exit 143' TERM"
+
 
 def motion_server(binary):
     """The shell that runs a motion server for exactly as long as the game does.
@@ -275,7 +282,8 @@ def motion_server(binary):
         '  pkill -f "^$_dke_motion" 2>/dev/null',
         '  "$_dke_motion" >/dev/null 2>&1 &',
         "  _dke_motion_pid=$!",
-        "  trap 'kill \"$_dke_motion_pid\" 2>/dev/null' EXIT INT TERM",
+        "  trap 'kill \"$_dke_motion_pid\" 2>/dev/null' EXIT",
+        "  " + SIGNAL_EXIT,
         "fi",
         "",
     ])
@@ -807,7 +815,8 @@ if [ -x "$_dke_keys" ]; then
   pkill -f "^$_dke_keys " 2>/dev/null
   LD_LIBRARY_PATH="$(dirname "$_dke_keys")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"     "$_dke_keys" {program} -H {hotkey} -c {config} >/dev/null 2>&1 &
   _dke_keys_pid=$!
-  trap 'kill "$_dke_keys_pid" 2>/dev/null' EXIT INT TERM
+  trap 'kill "$_dke_keys_pid" 2>/dev/null' EXIT
+  {signal_exit}
 fi"""
 
 
@@ -829,6 +838,7 @@ def hotkey_helper(entry, path=""):
             .replace("{binary}", shlex.quote(binary))
             .replace("{config}", shlex.quote(config))
             .replace("{hotkey}", shlex.quote(hotkeys.HOTKEY_BUTTON))
+            .replace("{signal_exit}", SIGNAL_EXIT)
             # What the helper watches to know the game is gone. It is told the
             # launcher rather than the program: the program is an AppImage whose
             # real process is named something else entirely once it mounts.
