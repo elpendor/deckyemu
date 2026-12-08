@@ -125,12 +125,11 @@ no button for:
 - **Reset game** asks for a second press, since anything unsaved is lost.
 - **RetroArch menu** opens RetroArch's own menu, for when the menu shortcut is
   one your game needs.
-- **Save slots 0 to 3**, each with the screenshot RetroArch took. <kbd class="face">A</kbd> saves into
-  a slot, asking for a second press when that would replace a save, and keeps
-  the menu open so you see the slot change. <kbd class="face">X</kbd> loads a slot and takes you back to
-  the game. Loading drops anything unsaved, so it is only ever on <kbd class="face">X</kbd>, and <kbd class="face">A</kbd> never
-  loses progress. <kbd class="face">Y</kbd> deletes a slot, after a second press, and <kbd class="face">Y</kbd> on it again puts the
-  save back until you save something there.
+- **Save slots 0 to 3**, each with the screenshot RetroArch took. Pressing an
+  empty slot saves into it, and the menu stays open so you see the slot
+  change. Pressing a slot with a save opens a menu: **Load** takes you back to
+  the game at that save, **Save over this** replaces it, and **Delete** removes
+  it. A deleted slot's menu has **Undo delete** until you save something there.
 - **Achievements**, when you are signed in to RetroAchievements: how many you
   have, your points, which mode you play in, and what you have unlocked this
   session, updated as it happens. **All achievements** opens

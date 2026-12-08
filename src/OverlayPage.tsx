@@ -8,8 +8,8 @@
  *
  * What a press does decides whether the menu closes. Loading, resetting and
  * fast forward are seen in the game, so they go back to it, through Steam's own
- * Resume. Saving stays, so the slot's new picture is the confirmation. Anything
- * that throws progress away asks for the press twice.
+ * Resume. Saving stays, so the slot's new picture is the confirmation. Reset
+ * asks for the press twice; a slot's menu is its own second press.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -178,37 +178,130 @@ function Action({ icon, label, note, onClick, okLabel, onSecondary, secondaryLab
 
 interface SlotProps {
   slot: InGameSlot;
-  /** Which press is waiting for its second: "save" or "delete". */
-  confirming?: string;
   /** "Saving" or "Loading" while that runs in this slot. */
   working?: string;
   error?: string;
-  onLoad: () => void;
-  onSave: () => void;
-  onDelete: () => void;
-  onRestore: () => void;
+  onChoose: () => void;
+  navRef: (handle: NavHandle | null) => void;
 }
 
-/** A saves into a slot, asking again before saving over one; X loads it;
- * Y deletes it, or puts back the save last deleted from it. A never loses
- * progress: loading, which drops what isn't saved, is on X alone. */
-function Slot({ slot, confirming, working, error, onLoad, onSave, onDelete, onRestore }: SlotProps) {
+/** The part of a Steam focus node used here. */
+interface NavHandle {
+  TakeFocus?: () => void;
+  BFocusWithin?: () => boolean;
+}
+
+interface MenuChoice {
+  label: string;
+  onSelected: () => void;
+  /** Set apart at the bottom, in red: it throws a save away. */
+  destructive?: boolean;
+}
+
+// Over the whole page, so it stays in view behind the menu, dimmed.
+const MENU_BACKDROP = {
+  position: "fixed" as const,
+  inset: 0,
+  zIndex: 10,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  background: "rgba(0, 0, 0, 0.6)",
+};
+const MENU = {
+  display: "flex",
+  flexDirection: "column" as const,
+  gap: "4px",
+  width: "260px",
+  padding: "12px",
+  background: "#23262e",
+  borderRadius: "4px",
+  boxShadow: "0 8px 24px rgba(0, 0, 0, 0.6)",
+};
+const MENU_ITEM = { textAlign: "left" as const, padding: "8px 14px", minHeight: "40px" };
+// Red text on the grey row, and a red row with white text when focused: red
+// text on the focused row's light background would be hard to read.
+const DESTRUCTIVE = { color: "#ff8a7a" };
+const DESTRUCTIVE_FOCUSED = { background: "#c8402f", color: "#fff" };
+
+function MenuRow({ choice, onClose }: { choice: MenuChoice; onClose: () => void }) {
+  const [focused, setFocused] = useState(false);
+  const look = choice.destructive ? { marginTop: "8px", ...(focused ? DESTRUCTIVE_FOCUSED : DESTRUCTIVE) } : undefined;
+  return (
+    <DialogButton
+      style={{ ...MENU_ITEM, ...look }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onClick={() => {
+        onClose();
+        choice.onSelected();
+      }}
+    >
+      {choice.label}
+    </DialogButton>
+  );
+}
+
+/**
+ * A slot's menu, drawn inside the page. Steam's own context menu opens in its
+ * main window, which hides this page while it is up.
+ */
+function SlotMenu({ title, choices, onClose }: { title: string; choices: MenuChoice[]; onClose: () => void }) {
+  const frame = useRef<NavHandle | null>(null);
+  // Steam's tree may not take focus on the first try right after mounting.
+  useEffect(() => {
+    let tries = 0;
+    let timer = 0;
+    const attempt = () => {
+      if (!frame.current || frame.current.BFocusWithin?.()) return;
+      frame.current.TakeFocus?.();
+      if (++tries < 10) timer = window.setTimeout(attempt, 50);
+    };
+    attempt();
+    return () => window.clearTimeout(timer);
+  }, []);
+  // A move that would leave the menu is swallowed, as Steam's keyboard does.
+  const stay = () => true;
+  return (
+    <div style={MENU_BACKDROP}>
+      <Focusable
+        style={MENU}
+        flow-children="column"
+        navRef={frame}
+        onCancel={onClose}
+        onMoveUp={stay}
+        onMoveDown={stay}
+        onMoveLeft={stay}
+        onMoveRight={stay}
+      >
+        <div style={{ textAlign: "center", fontSize: "16px", color: "#fff", padding: "4px 0 8px" }}>{title}</div>
+        {choices.map((choice) => (
+          <MenuRow key={choice.label} choice={choice} onClose={onClose} />
+        ))}
+        <DialogButton style={{ ...MENU_ITEM, marginTop: "8px" }} onClick={onClose}>
+          Cancel
+        </DialogButton>
+      </Focusable>
+    </div>
+  );
+}
+
+/** A save slot. Pressing it opens a menu of what can be done with it, every
+ * choice in words, so nothing depends on the button legend. */
+function Slot({ slot, working, error, onChoose, navRef }: SlotProps) {
   const full = slot.saved_at > 0;
   return (
     <DialogButton
       style={SLOT}
-      onClick={onSave}
-      onOKActionDescription={confirming === "save" ? "Overwrite" : "Save here"}
-      onSecondaryButton={full ? onLoad : undefined}
-      onSecondaryActionDescription={full ? "Load" : undefined}
-      onOptionsButton={full ? onDelete : slot.restorable ? onRestore : undefined}
-      onOptionsActionDescription={full ? "Delete" : slot.restorable ? "Undo delete" : undefined}
+      onClick={onChoose}
+      navRef={navRef}
+      onOKActionDescription={full || slot.restorable ? "Options" : "Save here"}
     >
       <div style={{ position: "relative", width: "100%" }}>
         {slot.thumbnail ? <img src={slot.thumbnail} alt={`Slot ${slot.slot}`} style={SHOT} /> : <div style={EMPTY}>
             {/* A fixed grey: focus turns the slot's text dark, which on the
                 black box would hide it. */}
-            <span style={{ color: "rgba(255, 255, 255, 0.4)" }}>Empty</span>
+            <span style={{ color: "rgba(255, 255, 255, 0.6)" }}>Empty</span>
           </div>}
         {working && (
           <div style={WORKING}>
@@ -224,15 +317,7 @@ function Slot({ slot, confirming, working, error, onLoad, onSave, onDelete, onRe
         <span style={{ fontSize: "12px", opacity: 0.7 }}>
           {/* An empty slot's picture already says so; the blank keeps the
               slots' heights equal. */}
-          {confirming === "save"
-            ? "Press A again to overwrite"
-            : confirming === "delete"
-              ? "Press Y again to delete"
-              : full
-                ? ago(slot.saved_at)
-                : slot.restorable
-                  ? "Deleted · Y puts it back"
-                  : " "}
+          {full ? ago(slot.saved_at) : slot.restorable ? "Deleted" : "\u00a0"}
         </span>
       )}
     </DialogButton>
@@ -350,18 +435,36 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
     if (await inSlot(slot, "Loading", "LOAD_SLOT")) resume();
   };
 
-  const saveSlot = async (slot: InGameSlot) => {
-    if (slot.saved_at && !confirm(`slot-${slot.slot}`)) return;
-    await inSlot(slot.slot, "Saving", "SAVE_SLOT");
+  /** Which slot's menu is open. */
+  const [menuSlot, setMenuSlot] = useState<InGameSlot | null>(null);
+  const slotNodes = useRef(new Map<number, NavHandle>());
+  const closeMenu = () => {
+    const slot = menuSlot;
+    setMenuSlot(null);
+    // The focused menu item goes with the menu; without this, focus is left
+    // on nothing and the pad stops working on the page.
+    if (slot) window.setTimeout(() => slotNodes.current.get(slot.slot)?.TakeFocus?.(), 0);
   };
 
-  const deleteSlot = async (slot: number) => {
-    if (!confirm(`delete-${slot}`)) return;
-    await inSlot(slot, "", "DELETE_SLOT");
+  /** Saving into an empty slot loses nothing, so it needs no menu; a full
+   * one, or one whose save can still come back, asks what to do. */
+  const chooseSlot = (slot: InGameSlot) => {
+    if (!slot.saved_at && !slot.restorable) return void inSlot(slot.slot, "Saving", "SAVE_SLOT");
+    setMenuSlot(slot);
   };
-
-  const restoreSlot = async (slot: number) => {
-    await inSlot(slot, "", "RESTORE_SLOT");
+  const menuChoices = (slot: InGameSlot): MenuChoice[] => {
+    const n = slot.slot;
+    const save = () => void inSlot(n, "Saving", "SAVE_SLOT");
+    return slot.saved_at
+      ? [
+          { label: "Load", onSelected: () => void loadSlot(n) },
+          { label: "Save over this", onSelected: save },
+          { label: "Delete", onSelected: () => void inSlot(n, "", "DELETE_SLOT"), destructive: true },
+        ]
+      : [
+          { label: "Save here", onSelected: save },
+          { label: "Undo delete", onSelected: () => void inSlot(n, "", "RESTORE_SLOT") },
+        ];
   };
 
   const openMenu = async () => {
@@ -438,21 +541,27 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
             <Slot
               key={slot.slot}
               slot={slot}
-              confirming={
-                armed === `slot-${slot.slot}` ? "save" : armed === `delete-${slot.slot}` ? "delete" : undefined
-              }
               working={working?.slot === slot.slot ? working.what : undefined}
               error={slotError?.slot === slot.slot ? slotError.text : undefined}
-              onLoad={() => void loadSlot(slot.slot)}
-              onSave={() => void saveSlot(slot)}
-              onDelete={() => void deleteSlot(slot.slot)}
-              onRestore={() => void restoreSlot(slot.slot)}
+              onChoose={() => chooseSlot(slot)}
+              navRef={(handle) => {
+                if (handle) slotNodes.current.set(slot.slot, handle);
+                else slotNodes.current.delete(slot.slot);
+              }}
             />
           ))}
         </Focusable>
       )}
 
       {status && <div style={NOTE}>{status}</div>}
+
+      {menuSlot && (
+        <SlotMenu
+          title={`Slot ${menuSlot.slot}` + (menuSlot.saved_at ? ` · ${ago(menuSlot.saved_at)}` : "")}
+          choices={menuChoices(menuSlot)}
+          onClose={closeMenu}
+        />
+      )}
 
       <OverlayAchievements
         info={cheevos}
