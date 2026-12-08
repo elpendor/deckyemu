@@ -120,8 +120,10 @@ Press the Steam button during a RetroArch game and the menu down the left has a
 Notes does, with the things RetroArch can do mid-game that a Deck otherwise has
 no button for:
 
-- **Fast forward** turns on and off with <kbd class="face">A</kbd>. <kbd class="face">X</kbd> changes its speed, from the next
-  launch of that game, because RetroArch only reads the speed when it starts.
+- **Fast forward** turns on and off with <kbd class="face">A</kbd>.
+- **Speed** shows how fast fast forward runs. Pressing it opens a menu of
+  speeds; the one you pick applies from the next launch of that game, because
+  RetroArch only reads the speed when it starts.
 - **Reset game** asks for a second press, since anything unsaved is lost.
 - **RetroArch menu** opens RetroArch's own menu, for when the menu shortcut is
   one your game needs.

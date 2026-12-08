@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { FaBars, FaForward, FaRedo, FaTrophy } from "react-icons/fa";
+import { FaBars, FaForward, FaRedo, FaCheck, FaTachometerAlt, FaTrophy } from "react-icons/fa";
 
 import {
   inGameAchievements,
@@ -46,7 +46,7 @@ export function noteMenuActions(app: OverlayApp, list: OverlayItem[]): void {
  * per launch. */
 const fastForwardOn = new Map<number, boolean>();
 
-/** X on Fast forward steps through these, for the next launch. */
+/** The speeds the Speed menu offers, for the next launch. */
 const SPEEDS: [string, string][] = [
   ["2", "2×"],
   ["3", "3×"],
@@ -154,19 +154,12 @@ interface ActionProps {
   note?: string;
   onClick: () => void;
   okLabel?: string;
-  onSecondary?: () => void;
-  secondaryLabel?: string;
+  navRef?: (handle: NavHandle | null) => void;
 }
 
-function Action({ icon, label, note, onClick, okLabel, onSecondary, secondaryLabel }: ActionProps) {
+function Action({ icon, label, note, onClick, okLabel, navRef }: ActionProps) {
   return (
-    <DialogButton
-      style={ACTION}
-      onClick={onClick}
-      onOKActionDescription={okLabel}
-      onSecondaryButton={onSecondary}
-      onSecondaryActionDescription={secondaryLabel}
-    >
+    <DialogButton style={ACTION} onClick={onClick} onOKActionDescription={okLabel} navRef={navRef}>
       <span style={{ fontSize: "16px", flex: "0 0 auto" }}>{icon}</span>
       <span style={{ textAlign: "left" }}>
         <div style={{ fontSize: "15px", fontWeight: 600 }}>{label}</div>
@@ -196,6 +189,8 @@ interface MenuChoice {
   onSelected: () => void;
   /** Set apart at the bottom, in red: it throws a save away. */
   destructive?: boolean;
+  /** The choice already in effect, marked with a tick. */
+  checked?: boolean;
 }
 
 // Over the whole page, so it stays in view behind the menu, dimmed.
@@ -238,15 +233,24 @@ function MenuRow({ choice, onClose }: { choice: MenuChoice; onClose: () => void 
       }}
     >
       {choice.label}
+      {choice.checked && <FaCheck style={{ float: "right", marginTop: "3px" }} />}
     </DialogButton>
   );
 }
 
+interface PageMenuProps {
+  title: string;
+  /** A line under the title, for what the choices have in common. */
+  note?: string;
+  choices: MenuChoice[];
+  onClose: () => void;
+}
+
 /**
- * A slot's menu, drawn inside the page. Steam's own context menu opens in its
- * main window, which hides this page while it is up.
+ * A menu drawn inside the page. Steam's own context menu opens in its main
+ * window, which hides this page while it is up.
  */
-function SlotMenu({ title, choices, onClose }: { title: string; choices: MenuChoice[]; onClose: () => void }) {
+function PageMenu({ title, note, choices, onClose }: PageMenuProps) {
   const frame = useRef<NavHandle | null>(null);
   // Steam's tree may not take focus on the first try right after mounting.
   useEffect(() => {
@@ -274,7 +278,10 @@ function SlotMenu({ title, choices, onClose }: { title: string; choices: MenuCho
         onMoveLeft={stay}
         onMoveRight={stay}
       >
-        <div style={{ textAlign: "center", fontSize: "16px", color: "#fff", padding: "4px 0 8px" }}>{title}</div>
+        <div style={{ textAlign: "center", padding: "4px 0 8px" }}>
+          <div style={{ fontSize: "16px", color: "#fff" }}>{title}</div>
+          {note && <div style={{ fontSize: "12px", opacity: 0.7, marginTop: "2px" }}>{note}</div>}
+        </div>
         {choices.map((choice) => (
           <MenuRow key={choice.label} choice={choice} onClose={onClose} />
         ))}
@@ -367,7 +374,6 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
   const session = info?.session ?? 0;
   const ffOn = fastForwardOn.get(session) ?? false;
   const upcoming = info?.next_speed || info?.fastforward || "";
-  const nextSpeed = SPEEDS[(SPEEDS.findIndex(([value]) => value === upcoming) + 1) % SPEEDS.length];
 
   /** Run one action; true when it went through. Errors stay on the page,
    * below the actions unless `report` puts them elsewhere. */
@@ -416,9 +422,9 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
     resume();
   };
 
-  const changeSpeed = async () => {
+  const setSpeed = async (speed: string) => {
     try {
-      const result = await inGameSetSpeed(app.appid, nextSpeed[0]);
+      const result = await inGameSetSpeed(app.appid, speed);
       if (!result.ok) setStatus(result.error ?? "Could not set the speed.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
@@ -435,22 +441,39 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
     if (await inSlot(slot, "Loading", "LOAD_SLOT")) resume();
   };
 
-  /** Which slot's menu is open. */
-  const [menuSlot, setMenuSlot] = useState<InGameSlot | null>(null);
+  /** The open menu, and the control it was opened from. */
+  const [menu, setMenu] = useState<(Omit<PageMenuProps, "onClose"> & { from?: NavHandle }) | null>(null);
   const slotNodes = useRef(new Map<number, NavHandle>());
+  const speedNode = useRef<NavHandle | null>(null);
   const closeMenu = () => {
-    const slot = menuSlot;
-    setMenuSlot(null);
+    const from = menu?.from;
+    setMenu(null);
     // The focused menu item goes with the menu; without this, focus is left
     // on nothing and the pad stops working on the page.
-    if (slot) window.setTimeout(() => slotNodes.current.get(slot.slot)?.TakeFocus?.(), 0);
+    window.setTimeout(() => from?.TakeFocus?.(), 0);
   };
+
+  const openSpeedMenu = () =>
+    setMenu({
+      title: "Fast forward speed",
+      note: "From the next launch",
+      from: speedNode.current ?? undefined,
+      choices: SPEEDS.map(([value, name]) => ({
+        label: name,
+        checked: value === upcoming,
+        onSelected: () => void setSpeed(value),
+      })),
+    });
 
   /** Saving into an empty slot loses nothing, so it needs no menu; a full
    * one, or one whose save can still come back, asks what to do. */
   const chooseSlot = (slot: InGameSlot) => {
     if (!slot.saved_at && !slot.restorable) return void inSlot(slot.slot, "Saving", "SAVE_SLOT");
-    setMenuSlot(slot);
+    setMenu({
+      title: `Slot ${slot.slot}` + (slot.saved_at ? ` · ${ago(slot.saved_at)}` : ""),
+      choices: menuChoices(slot),
+      from: slotNodes.current.get(slot.slot),
+    });
   };
   const menuChoices = (slot: InGameSlot): MenuChoice[] => {
     const n = slot.slot;
@@ -505,17 +528,19 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
         <Action
           icon={<FaForward />}
           label={`Fast forward: ${ffOn ? "on" : "off"}`}
-          // The speed is said once, here: this run's, and the next launch's
-          // when X has changed it.
-          note={
-            info?.next_speed
-              ? `${speedName(info.fastforward)} now · ${speedName(info.next_speed)} from the next launch`
-              : speedName(info?.fastforward) || undefined
-          }
           onClick={() => void toggleFastForward()}
           okLabel={ffOn ? "Turn off" : "Turn on"}
-          onSecondary={() => void changeSpeed()}
-          secondaryLabel="Change speed"
+        />
+        <Action
+          icon={<FaTachometerAlt />}
+          // This run's speed, and the next launch's once the menu changed it.
+          label={`Speed: ${speedName(info?.fastforward) || "..."}`}
+          note={info?.next_speed ? `${speedName(info.next_speed)} from the next launch` : undefined}
+          onClick={openSpeedMenu}
+          okLabel="Choose"
+          navRef={(handle) => {
+            speedNode.current = handle;
+          }}
         />
         <Action
           icon={<FaRedo />}
@@ -555,13 +580,7 @@ export function OverlayPage({ app }: { app: OverlayApp }) {
 
       {status && <div style={NOTE}>{status}</div>}
 
-      {menuSlot && (
-        <SlotMenu
-          title={`Slot ${menuSlot.slot}` + (menuSlot.saved_at ? ` · ${ago(menuSlot.saved_at)}` : "")}
-          choices={menuChoices(menuSlot)}
-          onClose={closeMenu}
-        />
-      )}
+      {menu && <PageMenu title={menu.title} note={menu.note} choices={menu.choices} onClose={closeMenu} />}
 
       <OverlayAchievements
         info={cheevos}
